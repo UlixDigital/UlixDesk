@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation";
+import { forbidden, redirect } from "next/navigation";
 import { authCopy } from "@/lib/auth-copy";
 import { originAllowed } from "@/lib/csrf";
 import {
@@ -19,6 +19,7 @@ import {
   writeSessionCookie,
   type CurrentUser,
 } from "@/lib/session";
+import { can, type Permission } from "@/lib/permissions";
 import { testState } from "@/lib/test-hooks";
 import { canManageWorkspace, validateEmail } from "@/lib/users-validation";
 import { dummyPasswordHash, verifyPassword } from "@/lib/password";
@@ -99,10 +100,29 @@ export async function gateManager(): Promise<
 > {
   const gate = await gateMutation();
   if (!gate.ok) return gate;
-  if (!canManageWorkspace(gate.user.role)) {
+  if (canManageWorkspace(gate.user.role)) return gate;
+  denyManager(gate.user, "manageTeam");
+  return { ok: false, error: authCopy.manageDenied };
+}
+
+/** Create and edit a project's non-financial fields. Archive stays on gateManager. */
+export async function gateProjectEditor(): Promise<
+  { ok: true; user: CurrentUser } | { ok: false; error: string }
+> {
+  const gate = await gateMutation();
+  if (!gate.ok) return gate;
+  if (!can(gate.user, "manageProjects")) {
     return { ok: false, error: authCopy.manageDenied };
   }
   return gate;
+}
+
+/**
+ * Managers receive HTTP 403 for a permission they do not have.
+ * Members keep the caller's existing denial, so their pages stay unchanged.
+ */
+export function denyManager(user: { role: string } | null | undefined, permission: Permission) {
+  if (user?.role === "manager" && !can(user, permission)) forbidden();
 }
 
 export async function requireUser() {

@@ -295,7 +295,7 @@ export async function createManualEntry(
 ) {
   if (input.todoId) {
     const resolved = await resolveTodoForEntry({
-      actorId: userId,
+      actorId: change?.actorId ?? userId,
       projectId: input.projectId,
       todoId: input.todoId,
     });

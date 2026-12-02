@@ -37,6 +37,7 @@ export const authCopy = {
   roleLabel: "Role",
   roleOwner: "Owner",
   roleAdmin: "Admin",
+  roleManager: "Manager",
   roleMember: "Member",
   createFailed: "Something went wrong adding this person. Try again.",
   emailTaken: "Someone already uses that email.",

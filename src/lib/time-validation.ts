@@ -21,6 +21,8 @@ export type TimeEntryFormValues = {
   note: string;
   timeZone: string;
   todoId: string;
+  /** Person the new entry is for. Blank means the signed-in user. */
+  userId: string;
 };
 
 export type TimeEntryFieldErrors = {
@@ -66,6 +68,7 @@ export function emptyTimeEntryFormValues(
     note: "",
     timeZone,
     todoId: "",
+    userId: "",
   };
 }
 
@@ -141,6 +144,7 @@ export function parseTimeEntryFormData(formData: FormData): TimeEntryFormValues 
     note: String(formData.get("note") ?? ""),
     timeZone: String(formData.get("timeZone") ?? ""),
     todoId: String(formData.get("todoId") ?? ""),
+    userId: String(formData.get("userId") ?? ""),
   };
 }
 
@@ -188,6 +192,7 @@ export function validateTimeEntryInput(
     note: input.note,
     timeZone: input.timeZone,
     todoId: input.todoId.trim(),
+    userId: (input.userId ?? "").trim(),
   };
 
   const projectId = input.projectId.trim();

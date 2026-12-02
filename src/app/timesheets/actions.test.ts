@@ -8,6 +8,11 @@ vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
     throw new Error(`REDIRECT:${url}`);
   },
+  forbidden: () => {
+    const error = new Error("Forbidden");
+    (error as Error & { digest: string }).digest = "NEXT_HTTP_ERROR_FALLBACK;403";
+    throw error;
+  },
 }));
 
 import {
@@ -226,5 +231,72 @@ describe("time entry actions", () => {
     ).rejects.toThrow("REDIRECT:/timesheets?date=2026-01-15&notice=running");
     expect(await getRunningTimer(userId)).not.toBeNull();
     expect(await prisma.timeEntry.count({ where: { endedAt: null } })).toBe(1);
+  });
+
+  it("lets a manager add time for another member and rejects a forged member userId", async () => {
+    const project = await createProject({
+      name: "Website",
+      description: null,
+      clientId: null,
+      billable: true,
+    });
+    const other = await prisma.user.create({
+      data: { email: "other-time@ulix.test", name: "Other Member", role: "member", passwordHash: "unused" },
+    });
+    const inactive = await prisma.user.create({
+      data: {
+        email: "inactive-time@ulix.test",
+        name: "Inactive",
+        role: "member",
+        passwordHash: "unused",
+        deactivatedAt: new Date(),
+      },
+    });
+    const fields = {
+      projectId: project.id,
+      date: "2026-10-09",
+      startTime: "09:00",
+      endTime: "10:00",
+      billable: "true",
+      timeZone: "UTC",
+      note: "forged",
+      userId: other.id,
+    };
+    await expect(saveTimeEntryAction(initialState, form(fields))).rejects.toMatchObject({
+      digest: expect.stringContaining("403"),
+    });
+    expect(await prisma.timeEntry.count({ where: { note: "forged" } })).toBe(0);
+
+    const manager = await signInAs("manager", "manager-time@ulix.test");
+    const { resolveCreateEntryOwner } = await import("@/lib/time-entry-owner");
+    expect(await resolveCreateEntryOwner({ actor: manager.user, requestedUserId: other.id })).toEqual({
+      ok: true,
+      userId: other.id,
+    });
+    expect(await resolveCreateEntryOwner({ actor: manager.user, requestedUserId: inactive.id })).toMatchObject({
+      ok: false,
+      status: 400,
+    });
+    expect(
+      await resolveCreateEntryOwner({ actor: { id: userId, role: "member" }, requestedUserId: other.id }),
+    ).toMatchObject({ ok: false, status: 403 });
+
+    await expect(
+      saveTimeEntryAction(initialState, form({ ...fields, note: "Covering", userId: other.id })),
+    ).rejects.toThrow(`REDIRECT:/timesheets?date=2026-10-09&user=${other.id}`);
+    const saved = await prisma.timeEntry.findFirstOrThrow({ where: { note: "Covering" } });
+    expect(saved.userId).toBe(other.id);
+    const change = await prisma.timeChange.findFirstOrThrow({
+      where: { timeEntryId: saved.id, action: "added" },
+    });
+    expect(change.actorId).toBe(manager.user.id);
+    expect(change.entryUserId).toBe(other.id);
+
+    const denied = await saveTimeEntryAction(
+      initialState,
+      form({ ...fields, note: "inactive", userId: inactive.id }),
+    );
+    expect(denied.errors.form).toBe(timeCopy.entryOwnerInvalid);
+    expect(await prisma.timeEntry.count({ where: { note: "inactive" } })).toBe(0);
   });
 });

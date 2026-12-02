@@ -124,10 +124,11 @@ export function timesheetsHref(input: {
   return query ? `/timesheets?${query}` : "/timesheets";
 }
 
-export function newTimeEntryHref(date: string, projectId = "") {
+export function newTimeEntryHref(date: string, projectId = "", userId = "") {
   const params = new URLSearchParams();
   if (date) params.set("date", date);
   if (projectId) params.set("project", projectId);
+  if (userId && userId !== "all" && userId !== "me") params.set("user", userId);
   const query = params.toString();
   return query ? `/timesheets/new?${query}` : "/timesheets/new";
 }

@@ -38,6 +38,7 @@ export default defineConfig({
       ULIXDESK_SESSION_SECRET: e2eSessionSecret,
       INVOICE_LINK_KEY: e2eInvoiceLinkKey,
       ...(process.env.ULIXDESK_INVOICE_MAIL_CAPTURE === "1" ? { ULIXDESK_INVOICE_MAIL_CAPTURE: "1" } : {}),
+      ULIXDESK_ENVIRONMENT: "test",
       ULIXDESK_BOOTSTRAP_EMAIL: e2eEmail,
       ULIXDESK_BOOTSTRAP_PASSWORD: e2ePassword,
       ULIXDESK_BOOTSTRAP_NAME: "E2E Owner",

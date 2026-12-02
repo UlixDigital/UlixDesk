@@ -6,7 +6,7 @@ import { DeleteTimeEntryButton } from "@/components/time-entry-delete";
 import { getWorkspaceTimeZone } from "@/lib/bill-rates";
 import { entryTimeZoneNote } from "@/lib/rate-copy";
 import { getCurrentUser } from "@/lib/session";
-import { canManageWorkspace } from "@/lib/users-validation";
+import { can } from "@/lib/permissions";
 import { timeCopy } from "@/lib/time-copy";
 import { getTimeEntry, listOverlapCandidates, listProjectChoices } from "@/lib/time-entries";
 import { listPickerTodos } from "@/lib/todos";
@@ -26,7 +26,7 @@ export async function generateMetadata({
   const { id } = await params;
   const user = await getCurrentUser();
   const entry = user
-    ? await getTimeEntry(id, canManageWorkspace(user.role) ? null : user.id)
+    ? await getTimeEntry(id, can(user, "editAllTime") ? null : user.id)
     : null;
   return { title: entry ? "Edit time entry" : "Time entry not found" };
 }
@@ -38,7 +38,7 @@ export default async function EditTimeEntryPage({
   const { id } = await params;
   const user = await getCurrentUser();
   if (!user) notFound();
-  const entry = await getTimeEntry(id, canManageWorkspace(user.role) ? null : user.id);
+  const entry = await getTimeEntry(id, can(user, "editAllTime") ? null : user.id);
   if (!entry) notFound();
 
   const query = await searchParams;
@@ -113,6 +113,7 @@ export default async function EditTimeEntryPage({
             billable: entry.billable,
             note: entry.note ?? "",
             todoId: entry.todoId ?? "",
+            userId: "",
             timeZone,
           },
         }}

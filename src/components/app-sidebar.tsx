@@ -12,11 +12,15 @@ export function AppSidebar({
   name,
   role,
   showTeam,
+  showFinancials,
+  showDashboard,
   homeHref = "/clients",
 }: {
   name: string;
   role: string;
   showTeam: boolean;
+  showFinancials?: boolean;
+  showDashboard?: boolean;
   homeHref?: string;
 }) {
   const pathname = usePathname();
@@ -76,7 +80,12 @@ export function AppSidebar({
         ref={panelRef}
         className={open ? "flex flex-col md:flex-1" : "hidden md:flex md:flex-1 md:flex-col"}
       >
-        <AppNav showTeam={showTeam} onNavigate={() => setOpen(false)} />
+        <AppNav
+          showTeam={showTeam}
+          showFinancials={showFinancials}
+          showDashboard={showDashboard}
+          onNavigate={() => setOpen(false)}
+        />
         <div className="mt-2 border-t border-slate-200 px-3 py-4 md:mt-auto">
           <p className="px-3 text-sm font-medium text-ink">{name}</p>
           <p className="px-3 text-xs text-slate-500">{role}</p>

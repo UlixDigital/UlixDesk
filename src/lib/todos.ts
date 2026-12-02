@@ -8,11 +8,9 @@ import {
 import { canManageWorkspace } from "@/lib/users-validation";
 
 /**
- * Owners and admins see every to-do. Everyone else sees to-dos they created
- * or are assigned to.
- *
- * There is no manager role. `User.role` is owner, admin, or member, and
- * Project has no manager relation, so a "manager" is not elevated.
+ * Owners and admins see every to-do. Managers and members see to-dos they
+ * created or are assigned to. Project has no manager relation, so the
+ * manager role is not elevated here.
  */
 export function todoVisibilityWhere(actor: { id: string; role: string }): Prisma.TodoWhereInput {
   if (canManageWorkspace(actor.role)) return {};

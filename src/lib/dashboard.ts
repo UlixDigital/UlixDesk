@@ -18,7 +18,7 @@ import {
   zonedDayStart,
   zonedParts,
 } from "@/lib/time-zone";
-import { canManageWorkspace } from "@/lib/users-validation";
+import { can } from "@/lib/permissions";
 
 export { dashboardLandingPath } from "@/lib/dashboard-format";
 
@@ -325,14 +325,15 @@ async function latestEntryIds(userIds: string[], now: Date) {
 }
 
 /**
- * Team dashboard for an owner or admin. Members are rejected before any time
- * entry is read. Active people are users who have not been deactivated.
+ * Team dashboard for an owner, admin, or manager. It is hours only.
+ * Members are rejected before any time entry is read. Active people are
+ * users who have not been deactivated.
  */
 export async function loadDashboard(input: {
   role: string;
   now?: Date;
 }): Promise<{ ok: true; dashboard: DashboardPayload } | { ok: false; error: "forbidden" }> {
-  if (!canManageWorkspace(input.role)) return { ok: false, error: "forbidden" };
+  if (!can({ role: input.role }, "viewDashboard")) return { ok: false, error: "forbidden" };
   const now = input.now ?? new Date();
   const nowMs = now.getTime();
   const timeZone = await getWorkspaceTimeZone();

@@ -4,7 +4,8 @@ import { TimerBar } from "@/components/timer-bar";
 import { cn } from "@/lib/cn";
 import { requireUser } from "@/lib/auth";
 import { dashboardLandingPath } from "@/lib/dashboard-format";
-import { canManageWorkspace, roleLabel } from "@/lib/users-validation";
+import { can } from "@/lib/permissions";
+import { roleLabel } from "@/lib/users-validation";
 
 export async function AppShell({
   children,
@@ -14,7 +15,6 @@ export async function AppShell({
   wide?: boolean;
 }) {
   const user = await requireUser();
-  const manager = canManageWorkspace(user.role);
   const frame = wide ? "mx-auto w-full max-w-6xl" : "mx-auto w-full max-w-5xl";
   return (
     <div className="min-h-screen bg-[#f4f6f8] text-ink">
@@ -25,7 +25,9 @@ export async function AppShell({
         <AppSidebar
           name={user.name}
           role={roleLabel(user.role)}
-          showTeam={manager}
+          showTeam={can(user, "manageTeam")}
+          showFinancials={can(user, "viewFinancials")}
+          showDashboard={can(user, "viewDashboard")}
           homeHref={dashboardLandingPath(user.role)}
         />
         <div className="min-w-0 max-w-full">

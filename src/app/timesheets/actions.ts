@@ -1,11 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { forbidden, redirect } from "next/navigation";
 import { gateMutation } from "@/lib/auth";
 import { BudgetReachedError } from "@/lib/budgets";
 import { isInvoicedTimeError } from "@/lib/invoice-lock";
-import { canManageWorkspace } from "@/lib/users-validation";
+import { can } from "@/lib/permissions";
 import { timeCopy, timerFailureMessage } from "@/lib/time-copy";
 import { TodoUnavailableError, todoIdForTime } from "@/lib/todos";
 import {
@@ -17,6 +17,7 @@ import {
   stopTimer,
   updateManualEntry,
 } from "@/lib/time-entries";
+import { resolveCreateEntryOwner } from "@/lib/time-entry-owner";
 import { timesheetsHref } from "@/lib/timesheet";
 import {
   parseTimeEntryFormData,
@@ -49,7 +50,7 @@ export async function saveTimeEntryAction(
   if (!result.ok) return { errors: result.errors, values: result.values };
 
   const id = String(formData.get("id") ?? "");
-  const scope = canManageWorkspace(gate.user.role) ? null : gate.user.id;
+  const scope = can(gate.user, "editAllTime") ? null : gate.user.id;
   const existing = id ? await getTimeEntry(id, scope) : null;
   if (id && (!existing || !existing.endedAt)) {
     return { errors: { form: timeCopy.entryGone }, values };
@@ -64,6 +65,19 @@ export async function saveTimeEntryAction(
   }
   if (selection === "archived") {
     return { errors: { projectId: timeCopy.projectInactive }, values };
+  }
+
+  let entryUserId = existing?.userId ?? gate.user.id;
+  if (!existing) {
+    const owner = await resolveCreateEntryOwner({
+      actor: gate.user,
+      requestedUserId: values.userId,
+    });
+    if (!owner.ok) {
+      if (owner.status === 403) forbidden();
+      return { errors: { form: owner.error }, values };
+    }
+    entryUserId = owner.userId;
   }
 
   const chosen = await todoIdForTime({
@@ -82,7 +96,7 @@ export async function saveTimeEntryAction(
       const created = await createManualEntry(
         { ...result.data, todoId: chosen.todoId },
         now,
-        gate.user.id,
+        entryUserId,
         change,
       );
       saved = {
@@ -133,6 +147,7 @@ export async function saveTimeEntryAction(
   redirect(
     timesheetsHref({
       date: result.data.date,
+      user: entryUserId === gate.user.id ? "" : entryUserId,
       notice,
       alertProject: saved.warnings.length ? saved.projectId : null,
     }),
@@ -145,7 +160,12 @@ export async function deleteTimeEntryAction(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   const date = String(formData.get("date") ?? "");
   if (!id) return;
-  const scope = canManageWorkspace(gate.user.role) ? null : gate.user.id;
+  const scope = can(gate.user, "editAllTime") ? null : gate.user.id;
+  const requestedUser = String(formData.get("user") ?? "").trim();
+  const returnUser =
+    can(gate.user, "editAllTime") && requestedUser && requestedUser !== "all" && requestedUser !== gate.user.id
+      ? requestedUser
+      : "";
   const deleted = await deleteTimeEntry(id, scope, {
     actorId: gate.user.id,
     source: "web",
@@ -153,15 +173,15 @@ export async function deleteTimeEntryAction(formData: FormData) {
   });
   if (!deleted.ok) {
     if (deleted.reason === "running") {
-      redirect(timesheetsHref({ date: date || undefined, notice: "running" }));
+      redirect(timesheetsHref({ date: date || undefined, user: returnUser, notice: "running" }));
     }
     if (deleted.reason === "invoiced") {
-      redirect(timesheetsHref({ date: date || undefined, notice: "invoiced" }));
+      redirect(timesheetsHref({ date: date || undefined, user: returnUser, notice: "invoiced" }));
     }
     return;
   }
   revalidateTimeViews(deleted.entry.project.client?.id ?? null);
-  redirect(timesheetsHref({ date: date || undefined }));
+  redirect(timesheetsHref({ date: date || undefined, user: returnUser }));
 }
 
 export async function startTimerAction(

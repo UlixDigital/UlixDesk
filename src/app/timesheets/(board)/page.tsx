@@ -16,7 +16,8 @@ import { attachRates } from "@/lib/rates";
 import { cn } from "@/lib/cn";
 import { listClientsForFilter } from "@/lib/projects";
 import { listActiveUsers } from "@/lib/users";
-import { canManageWorkspace, canSeeMoney } from "@/lib/users-validation";
+import { can } from "@/lib/permissions";
+import { canSeeMoney } from "@/lib/users-validation";
 import { timesheetWeekNote } from "@/lib/rate-copy";
 import { timeCopy } from "@/lib/time-copy";
 import {
@@ -80,7 +81,8 @@ export default async function TimesheetsPage({
   const clientId = client?.id ?? "";
   const actor = await getCurrentUser();
   if (!actor) return null;
-  const manager = canManageWorkspace(actor.role);
+  const manager = can(actor, "viewAllTime");
+  const editAll = can(actor, "editAllTime");
   const people = manager ? await listActiveUsers() : [];
   const requestedUser = (params.user ?? "").trim();
   const viewedUserId = !manager
@@ -149,6 +151,7 @@ export default async function TimesheetsPage({
       : null;
   const empty =
     view === "day" ? daily!.rows.length === 0 && !running : weekly!.rows.length === 0;
+  const addForUser = viewedUserId && viewedUserId !== actor.id ? viewedUserId : "";
 
   return (
     <div className="min-w-0 max-w-full">
@@ -165,7 +168,7 @@ export default async function TimesheetsPage({
                 : `Time for the person you selected. ${timesheetWeekNote(timeZone)}`}
           </p>
         </div>
-        <Link href={addTimeFor(date, projectId)} className={ui.primaryButton}>
+        <Link href={addTimeFor(date, projectId, addForUser)} className={ui.primaryButton}>
           <PlusIcon className="h-4 w-4" />
           {timeCopy.addTime}
         </Link>
@@ -259,7 +262,7 @@ export default async function TimesheetsPage({
           view={view}
           filtered={filtered}
           date={date}
-          addHref={addTimeFor(date, projectId)}
+          addHref={addTimeFor(date, projectId, addForUser)}
         />
       ) : view === "day" && daily ? (
         <DailyTimesheet
@@ -269,7 +272,8 @@ export default async function TimesheetsPage({
           moneyTotals={daily.moneyTotals}
           unrated={daily.unrated}
           showMoney={canSeeMoney(actor.role)}
-          canManage={manager}
+          canManage={editAll}
+          returnUser={addForUser}
           running={running}
           serverNow={now.getTime()}
         />
@@ -284,7 +288,7 @@ export default async function TimesheetsPage({
           moneyTotals={weekly.moneyTotals}
           unrated={weekly.unrated}
           showMoney={canSeeMoney(actor.role)}
-          canManage={manager}
+          canManage={editAll}
           projectId={projectId}
           clientId={clientId}
           user={userParam}

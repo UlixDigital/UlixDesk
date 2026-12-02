@@ -6,7 +6,7 @@ import {
 } from "@/lib/time-entries";
 import { listPickerTodos } from "@/lib/todos";
 import { cn } from "@/lib/cn";
-import { canManageWorkspace } from "@/lib/users-validation";
+import { can } from "@/lib/permissions";
 
 export async function TimerBar({ frameClass = "mx-auto w-full max-w-5xl" }: { frameClass?: string }) {
   const user = await getCurrentUser();
@@ -40,7 +40,7 @@ export async function TimerBar({ frameClass = "mx-auto w-full max-w-5xl" }: { fr
               : null
           }
           serverNow={Date.now()}
-          canManage={user ? canManageWorkspace(user.role) : false}
+          canManage={user ? can(user, "manageProjects") : false}
         />
       </div>
     </header>
