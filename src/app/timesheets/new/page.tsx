@@ -3,11 +3,13 @@ import { TimeEntryForm } from "@/components/time-entry-form";
 import { NoActiveProjects } from "@/components/timesheet-empty-state";
 import { requireUser } from "@/lib/auth";
 import { getWorkspaceTimeZone } from "@/lib/bill-rates";
+import { can } from "@/lib/permissions";
 import { entryTimeZoneNote } from "@/lib/rate-copy";
 import { listOverlapCandidates, listProjectChoices } from "@/lib/time-entries";
 import { listPickerTodos } from "@/lib/todos";
 import { timesheetsHref } from "@/lib/timesheet";
 import { isRealCalendarDate, todayInTimeZone } from "@/lib/time-zone";
+import { listActiveUsers } from "@/lib/users";
 import {
   billableDefault,
   emptyTimeEntryFormValues,
@@ -20,7 +22,7 @@ export const metadata: Metadata = {
 export default async function NewTimeEntryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ date?: string; project?: string }>;
+  searchParams: Promise<{ date?: string; project?: string; user?: string }>;
 }) {
   const timeZone = await getWorkspaceTimeZone();
 
@@ -37,8 +39,14 @@ export default async function NewTimeEntryPage({
     ? requestedProject
     : "";
   const user = await requireUser();
+  const editAll = can(user, "editAllTime");
+  const people = editAll
+    ? (await listActiveUsers()).map((person) => ({ id: person.id, name: person.name }))
+    : [];
+  const requestedUser = (params.user ?? "").trim();
+  const entryUserId = people.some((person) => person.id === requestedUser) ? requestedUser : user.id;
   const [overlaps, todos] = await Promise.all([
-    listOverlapCandidates(new Date(), user.id),
+    listOverlapCandidates(new Date(), entryUserId),
     listPickerTodos(user),
   ]);
 
@@ -48,8 +56,9 @@ export default async function NewTimeEntryPage({
       timeZone={timeZone}
       projects={projects}
       todos={todos}
+      people={people}
       overlaps={overlaps}
-      cancelHref={timesheetsHref({ date })}
+      cancelHref={timesheetsHref({ date, user: entryUserId === user.id ? "" : entryUserId })}
       title="Add time"
       description={`Track time against an active project. ${entryTimeZoneNote(timeZone)}`}
       submitLabel="Save time"
@@ -58,6 +67,7 @@ export default async function NewTimeEntryPage({
         values: {
           ...emptyTimeEntryFormValues(timeZone, date),
           projectId,
+          userId: entryUserId,
           billable: billableDefault(projects, projectId),
         },
       }}

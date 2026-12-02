@@ -6,8 +6,9 @@ import { saveTimeEntryAction } from "@/app/timesheets/actions";
 import { submitWithoutFormReset } from "@/components/submit-without-form-reset";
 import { StatusBadge } from "@/components/status-badge";
 import { TodoPicker } from "@/components/todo-picker";
-import type { PickerTodo } from "@/lib/todos";
+import { authCopy } from "@/lib/auth-copy";
 import { cn } from "@/lib/cn";
+import type { PickerTodo } from "@/lib/todos";
 import { rateCopy } from "@/lib/rate-copy";
 import { timeCopy } from "@/lib/time-copy";
 import { formatTrackedDuration, overnightDurationNotice } from "@/lib/timesheet";
@@ -46,6 +47,7 @@ export function TimeEntryForm({
   todos = [],
   pinnedTodo = null,
   overlaps,
+  people = [],
   timeZone,
   mode,
 }: {
@@ -59,6 +61,8 @@ export function TimeEntryForm({
   todos?: PickerTodo[];
   pinnedTodo?: { id: string; projectId: string; title: string; label: string } | null;
   overlaps: OverlapCandidate[];
+  /** Active people. Shown on create only for roles that can edit everyone's time. */
+  people?: Array<{ id: string; name: string }>;
   timeZone: string;
   mode: "create" | "edit";
 }) {
@@ -72,6 +76,7 @@ export function TimeEntryForm({
   const [billable, setBillable] = useSyncedState(state.values.billable, serverKey);
   const [note, setNote] = useSyncedState(state.values.note, serverKey);
   const [todoId, setTodoId] = useSyncedState(state.values.todoId, serverKey);
+  const [userId, setUserId] = useSyncedState(state.values.userId, serverKey);
   const selectedProject = projects.find((project) => project.id === projectId);
   const [billableTouched, setBillableTouched] = useState(mode === "edit");
   const [seenTouch, setSeenTouch] = useState(serverKey);
@@ -113,15 +118,19 @@ export function TimeEntryForm({
   const durationMs = durationMilliseconds(date, startTime, resolvedEndDate, endTime, timeZone);
   const durationLabel = durationMs === null ? "—" : formatTrackedDuration(durationMs);
   const overnight = overnightDurationNotice(endsNextDay, durationMs);
-  const overlap = hasLiveOverlap({
-    date,
-    startTime,
-    endDate: resolvedEndDate,
-    endTime,
-    timeZone,
-    overlaps,
-    entryId,
-  });
+  const showPeople = mode === "create" && people.length > 0;
+  const overlap =
+    showPeople && userId !== initialState.values.userId
+      ? false
+      : hasLiveOverlap({
+          date,
+          startTime,
+          endDate: resolvedEndDate,
+          endTime,
+          timeZone,
+          overlaps,
+          entryId,
+        });
   const hasErrors = Object.values(state.errors).some(Boolean);
   const selected = projects.find((project) => project.id === projectId);
 
@@ -156,6 +165,24 @@ export function TimeEntryForm({
         <input type="hidden" name="billable" value={billable ? "true" : "false"} readOnly />
         {mode === "create" ? (
           <input type="hidden" name="endDate" value={resolvedEndDate} readOnly />
+        ) : null}
+        {showPeople ? (
+          <Field id="entry-person" label={authCopy.personLabel} required>
+            <select
+              id="entry-person"
+              name="userId"
+              required
+              value={userId}
+              onChange={(event) => setUserId(event.target.value)}
+              className={ui.input}
+            >
+              {people.map((person) => (
+                <option key={person.id} value={person.id}>
+                  {person.name}
+                </option>
+              ))}
+            </select>
+          </Field>
         ) : null}
         {hasErrors ? (
           <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">

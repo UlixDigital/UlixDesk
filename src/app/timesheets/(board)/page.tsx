@@ -151,6 +151,7 @@ export default async function TimesheetsPage({
       : null;
   const empty =
     view === "day" ? daily!.rows.length === 0 && !running : weekly!.rows.length === 0;
+  const addForUser = viewedUserId && viewedUserId !== actor.id ? viewedUserId : "";
 
   return (
     <div className="min-w-0 max-w-full">
@@ -167,7 +168,7 @@ export default async function TimesheetsPage({
                 : `Time for the person you selected. ${timesheetWeekNote(timeZone)}`}
           </p>
         </div>
-        <Link href={addTimeFor(date, projectId)} className={ui.primaryButton}>
+        <Link href={addTimeFor(date, projectId, addForUser)} className={ui.primaryButton}>
           <PlusIcon className="h-4 w-4" />
           {timeCopy.addTime}
         </Link>
@@ -261,7 +262,7 @@ export default async function TimesheetsPage({
           view={view}
           filtered={filtered}
           date={date}
-          addHref={addTimeFor(date, projectId)}
+          addHref={addTimeFor(date, projectId, addForUser)}
         />
       ) : view === "day" && daily ? (
         <DailyTimesheet
@@ -272,6 +273,7 @@ export default async function TimesheetsPage({
           unrated={daily.unrated}
           showMoney={canSeeMoney(actor.role)}
           canManage={editAll}
+          returnUser={addForUser}
           running={running}
           serverNow={now.getTime()}
         />

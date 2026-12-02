@@ -14,6 +14,8 @@ export const timeCopy = {
   formAlert: "Check the highlighted fields and try again.",
   saveFailed: "Something went wrong saving this entry. Try again.",
   entryGone: "This time entry no longer exists.",
+  entryOwnerForbidden: "You can only add time for yourself.",
+  entryOwnerInvalid: "Choose an active person.",
   deleteTitle: "Delete this time entry?",
   deleteBody: "This permanently removes the entry. This can't be undone.",
   deleteConfirm: "Delete entry",

@@ -113,6 +113,7 @@ export default async function EditTimeEntryPage({
             billable: entry.billable,
             note: entry.note ?? "",
             todoId: entry.todoId ?? "",
+            userId: "",
             timeZone,
           },
         }}

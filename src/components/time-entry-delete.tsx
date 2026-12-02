@@ -10,10 +10,12 @@ export function DeleteTimeEntryButton({
   id,
   date,
   label,
+  returnUser = "",
 }: {
   id: string;
   date: string;
   label: string;
+  returnUser?: string;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -57,6 +59,7 @@ export function DeleteTimeEntryButton({
             <form action={deleteTimeEntryAction}>
               <input type="hidden" name="id" value={id} readOnly />
               <input type="hidden" name="date" value={date} readOnly />
+              {returnUser ? <input type="hidden" name="user" value={returnUser} readOnly /> : null}
               <ConfirmDelete />
             </form>
           </div>

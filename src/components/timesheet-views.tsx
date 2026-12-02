@@ -30,6 +30,7 @@ export function DailyTimesheet({
   unrated = false,
   showMoney = false,
   canManage = true,
+  returnUser = "",
   running = null,
   serverNow,
 }: {
@@ -40,6 +41,8 @@ export function DailyTimesheet({
   unrated?: boolean;
   showMoney?: boolean;
   canManage?: boolean;
+  /** Person to return to after deleting an entry. Blank stays on the signed-in user. */
+  returnUser?: string;
   running?: RunningDailyEntry | null;
   serverNow: number;
 }) {
@@ -117,6 +120,7 @@ export function DailyTimesheet({
                 <DeleteTimeEntryButton
                   id={row.id}
                   date={date}
+                  returnUser={returnUser}
                   label={`${row.projectName} ${row.startLabel}`}
                 />
               </div>
@@ -437,8 +441,8 @@ export function TimesheetNav({
   );
 }
 
-export function addTimeFor(date: string, projectId: string) {
-  return newTimeEntryHref(date, projectId);
+export function addTimeFor(date: string, projectId: string, userId = "") {
+  return newTimeEntryHref(date, projectId, userId);
 }
 
 function SourceBadge({ source }: { source: "manual" | "timer" }) {
