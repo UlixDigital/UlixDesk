@@ -54,8 +54,33 @@ try {
     if (owner) await assignLegacyWorkspaceToOwner(prisma, owner.id);
     console.log("Staff accounts already exist. Any unowned time was assigned to the earliest owner.");
   }
+  await seedDevelopmentManager();
 } finally {
   await prisma.$disconnect();
+}
+
+/**
+ * Local `npm run dev` only. Staging, production, CI, and Playwright set
+ * ULIXDESK_ENVIRONMENT to something else, so they do not get this account.
+ * The password is the documented local default and is not printed.
+ */
+async function seedDevelopmentManager() {
+  if (process.env.ULIXDESK_ENVIRONMENT !== "development") return;
+  if ((await prisma.user.count()) === 0) return;
+  const email = "manager@ulix.local";
+  const existing = await prisma.user.findUnique({ where: { email } });
+  if (existing) return;
+  const password = process.env.ULIXDESK_DEV_MANAGER_PASSWORD || "local-manager-password";
+  if (password.length < 10) return;
+  await prisma.user.create({
+    data: {
+      email,
+      name: "Local Manager",
+      role: "manager",
+      passwordHash: await hash(password, passwordParams()),
+    },
+  });
+  console.log(`Created the local manager account ${email}. The password was not printed.`);
 }
 
 function loadEnvFile(url) {

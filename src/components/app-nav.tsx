@@ -26,22 +26,33 @@ const items = [
 
 export function AppNav({
   showTeam = false,
+  showFinancials,
+  showDashboard,
   onNavigate,
 }: {
   showTeam?: boolean;
+  /** Defaults to showTeam so existing owner and admin nav stays the same. */
+  showFinancials?: boolean;
+  showDashboard?: boolean;
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
-  const links = showTeam
-    ? [
-        { href: "/dashboard", label: dashboardCopy.navLabel, icon: DashboardIcon },
-        ...items.slice(0, 4),
-        { href: "/invoices", label: "Invoices", icon: DocumentIcon },
-        { href: "/quotations", label: "Quotations", icon: DocumentIcon },
-        { href: "/team", label: "Team", icon: UsersIcon },
-        items[4],
-      ]
-    : items;
+  const financials = showFinancials ?? showTeam;
+  const dashboard = showDashboard ?? showTeam;
+  const links = [
+    ...(dashboard
+      ? [{ href: "/dashboard", label: dashboardCopy.navLabel, icon: DashboardIcon }]
+      : []),
+    ...items.slice(0, 4),
+    ...(financials
+      ? [
+          { href: "/invoices", label: "Invoices", icon: DocumentIcon },
+          { href: "/quotations", label: "Quotations", icon: DocumentIcon },
+        ]
+      : []),
+    ...(showTeam ? [{ href: "/team", label: "Team", icon: UsersIcon }] : []),
+    items[4],
+  ];
 
   return (
     <nav aria-label="Primary" className="flex flex-col gap-1 px-3 pb-4">

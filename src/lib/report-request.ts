@@ -14,7 +14,8 @@ import { listProjectsForTimesheetFilter } from "@/lib/time-entries";
 import { listReportTodoOptions } from "@/lib/todos";
 import { todayInTimeZone, zonedDayEnd, zonedDayStart } from "@/lib/time-zone";
 import { listActiveUsers } from "@/lib/users";
-import { canManageWorkspace, canSeeMoney } from "@/lib/users-validation";
+import { can } from "@/lib/permissions";
+import { canSeeMoney } from "@/lib/users-validation";
 
 type Search = Record<string, string | string[] | undefined>;
 
@@ -48,7 +49,7 @@ export async function prepareReport(input: {
   const timeZone = await getWorkspaceTimeZone();
   const today = todayInTimeZone(timeZone);
   const { query, rangeError, viewInUrl } = parseReportSearchParams(input.params, today, input.kind);
-  const manager = canManageWorkspace(input.actor.role);
+  const manager = can(input.actor, "viewAllTime");
   const showMoney = canSeeMoney(input.actor.role);
   const view = scopeActivityView({
     kind: input.kind,

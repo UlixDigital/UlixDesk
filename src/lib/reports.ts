@@ -28,7 +28,8 @@ import {
   zonedDayEnd,
   zonedParts,
 } from "@/lib/time-zone";
-import { canManageWorkspace, canSeeMoney } from "@/lib/users-validation";
+import { can } from "@/lib/permissions";
+import { canSeeMoney } from "@/lib/users-validation";
 
 export type SourceEntry = {
   id: string;
@@ -667,12 +668,12 @@ function reportWhere(input: {
   return { AND: and };
 }
 
-/** Owners and admins may filter by member. Everyone else is limited to their own entries. */
+/** Owners, admins, and managers may filter by member. Members stay on their own entries. */
 export function scopedReportUserId(
   actor: { id: string; role: string },
   requestedMemberId: string | null,
 ) {
-  if (!canManageWorkspace(actor.role)) return actor.id;
+  if (!can({ role: actor.role }, "viewAllTime")) return actor.id;
   return requestedMemberId;
 }
 
@@ -687,7 +688,7 @@ export async function loadReportEntries(input: {
   billable: BillableFilter;
   timeZone: string;
 }): Promise<LoadedReport> {
-  const manager = canManageWorkspace(input.actor.role);
+  const manager = can(input.actor, "viewAllTime");
   const showMoney = canSeeMoney(input.actor.role);
   const userId = scopedReportUserId(input.actor, input.memberId);
   const where = reportWhere({

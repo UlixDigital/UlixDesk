@@ -28,6 +28,7 @@ import {
   storedClientInvoiceParams,
 } from "@/lib/invoice-reports";
 import { invoiceReportCopy } from "@/lib/invoice-report-copy";
+import { can } from "@/lib/permissions";
 import { canManageWorkspace } from "@/lib/users-validation";
 
 export const SAVED_REPORT_NAME_MAX = 80;
@@ -253,27 +254,35 @@ function canonicalizeTimeEdits(input: Record<string, string>, today: string) {
   return params;
 }
 
-/** Members save a report over their own rows. Amount columns are not stored. */
+/**
+ * Members save a report over their own rows. Amount columns are not stored
+ * for anyone who cannot see money, including managers. Managers keep the
+ * member filter because they can see everyone's time.
+ */
 export function scopeStoredParams(
   actor: { id: string; role: string },
   reportType: SavedReportType,
   params: StoredParams,
 ) {
   const next = { ...params };
-  if (!canManageWorkspace(actor.role)) {
+  const viewAll = can(actor, "viewAllTime");
+  const showMoney = can(actor, "viewFinancials");
+  if (!showMoney) {
     if (isInvoiceMoneyReport(reportType)) return {};
-    delete next.member;
-    if (next.group === "member") delete next.group;
-    if (next.then === "member") delete next.then;
     if (next.sort?.startsWith("amount")) delete next.sort;
     if (reportType !== "manual-time-edits") {
-      const allowed = new Set(defaultColumns(reportType, false, false));
+      const allowed = new Set(defaultColumns(reportType, false, viewAll));
       next.columns = (next.columns ?? "")
         .split(",")
         .map((part) => part.trim())
         .filter((id) => id && allowed.has(id))
         .join(",");
     }
+  }
+  if (!viewAll) {
+    delete next.member;
+    if (next.group === "member") delete next.group;
+    if (next.then === "member") delete next.then;
   }
   return next;
 }

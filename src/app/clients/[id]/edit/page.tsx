@@ -11,6 +11,7 @@ import { BudgetForm } from "@/components/budget-form";
 import { BudgetProgressView } from "@/components/budget-progress";
 import { RateHistory } from "@/components/rate-history";
 import { TrackedTime } from "@/components/tracked-time";
+import { denyManager } from "@/lib/auth";
 import { authCopy } from "@/lib/auth-copy";
 import { budgetCopy } from "@/lib/budget-copy";
 import { budgetFormValues, clientBudgetProgress } from "@/lib/budgets";
@@ -19,8 +20,8 @@ import { getWorkspaceTimeZone, listRateHistory, summarizeBillableMoney } from "@
 import { getClient } from "@/lib/clients";
 import { rateCopy } from "@/lib/rate-copy";
 import { todayInTimeZone } from "@/lib/time-zone";
+import { can } from "@/lib/permissions";
 import { getCurrentUser } from "@/lib/session";
-import { canManageWorkspace } from "@/lib/users-validation";
 import { listActiveUsers } from "@/lib/users";
 import { listProjectsForClient } from "@/lib/projects";
 import { trackedMsForClient } from "@/lib/time-entries";
@@ -39,7 +40,8 @@ export async function generateMetadata({
 
 export default async function EditClientPage({ params }: EditPageProps) {
   const user = await getCurrentUser();
-  if (!user || !canManageWorkspace(user.role)) {
+  denyManager(user, "manageClients");
+  if (!user || !can(user, "manageClients")) {
     return <PermissionNote message={authCopy.manageDenied} />;
   }
   const { id } = await params;

@@ -10,7 +10,7 @@ import { getWorkspaceCurrency, getWorkspaceTimeZone } from "@/lib/bill-rates";
 import { listExtensionSessions } from "@/lib/extension-session";
 import { getRequestTimeZone } from "@/lib/request-time-zone";
 import { getCurrentUser } from "@/lib/session";
-import { canManageWorkspace, canSeeMoney } from "@/lib/users-validation";
+import { can } from "@/lib/permissions";
 
 export const metadata: Metadata = {
   title: "Extension access",
@@ -18,12 +18,12 @@ export const metadata: Metadata = {
 
 export default async function SettingsPage() {
   const user = await getCurrentUser();
-  const manager = Boolean(user && canManageWorkspace(user.role));
+  const manager = Boolean(user && can(user, "manageSettings"));
   const [tokens, sessions, browserZone, currency, workspaceZone, extension] = await Promise.all([
     user ? listAccessTokens(user.id) : Promise.resolve([]),
     user ? listExtensionSessions(user.id) : Promise.resolve([]),
     getRequestTimeZone(),
-    user && canSeeMoney(user.role) ? getWorkspaceCurrency() : Promise.resolve(null),
+    user && can(user, "viewFinancials") ? getWorkspaceCurrency() : Promise.resolve(null),
     manager ? getWorkspaceTimeZone() : Promise.resolve(null),
     readExtensionRelease(),
   ]);

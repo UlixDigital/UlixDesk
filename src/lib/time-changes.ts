@@ -14,7 +14,7 @@ import {
   type ChangeSource,
 } from "@/lib/time-change-copy";
 import { parseBoundedDate, parseEnumParam, parsePageParam } from "@/lib/search-params";
-import { canManageWorkspace } from "@/lib/users-validation";
+import { can } from "@/lib/permissions";
 
 export { timeChangeSnapshot };
 export type { TimeChangeSnapshot, TimeChangeView };
@@ -68,12 +68,12 @@ export async function recordTimeChange(
   });
 }
 
-/** Owners and admins may filter by member. Everyone else is limited to their own entries. */
+/** Owners, admins, and managers may filter by member. Members stay on their own entries. */
 export function scopedEntryUserId(
   actor: { id: string; role: string },
   requestedMemberId: string | null,
 ) {
-  if (!canManageWorkspace(actor.role)) return actor.id;
+  if (!can(actor, "viewAllTime")) return actor.id;
   return requestedMemberId;
 }
 

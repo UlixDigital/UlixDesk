@@ -13,7 +13,8 @@ import { reportCodes, reportCopy } from "@/lib/report-copy";
 import { getCurrentUser } from "@/lib/session";
 import { todayInTimeZone } from "@/lib/time-zone";
 import { ui } from "@/lib/ui";
-import { canManageWorkspace } from "@/lib/users-validation";
+import { denyManager } from "@/lib/auth";
+import { can } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: invoiceReportCopy.clientTitle };
 
@@ -22,7 +23,8 @@ type Search = Record<string, string | string[] | undefined>;
 export default async function ClientInvoicesReportPage({ searchParams }: { searchParams: Promise<Search> }) {
   const actor = await getCurrentUser();
   if (!actor) return null;
-  if (!canManageWorkspace(actor.role)) return <PermissionNote message={invoiceReportCopy.denied} />;
+  denyManager(actor, "viewFinancials");
+  if (!can(actor, "viewFinancials")) return <PermissionNote message={invoiceReportCopy.denied} />;
   const today = todayInTimeZone(await getWorkspaceTimeZone());
   const params = await searchParams;
   const report = await loadClientInvoiceReport({ actor, params, today });

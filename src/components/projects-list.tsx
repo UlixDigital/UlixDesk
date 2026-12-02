@@ -11,10 +11,15 @@ export function ProjectsList({
   projects,
   archived,
   canManage = true,
+  canArchive = canManage,
+  canEditClients = canManage,
 }: {
   projects: ProjectRecord[];
   archived: boolean;
   canManage?: boolean;
+  /** Archive and restore stay with owners and admins. */
+  canArchive?: boolean;
+  canEditClients?: boolean;
 }) {
   return (
     <section aria-label={archived ? "Archived projects" : "Active projects"}>
@@ -54,7 +59,7 @@ export function ProjectsList({
                 </p>
                 {project.client ? (
                   <span className="mt-1 inline-flex flex-wrap items-center gap-2 sm:mt-0">
-                    {canManage ? (
+                    {canEditClients ? (
                       <Link
                         href={`/clients/${project.client.id}/edit`}
                         className="text-sm font-medium break-words text-slate-800 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
@@ -92,11 +97,13 @@ export function ProjectsList({
                       Edit
                       <span className="sr-only"> {project.name}</span>
                     </Link>
-                    {archived ? (
-                      <RestoreButton id={project.id} name={project.name} />
-                    ) : (
-                      <ArchiveButton id={project.id} name={project.name} />
-                    )}
+                    {canArchive ? (
+                      archived ? (
+                        <RestoreButton id={project.id} name={project.name} />
+                      ) : (
+                        <ArchiveButton id={project.id} name={project.name} />
+                      )
+                    ) : null}
                   </>
                 ) : (
                   <Link href={`/projects/${project.id}/edit`} className={ui.secondaryButton}>

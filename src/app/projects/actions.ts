@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { gateManager } from "@/lib/auth";
+import { gateManager, gateProjectEditor } from "@/lib/auth";
 import { projectsHref } from "@/lib/project-display";
 import {
   archiveProject,
@@ -33,7 +33,7 @@ export async function saveProjectAction(
   formData: FormData,
 ): Promise<ProjectFormState> {
   const values = parseProjectFormData(formData);
-  const gate = await gateManager();
+  const gate = await gateProjectEditor();
   if (!gate.ok) return { errors: { form: gate.error }, values };
   const result = validateProjectInput(values);
   if (!result.ok) {

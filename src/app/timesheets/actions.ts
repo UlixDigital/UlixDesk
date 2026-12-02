@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { gateMutation } from "@/lib/auth";
 import { BudgetReachedError } from "@/lib/budgets";
 import { isInvoicedTimeError } from "@/lib/invoice-lock";
-import { canManageWorkspace } from "@/lib/users-validation";
+import { can } from "@/lib/permissions";
 import { timeCopy, timerFailureMessage } from "@/lib/time-copy";
 import { TodoUnavailableError, todoIdForTime } from "@/lib/todos";
 import {
@@ -49,7 +49,7 @@ export async function saveTimeEntryAction(
   if (!result.ok) return { errors: result.errors, values: result.values };
 
   const id = String(formData.get("id") ?? "");
-  const scope = canManageWorkspace(gate.user.role) ? null : gate.user.id;
+  const scope = can(gate.user, "editAllTime") ? null : gate.user.id;
   const existing = id ? await getTimeEntry(id, scope) : null;
   if (id && (!existing || !existing.endedAt)) {
     return { errors: { form: timeCopy.entryGone }, values };
@@ -145,7 +145,7 @@ export async function deleteTimeEntryAction(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   const date = String(formData.get("date") ?? "");
   if (!id) return;
-  const scope = canManageWorkspace(gate.user.role) ? null : gate.user.id;
+  const scope = can(gate.user, "editAllTime") ? null : gate.user.id;
   const deleted = await deleteTimeEntry(id, scope, {
     actorId: gate.user.id,
     source: "web",

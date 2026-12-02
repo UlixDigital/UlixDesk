@@ -14,7 +14,7 @@ import { authCopy } from "@/lib/auth-copy";
 import { budgetCopy } from "@/lib/budget-copy";
 import { budgetFormValues, projectBudgetProgress } from "@/lib/budgets";
 import { getCurrentUser } from "@/lib/session";
-import { canManageWorkspace } from "@/lib/users-validation";
+import { can } from "@/lib/permissions";
 import { RestoreButton } from "@/components/project-row-actions";
 import { TrackedTime } from "@/components/tracked-time";
 import {
@@ -41,8 +41,8 @@ export async function generateMetadata({
   const project = await getProject(id);
   if (!project) return { title: "Project not found" };
   const user = await getCurrentUser();
-  const manager = user ? canManageWorkspace(user.role) : false;
-  return { title: manager ? `Edit ${project.name}` : project.name };
+  const canEdit = user ? can(user, "manageProjects") : false;
+  return { title: canEdit ? `Edit ${project.name}` : project.name };
 }
 
 export default async function EditProjectPage({ params }: EditPageProps) {
@@ -53,8 +53,9 @@ export default async function EditProjectPage({ params }: EditPageProps) {
   const { id } = await params;
   const project = await getProject(id);
   if (!project) notFound();
-  const manager = canManageWorkspace(user.role);
-  if (!manager) {
+  const canEdit = can(user, "manageProjects");
+  const showMoney = can(user, "viewFinancials");
+  if (!canEdit) {
     const progress = await projectBudgetProgress({
       projectId: project.id,
       role: user.role,
@@ -83,6 +84,52 @@ export default async function EditProjectPage({ params }: EditPageProps) {
             <p className="mt-2 text-sm text-slate-600">{budgetCopy.memberEmpty}</p>
           )}
         </section>
+      </div>
+    );
+  }
+
+  if (!showMoney) {
+    const [choices, trackedMs] = await Promise.all([
+      listClientChoices(project.clientId),
+      trackedMsForProject(project.id),
+    ]);
+    const clients: ClientOption[] = choices.map((client) => ({
+      id: client.id,
+      name: client.name,
+      archived: client.archivedAt !== null,
+    }));
+    const archived = project.archivedAt !== null;
+    return (
+      <div>
+        <ProjectTabs projectId={project.id} current="details" />
+        <ProjectForm
+          key={project.id}
+          action={saveProjectAction}
+          projectId={project.id}
+          clients={clients}
+          initialState={{
+            errors: {},
+            values: {
+              name: project.name,
+              description: project.description ?? "",
+              clientId: project.clientId ?? "",
+              billable: project.billable,
+            },
+          }}
+          title="Edit project"
+          description={`Update details for ${project.name}.`}
+          submitLabel="Save changes"
+          cancelHref={projectsHref(archived ? "archived" : "active")}
+          badge={archived ? "Archived" : "Active"}
+          banner={
+            archived ? (
+              <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+                This project is archived.
+              </p>
+            ) : null
+          }
+          after={<TrackedTime milliseconds={trackedMs} />}
+        />
       </div>
     );
   }

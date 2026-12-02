@@ -10,7 +10,8 @@ export async function createTestUser(
   return prisma.user.create({
     data: {
       email,
-      name: role === "owner" ? "Owner" : role === "admin" ? "Admin" : "Member",
+      name:
+        role === "owner" ? "Owner" : role === "admin" ? "Admin" : role === "manager" ? "Manager" : "Member",
       role,
       passwordHash: await hashPassword("test-password-10"),
     },

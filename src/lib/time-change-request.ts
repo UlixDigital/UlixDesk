@@ -13,7 +13,7 @@ import {
 } from "@/lib/time-changes";
 import { startOfWeekDate, todayInTimeZone, weekDates, zonedDayEnd, zonedDayStart } from "@/lib/time-zone";
 import { listActiveUsers } from "@/lib/users";
-import { canManageWorkspace } from "@/lib/users-validation";
+import { can } from "@/lib/permissions";
 
 type Search = Record<string, string | string[] | undefined>;
 
@@ -53,7 +53,7 @@ export async function prepareTimeEdits(input: {
   const defaultTo = weekDates(today)[6];
   const from = parseDateParam(input.params.from, defaultFrom);
   const to = parseDateParam(input.params.to, defaultTo);
-  const manager = canManageWorkspace(input.actor.role);
+  const manager = can(input.actor, "viewAllTime");
   const [projects, clients, people] = await Promise.all([
     listProjectsForTimesheetFilter(),
     listClientsForFilter(),

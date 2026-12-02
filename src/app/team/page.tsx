@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { TeamPanel } from "@/app/team/team-panel";
 import { PermissionNote } from "@/components/permission-note";
+import { denyManager } from "@/lib/auth";
 import { authCopy } from "@/lib/auth-copy";
+import { can } from "@/lib/permissions";
 import { getCurrentUser } from "@/lib/session";
 import { listTeam } from "@/lib/users";
-import { canManageWorkspace } from "@/lib/users-validation";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,8 @@ export const metadata: Metadata = {
 
 export default async function TeamPage() {
   const user = await getCurrentUser();
-  if (!user || !canManageWorkspace(user.role)) {
+  denyManager(user, "manageTeam");
+  if (!user || !can(user, "manageTeam")) {
     return <PermissionNote message={authCopy.teamDenied} />;
   }
   const people = await listTeam();

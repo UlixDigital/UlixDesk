@@ -1,10 +1,10 @@
 import { dashboardCopy } from "@/lib/dashboard-copy";
 import { formatCivilDate, weekDates, weekdayShort } from "@/lib/time-zone";
-import { canManageWorkspace } from "@/lib/users-validation";
+import { can } from "@/lib/permissions";
 
-/** Owners and admins land on the dashboard. Everyone else keeps the clients page. */
+/** Owners, admins, and managers land on the dashboard. Members keep the clients page. */
 export function dashboardLandingPath(role: string | null | undefined) {
-  return canManageWorkspace(role ?? "") ? "/dashboard" : "/clients";
+  return can({ role: role ?? "" }, "viewDashboard") ? "/dashboard" : "/clients";
 }
 
 export type OnlineMember = {

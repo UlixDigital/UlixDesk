@@ -104,7 +104,7 @@ export function toResolvedRate(rate: BillRateRecord | null): ResolvedRate | null
 }
 
 /**
- * Members receive no rate, even if the caller passed the rate table.
+ * People who cannot see money receive no rate, even if the caller passed the rate table.
  * That keeps amounts out of the UI, API payloads built from this helper, and exports.
  */
 export function attachRates<T extends RateSubject>(
@@ -156,7 +156,7 @@ export function portionIsUnrated(input: {
   );
 }
 
-/** Future CSV or PDF columns. Members get an empty object, so the file has no money. */
+/** Future CSV or PDF columns. People who cannot see money get an empty object, so the file has no money. */
 export function moneyExportFields(role: string, amount: MoneyTotal | null) {
   if (!canSeeMoney(role) || !amount) return {};
   return { currency: amount.currency, amountMinor: amount.amountMinor };

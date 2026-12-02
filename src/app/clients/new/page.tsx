@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import { ClientForm } from "@/components/client-form";
 import { PermissionNote } from "@/components/permission-note";
 import { saveClientAction } from "@/app/clients/actions";
+import { denyManager } from "@/lib/auth";
 import { authCopy } from "@/lib/auth-copy";
 import { getWorkspaceCurrency } from "@/lib/bill-rates";
+import { can } from "@/lib/permissions";
 import { getCurrentUser } from "@/lib/session";
-import { canManageWorkspace } from "@/lib/users-validation";
 import { emptyClientFormValues } from "@/lib/validation";
 
 export const metadata: Metadata = {
@@ -14,7 +15,8 @@ export const metadata: Metadata = {
 
 export default async function NewClientPage() {
   const user = await getCurrentUser();
-  if (!user || !canManageWorkspace(user.role)) {
+  denyManager(user, "manageClients");
+  if (!user || !can(user, "manageClients")) {
     return <PermissionNote message={authCopy.manageDenied} />;
   }
   const currency = await getWorkspaceCurrency();

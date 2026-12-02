@@ -7,7 +7,7 @@ import type { ClientOption } from "@/lib/project-display";
 import { listClientChoices } from "@/lib/projects";
 import { emptyProjectFormValues } from "@/lib/project-validation";
 import { getCurrentUser } from "@/lib/session";
-import { canManageWorkspace } from "@/lib/users-validation";
+import { can } from "@/lib/permissions";
 
 export const metadata: Metadata = {
   title: "New project",
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 
 export default async function NewProjectPage() {
   const user = await getCurrentUser();
-  if (!user || !canManageWorkspace(user.role)) {
+  if (!user || !can(user, "manageProjects")) {
     return <PermissionNote message={authCopy.manageDenied} />;
   }
   const clients = await listClientChoices(null);

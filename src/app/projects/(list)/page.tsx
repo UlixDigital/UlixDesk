@@ -15,7 +15,7 @@ import {
 } from "@/lib/project-display";
 import { countProjectsByStatus, listClientsForFilter, loadProjectLists } from "@/lib/projects";
 import { getCurrentUser } from "@/lib/session";
-import { canManageWorkspace } from "@/lib/users-validation";
+import { can } from "@/lib/permissions";
 import { ui } from "@/lib/ui";
 
 export const metadata: Metadata = {
@@ -48,7 +48,9 @@ export default async function ProjectsPage({
     otherCount: status === "active" ? totals.archived : totals.active,
   });
   const actor = await getCurrentUser();
-  const canManage = actor ? canManageWorkspace(actor.role) : false;
+  const canManage = actor ? can(actor, "manageProjects") : false;
+  const canArchive = actor ? can(actor, "archiveProjects") : false;
+  const canEditClients = actor ? can(actor, "manageClients") : false;
   const clients: ClientOption[] = filterClients.map((client) => ({
     id: client.id,
     name: client.name,
@@ -112,7 +114,13 @@ export default async function ProjectsPage({
           status={status}
         />
       ) : (
-        <ProjectsList projects={projects} archived={status === "archived"} canManage={canManage} />
+        <ProjectsList
+          projects={projects}
+          archived={status === "archived"}
+          canManage={canManage}
+          canArchive={canArchive}
+          canEditClients={canEditClients}
+        />
       )}
     </div>
   );

@@ -8,7 +8,7 @@ datasource db {
 }
 
 /// A staff account. There is no public signup and no client login.
-/// `role` is owner, admin, or member.
+/// `role` is owner, admin, manager, or member.
 model User {
   id             String          @id @default(cuid())
   email          String          @unique
@@ -212,7 +212,8 @@ model TimeEntry {
 /// Work inside a project. Assignees default to the creator.
 /// `status` is open or done. Archive sets `archivedAt`; rows are not deleted
 /// while time entries still point here.
-/// There is no manager role and Project has no manager relation.
+/// Project has no manager relation. `manager` is a workspace role on User,
+/// not an assignment on this to-do or its project.
 model Todo {
   id          String         @id @default(cuid())
   projectId   String

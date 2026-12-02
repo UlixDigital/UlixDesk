@@ -1,9 +1,10 @@
 import { PASSWORD_MIN, USER_NAME_MAX, authCopy } from "@/lib/auth-copy";
+import { can } from "@/lib/permissions";
 
-export type UserRole = "owner" | "admin" | "member";
+export type UserRole = "owner" | "admin" | "manager" | "member";
 
 export function isUserRole(value: string): value is UserRole {
-  return value === "owner" || value === "admin" || value === "member";
+  return value === "owner" || value === "admin" || value === "manager" || value === "member";
 }
 
 export function normalizeEmail(raw: string) {
@@ -33,31 +34,32 @@ export function validateNewPassword(password: string, confirm: string) {
   return null;
 }
 
+/** Owner and admin workspace administration. Managers are not included. */
 export function canManageWorkspace(role: string) {
-  return role === "owner" || role === "admin";
+  return can({ role }, "manageTeam");
 }
 
-/** Owners and admins can see and edit bill rates and amounts. Members cannot. */
+/** Owners and admins can see and edit bill rates and amounts. Managers and members cannot. */
 export function canSeeMoney(role: string) {
-  return canManageWorkspace(role);
+  return can({ role }, "viewFinancials");
 }
 
 export function roleLabel(role: string) {
   if (role === "owner") return authCopy.roleOwner;
   if (role === "admin") return authCopy.roleAdmin;
+  if (role === "manager") return authCopy.roleManager;
   return authCopy.roleMember;
 }
 
-/** Roles the actor may assign. Admins cannot create or edit owners. */
+/** Roles the actor may assign. Admins cannot create or edit owners. Rank is owner, admin, manager, member. */
 export function assignableRoles(actorRole: string): UserRole[] {
-  if (actorRole === "owner") return ["owner", "admin", "member"];
-  if (actorRole === "admin") return ["admin", "member"];
+  if (actorRole === "owner") return ["owner", "admin", "manager", "member"];
+  if (actorRole === "admin") return ["admin", "manager", "member"];
   return [];
 }
 
 export function canManageTarget(actor: { id: string; role: string }, target: { id: string; role: string }) {
-  if (actor.role === "member") return false;
+  if (!can(actor, "manageTeam")) return false;
   if (actor.role === "admin" && target.role === "owner") return false;
-  if (actor.role === "owner" || actor.role === "admin") return true;
-  return false;
+  return true;
 }

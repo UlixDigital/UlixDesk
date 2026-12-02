@@ -19,7 +19,7 @@ import { firstSearchParam } from "@/lib/search-params";
 import { getCurrentUser } from "@/lib/session";
 import { timeChangeCopy } from "@/lib/time-change-copy";
 import { todayInTimeZone } from "@/lib/time-zone";
-import { canManageWorkspace } from "@/lib/users-validation";
+import { can } from "@/lib/permissions";
 
 export const metadata: Metadata = {
   title: reportCopy.pageTitle,
@@ -32,7 +32,8 @@ export default async function ReportsPage({
 }) {
   const actor = await getCurrentUser();
   if (!actor) return null;
-  const manager = canManageWorkspace(actor.role);
+  const viewAll = can(actor, "viewAllTime");
+  const showMoney = can(actor, "viewFinancials");
   const params = await searchParams;
   const notice = savedReportNotice(firstSearchParam(params.notice));
   const error = savedReportErrorText(firstSearchParam(params.error));
@@ -40,7 +41,7 @@ export default async function ReportsPage({
     ...reportKinds.map((kind) => ({
       href: `/reports/${kind}`,
       title: reportTitle(kind),
-      body: reportDescription(kind, manager),
+      body: reportDescription(kind, showMoney),
     })),
     {
       href: "/reports/manual-time-edits",
@@ -50,9 +51,9 @@ export default async function ReportsPage({
     {
       href: "/reports/budgets",
       title: budgetCopy.reportTitle,
-      body: manager ? budgetCopy.reportBody : budgetCopy.reportMemberBody,
+      body: showMoney ? budgetCopy.reportBody : budgetCopy.reportMemberBody,
     },
-    ...(manager
+    ...(showMoney
       ? [
           {
             href: "/reports/client-invoices",
@@ -86,7 +87,7 @@ export default async function ReportsPage({
     const parsed = parseStoredReportParams(row.reportType, row.params, today);
     const href = parsed.ok
       ? savedReportHref(parsed.reportType, scopeStoredParams(actor, parsed.reportType, parsed.params), {
-          includeMember: manager,
+          includeMember: viewAll,
         })
       : null;
     return {
@@ -104,7 +105,7 @@ export default async function ReportsPage({
     <div>
       <h1 className="text-2xl font-semibold tracking-tight text-ink">{reportCopy.pageTitle}</h1>
       <p className="mt-1 max-w-2xl text-sm text-slate-600">
-        {manager ? reportCopy.allScope : reportCopy.ownScope} {reportCopy.intro}
+        {viewAll ? reportCopy.allScope : reportCopy.ownScope} {reportCopy.intro}
       </p>
       {notice ? (
         <p

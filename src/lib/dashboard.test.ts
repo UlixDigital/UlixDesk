@@ -53,9 +53,10 @@ function forbiddenKeys(value: unknown, found: string[] = []): string[] {
 }
 
 describe("dashboard landing", () => {
-  it("sends owners and admins to the dashboard and everyone else to clients", () => {
+  it("sends owners, admins, and managers to the dashboard and members to clients", () => {
     expect(dashboardLandingPath("owner")).toBe("/dashboard");
     expect(dashboardLandingPath("admin")).toBe("/dashboard");
+    expect(dashboardLandingPath("manager")).toBe("/dashboard");
     expect(dashboardLandingPath("member")).toBe("/clients");
     expect(dashboardLandingPath(null)).toBe("/clients");
     expect(dashboardLandingPath(undefined)).toBe("/clients");

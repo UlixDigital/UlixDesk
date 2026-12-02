@@ -16,7 +16,8 @@ import { attachRates } from "@/lib/rates";
 import { cn } from "@/lib/cn";
 import { listClientsForFilter } from "@/lib/projects";
 import { listActiveUsers } from "@/lib/users";
-import { canManageWorkspace, canSeeMoney } from "@/lib/users-validation";
+import { can } from "@/lib/permissions";
+import { canSeeMoney } from "@/lib/users-validation";
 import { timesheetWeekNote } from "@/lib/rate-copy";
 import { timeCopy } from "@/lib/time-copy";
 import {
@@ -80,7 +81,8 @@ export default async function TimesheetsPage({
   const clientId = client?.id ?? "";
   const actor = await getCurrentUser();
   if (!actor) return null;
-  const manager = canManageWorkspace(actor.role);
+  const manager = can(actor, "viewAllTime");
+  const editAll = can(actor, "editAllTime");
   const people = manager ? await listActiveUsers() : [];
   const requestedUser = (params.user ?? "").trim();
   const viewedUserId = !manager
@@ -269,7 +271,7 @@ export default async function TimesheetsPage({
           moneyTotals={daily.moneyTotals}
           unrated={daily.unrated}
           showMoney={canSeeMoney(actor.role)}
-          canManage={manager}
+          canManage={editAll}
           running={running}
           serverNow={now.getTime()}
         />
@@ -284,7 +286,7 @@ export default async function TimesheetsPage({
           moneyTotals={weekly.moneyTotals}
           unrated={weekly.unrated}
           showMoney={canSeeMoney(actor.role)}
-          canManage={manager}
+          canManage={editAll}
           projectId={projectId}
           clientId={clientId}
           user={userParam}
