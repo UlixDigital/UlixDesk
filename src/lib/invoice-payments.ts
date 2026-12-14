@@ -24,6 +24,10 @@ function denied() {
   return { ok: false as const, error: invoiceCopy.denied };
 }
 
+function isStripeMethod(method: string | null | undefined) {
+  return method === "stripe";
+}
+
 function fail(error: string) {
   return { ok: false as const, error };
 }
@@ -108,8 +112,14 @@ async function applyPaymentChange(input: { actor: Actor; invoiceId: string; chan
     const paymentId = changedPaymentId(input.change);
     const target = paymentId ? (payments.find((payment) => payment.id === paymentId) ?? null) : null;
     if (input.change.kind !== "record" && !target) return fail(invoiceCopy.paymentMissing);
-    if (input.change.kind === "delete" && target?.method === "stripe") {
+    if (input.change.kind === "delete" && isStripeMethod(target?.method)) {
       return fail(invoiceCopy.paymentStripeDelete);
+    }
+    if (input.change.kind === "correct" && isStripeMethod(target?.method)) {
+      return fail(invoiceCopy.paymentStripeCorrect);
+    }
+    if (input.change.kind === "correct" && isStripeMethod(input.change.method)) {
+      return fail(invoiceCopy.paymentStripeMethod);
     }
 
     const others =
@@ -238,6 +248,7 @@ export async function correctPayment(input: {
   note: string;
 }) {
   if (!canManageWorkspace(input.actor.role)) return denied();
+  if (isStripeMethod(input.method)) return fail(invoiceCopy.paymentStripeMethod);
   const invoice = await prisma.invoice.findUnique({
     where: { id: input.invoiceId },
     select: { currency: true },

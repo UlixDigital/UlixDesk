@@ -258,6 +258,8 @@ export const invoiceCopy = {
   paymentDeleting: "Deleting…",
   refundInStripe: "Refund in Stripe",
   paymentStripeDelete: "Refund this payment in Stripe. It cannot be deleted here.",
+  paymentStripeCorrect: "Stripe payments can't be corrected here. Refund in Stripe.",
+  paymentStripeMethod: "Only Stripe can record a Stripe payment.",
   paymentCorrectHint: "Saving replaces this payment and updates paid and amount due.",
   paymentDeleteHint: "This removes the payment and updates paid and amount due.",
   overdue: "Overdue",
