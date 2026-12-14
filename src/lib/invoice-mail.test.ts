@@ -50,6 +50,19 @@ describe("invoice email", () => {
     expect(defaults.body).toContain("USD 12.50");
     expect(defaults.body).toContain("Mon, Oct 19, 2026");
     expect(defaults.body).toContain("https://desk.example/v/token");
+    expect(defaults.body).not.toContain("Pay the invoice");
+  });
+
+  it("adds a pay link only when one is provided", () => {
+    const defaults = invoiceMessageDefaults({
+      number: "LE1176",
+      companyName: "Ulix Digital",
+      amountDue: "USD 12.50",
+      dueDate: "Mon, Oct 19, 2026",
+      clientUrl: "https://desk.example/v/token",
+      payUrl: "https://desk.example/v/token/pay",
+    });
+    expect(defaults.body).toContain("Pay the invoice: https://desk.example/v/token/pay");
   });
 
   it("accepts several To and Cc addresses and rejects a bad one", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPublicPath, sessionGate } from "@/lib/access-decision";
+import { isPublicPath, isStripeWebhookPath, sessionGate } from "@/lib/access-decision";
 import {
   VIEW_TOKEN_BYTES,
   InvoiceLinkKeyError,
@@ -46,6 +46,14 @@ describe("invoice view tokens", () => {
       type: "allow",
     });
     expect(isPublicPath("/invoices")).toBe(false);
+    expect(isPublicPath(`/v/${token}/pay`)).toBe(true);
+    expect(isStripeWebhookPath("/api/stripe/webhook")).toBe(true);
+    expect(isPublicPath("/api/stripe/webhook")).toBe(true);
+    expect(sessionGate({ pathname: "/api/stripe/webhook", hasValidSession: false, isTokenApi: false })).toEqual({
+      type: "allow",
+    });
+    expect(isPublicPath("/api/stripe/webhook/extra")).toBe(false);
+    expect(sessionGate({ pathname: "/api/stripe", hasValidSession: false, isTokenApi: false }).type).toBe("redirect");
     expect(sessionGate({ pathname: "/api/health", hasValidSession: false, isTokenApi: false })).toEqual({
       type: "allow",
     });

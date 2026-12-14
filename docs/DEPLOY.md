@@ -206,6 +206,12 @@ Use `app-production` for the live copy. `restart` does not reload the env file.
 
 7. Open an open invoice and choose **Send**. In that dialog, **Send email** stays disabled while any of host, port, user, password, or From is blank. A void invoice has no **Send** button.
 
+### Pay invoice
+
+Leave `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` blank until card payment should be on. Blank values hide **Pay invoice**, the pay route answers 404, and the webhook answers 503. Set both in the app env file (`env/staging.env` or `env/production.env`), not in git.
+
+`STRIPE_SECRET_KEY` is the Stripe secret key for that environment. Use a test key on staging. `STRIPE_WEBHOOK_SECRET` is the signing secret for the endpoint `https://<host>/api/stripe/webhook`. Locally, `stripe listen --forward-to localhost:3000/api/stripe/webhook` prints a `whsec_` value for the second variable. Recreate the app container after changing the env file so it picks the values up. The webhook has no session cookie. Stripe signs the raw body. Ulix absorbs the fee.
+
 `INVOICE_LINK_KEY` seals the client link so it can be shown again. It is 32 bytes, as base64 or as 64 hex characters. Generate a base64 key with:
 
 ```bash

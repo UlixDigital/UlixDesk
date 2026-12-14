@@ -16,6 +16,7 @@ import { formatMoney } from "@/lib/money";
 import { utcDateKey } from "@/lib/rates";
 import { normalizeInvoiceText } from "@/lib/invoice-text";
 import { requestIp } from "@/lib/request-headers";
+import { stripePayAvailable } from "@/lib/stripe";
 import { todayInTimeZone } from "@/lib/time-zone";
 import { ui } from "@/lib/ui";
 
@@ -26,7 +27,13 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function PublicInvoicePage({ params }: { params: Promise<{ token: string }> }) {
+export default async function PublicInvoicePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ token: string }>;
+  searchParams: Promise<{ paid?: string; canceled?: string }>;
+}) {
   const slot = await takePublicInvoiceRead(await requestIp());
   if (slot.limited) {
     return (
@@ -38,9 +45,13 @@ export default async function PublicInvoicePage({ params }: { params: Promise<{ 
     );
   }
   const { token } = await params;
+  const query = await searchParams;
   const invoice = await findPublicInvoice(token);
   if (!invoice) notFound();
   const dueMinor = amountDueMinor(invoice.totalMinor, invoice.paidMinor);
+  const showPay = stripePayAvailable({ status: invoice.status, dueMinor });
+  const paidNotice = query.paid === "1";
+  const canceledNotice = !paidNotice && query.canceled === "1";
   const overdue = isOverdue({
     dueDate: utcDateKey(invoice.dueDate),
     today: todayInTimeZone(await getWorkspaceTimeZone()),
@@ -71,11 +82,28 @@ export default async function PublicInvoicePage({ params }: { params: Promise<{ 
         </div>
         <div className="flex shrink-0 flex-col items-start gap-3 sm:items-end">
           <UlixLogo height={36} />
-          <a href={`/v/${encodeURIComponent(token)}/pdf`} className={ui.secondaryButton}>
-            {invoiceCopy.publicDownload}
-          </a>
+          <div className="flex flex-wrap gap-2">
+            {showPay ? (
+              <a id="pay-invoice" href={`/v/${encodeURIComponent(token)}/pay`} className={ui.primaryButton}>
+                {invoiceCopy.payInvoice}
+              </a>
+            ) : null}
+            <a href={`/v/${encodeURIComponent(token)}/pdf`} className={ui.secondaryButton}>
+              {invoiceCopy.publicDownload}
+            </a>
+          </div>
         </div>
       </header>
+      {paidNotice ? (
+        <p id="public-invoice-paid-notice" role="status" className="mt-6 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-950">
+          {invoiceCopy.paySubmitted}
+        </p>
+      ) : null}
+      {canceledNotice ? (
+        <p id="public-invoice-canceled-notice" role="status" className="mt-6 rounded-xl border border-slate-300 bg-slate-100 px-4 py-3 text-sm font-medium text-slate-800">
+          {invoiceCopy.payCanceled}
+        </p>
+      ) : null}
       {overdue ? (
         <p id="public-invoice-overdue" role="status" className="mt-6 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-950">
           {invoiceCopy.publicOverdue}

@@ -114,21 +114,24 @@ export function invoiceMessageDefaults(input: {
   amountDue: string;
   dueDate: string;
   clientUrl: string | null;
+  payUrl?: string | null;
 }) {
   const subject = `Invoice ${input.number} from ${input.companyName}`.slice(0, INVOICE_EMAIL_SUBJECT_MAX);
   const link = input.clientUrl
     ? `View the invoice: ${input.clientUrl}`
     : "The client link is included here once it has been created.";
-  const body = [
+  const lines = [
     "Hello,",
     "",
     `Invoice ${input.number} for ${input.amountDue} is due on ${input.dueDate}.`,
     "",
     link,
-    "",
-    "Thank you,",
-    input.companyName,
-  ].join("\n");
+  ];
+  if (input.payUrl) {
+    lines.push("", `Pay the invoice: ${input.payUrl}`);
+  }
+  lines.push("", "Thank you,", input.companyName);
+  const body = lines.join("\n");
   return { subject, body };
 }
 

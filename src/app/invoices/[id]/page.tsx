@@ -14,6 +14,7 @@ import { invoiceCopy, invoiceStatusLabel, showInvoiceHistoryPanels } from "@/lib
 import { clientLinkKeyMessage, clientLinkUrl, readClientLink } from "@/lib/invoice-link";
 import { unratedLineLabel } from "@/lib/invoice-lines";
 import { invoiceMailConfigured, invoiceMessageDefaults } from "@/lib/invoice-mail";
+import { invoicePayUrl, stripePayAvailable } from "@/lib/stripe";
 import {
   amountDueMinor,
   formatInvoiceDate,
@@ -71,12 +72,14 @@ export default async function InvoiceDetailPage({ params, searchParams }: PagePr
   const linkPath = link?.active ? link.path : null;
   const keyMessage = link?.active && !link.path ? clientLinkKeyMessage(link.keyStatus === "ok" ? "mismatch" : link.keyStatus) : null;
   const clientUrl = linkPath ? clientLinkUrl(origin, linkPath) : null;
+  const payUrl = clientUrl && stripePayAvailable({ status: invoice.status, dueMinor }) ? invoicePayUrl(clientUrl) : null;
   const defaults = invoiceMessageDefaults({
     number: invoice.number,
     companyName: settings.companyName,
     amountDue: formatMoney(amountDueMinor(invoice.totalMinor, invoice.paidMinor), invoice.currency),
     dueDate: formatInvoiceDate(dueDate),
     clientUrl,
+    payUrl,
   });
   const hasTime = invoice.lines.some((line) => line.kind === "time");
   const sourceQuotation = await quotationForInvoice(user.role, invoice.id);
@@ -183,7 +186,8 @@ export default async function InvoiceDetailPage({ params, searchParams }: PagePr
               paidOnLabel: formatInvoiceDate(invoiceDateKey(payment.paidOn)),
               method: payment.method,
               note: payment.note,
-              recordedBy: payment.recordedBy.name,
+              reference: payment.stripePaymentIntentId,
+              recordedBy: payment.recordedBy?.name ?? invoiceCopy.stripeRecorder,
             }))}
             events={invoice.statusEvents}
             emails={invoice.emailsSent}
@@ -303,7 +307,8 @@ export default async function InvoiceDetailPage({ params, searchParams }: PagePr
               paidOnLabel: formatInvoiceDate(invoiceDateKey(payment.paidOn)),
               method: payment.method,
               note: payment.note,
-              recordedBy: payment.recordedBy.name,
+              reference: payment.stripePaymentIntentId,
+              recordedBy: payment.recordedBy?.name ?? invoiceCopy.stripeRecorder,
             }))}
             events={invoice.statusEvents}
             emails={invoice.emailsSent}
@@ -358,6 +363,7 @@ function InvoiceFollowUp({
     paidOnLabel: string;
     method: string | null;
     note: string | null;
+    reference: string | null;
     recordedBy: string;
   }>;
   events: Array<{ id: string; fromStatus: string; toStatus: string; reason: string; createdAt: Date; actor: { name: string } }>;

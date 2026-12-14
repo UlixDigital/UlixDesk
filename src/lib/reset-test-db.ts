@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { resetPublicInvoiceRateLimits } from "@/lib/rate-limit";
 import { clearRequestTestState } from "@/lib/test-hooks";
 import { setInvoiceMailTransportForTests } from "@/lib/invoice-mail";
+import { setStripeCheckoutForTests } from "@/lib/stripe";
 
 /**
  * Test-only. DELETE and TRUNCATE on TimeChange are rejected, including for the
@@ -21,6 +22,7 @@ export async function resetTestDatabase() {
   clearRequestTestState();
   resetPublicInvoiceRateLimits();
   setInvoiceMailTransportForTests(null);
+  setStripeCheckoutForTests(null);
   await deleteTimeChangesForTests(prisma);
   await prisma.quotationEmail.deleteMany();
   await prisma.quotationStatusEvent.deleteMany();
