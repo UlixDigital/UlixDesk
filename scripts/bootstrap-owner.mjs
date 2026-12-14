@@ -2,13 +2,16 @@ import { readFileSync } from "node:fs";
 import { PrismaClient } from "@prisma/client";
 import { hash } from "@node-rs/argon2";
 import { assignLegacyWorkspaceToOwner } from "./lib/assign-legacy.mjs";
+import { withUtcTimeZone } from "./lib/database-url.mjs";
 
 /** Argon2id. Keep this in step with src/lib/password.ts. */
 const ARGON2ID = 2;
 
 loadEnvFile(new URL("../.env", import.meta.url));
 
-const prisma = new PrismaClient();
+const prisma = new PrismaClient({
+  datasources: { db: { url: withUtcTimeZone(process.env.DATABASE_URL ?? "") } },
+});
 
 function passwordParams() {
   if (process.env.VITEST === "true") {

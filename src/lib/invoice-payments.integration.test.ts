@@ -282,6 +282,52 @@ describe("recording payments", () => {
     expect(events.map((event) => `${event.fromStatus}->${event.toStatus}`)).toContain("paid->open");
   });
 
+  it("refuses to delete a Stripe payment and still deletes a manual one", async () => {
+    const { owner, invoice } = await openInvoice();
+    const who = actor(owner);
+    await prisma.invoicePayment.create({
+      data: {
+        invoiceId: invoice.id,
+        amountMinor: 4000,
+        paidOn: dateColumn("2026-10-01"),
+        method: "stripe",
+        stripePaymentIntentId: "pi_test_keep",
+        recordedById: null,
+      },
+    });
+    const manual = await recordPayment({
+      actor: who,
+      invoiceId: invoice.id,
+      amount: "20.00",
+      paidOn: "2026-10-02",
+      method: "cash",
+      note: "",
+    });
+    expect(manual.ok).toBe(true);
+    const stripeRow = await prisma.invoicePayment.findFirstOrThrow({ where: { method: "stripe" } });
+    const before = await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } });
+    const refused = await deletePayment({ actor: who, invoiceId: invoice.id, paymentId: stripeRow.id });
+    expect(refused).toEqual({ ok: false, error: invoiceCopy.paymentStripeDelete });
+    const unchanged = await prisma.invoice.findUniqueOrThrow({
+      where: { id: invoice.id },
+      include: { payments: true },
+    });
+    expect(unchanged.paidMinor).toBe(before.paidMinor);
+    expect(unchanged.status).toBe(before.status);
+    expect(unchanged.payments).toHaveLength(2);
+
+    const manualRow = unchanged.payments.find((payment) => payment.method === "cash");
+    expect(manualRow).toBeTruthy();
+    expect((await deletePayment({ actor: who, invoiceId: invoice.id, paymentId: manualRow!.id })).ok).toBe(true);
+    const after = await prisma.invoice.findUniqueOrThrow({
+      where: { id: invoice.id },
+      include: { payments: true },
+    });
+    expect(after.payments.map((payment) => payment.method)).toEqual(["stripe"]);
+    expect(after.paidMinor).toBe(4000);
+    expect(after.status).toBe("open");
+  });
+
   it("refuses another payment once the invoice is paid", async () => {
     const { owner, invoice } = await openInvoice();
     await recordPayment({

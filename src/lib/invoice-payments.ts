@@ -108,6 +108,9 @@ async function applyPaymentChange(input: { actor: Actor; invoiceId: string; chan
     const paymentId = changedPaymentId(input.change);
     const target = paymentId ? (payments.find((payment) => payment.id === paymentId) ?? null) : null;
     if (input.change.kind !== "record" && !target) return fail(invoiceCopy.paymentMissing);
+    if (input.change.kind === "delete" && target?.method === "stripe") {
+      return fail(invoiceCopy.paymentStripeDelete);
+    }
 
     const others =
       input.change.kind === "record" ? sumPayments(payments) : sumPayments(payments.filter((payment) => payment.id !== target?.id));

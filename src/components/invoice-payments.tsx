@@ -131,18 +131,22 @@ export function PaymentHistory({
               </dl>
               {payment.note ? <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{payment.note}</p> : null}
               <div className="mt-3 flex flex-col gap-3">
-                {payment.method === "stripe" ? null : (
-                  <CorrectPaymentForm
-                    invoiceId={invoiceId}
-                    paymentId={payment.id}
-                    currency={currency}
-                    amountValue={payment.amountValue}
-                    paidOn={payment.paidOn}
-                    method={payment.method ?? "bank_transfer"}
-                    note={payment.note ?? ""}
-                  />
+                {payment.method === "stripe" ? (
+                  <p className="text-sm text-slate-500">{invoiceCopy.refundInStripe}</p>
+                ) : (
+                  <>
+                    <CorrectPaymentForm
+                      invoiceId={invoiceId}
+                      paymentId={payment.id}
+                      currency={currency}
+                      amountValue={payment.amountValue}
+                      paidOn={payment.paidOn}
+                      method={payment.method ?? "bank_transfer"}
+                      note={payment.note ?? ""}
+                    />
+                    <DeletePaymentForm invoiceId={invoiceId} paymentId={payment.id} />
+                  </>
                 )}
-                <DeletePaymentForm invoiceId={invoiceId} paymentId={payment.id} />
               </div>
             </article>
           ))}
