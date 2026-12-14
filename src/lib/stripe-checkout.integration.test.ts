@@ -10,7 +10,6 @@ import { resetTestDatabase } from "@/lib/reset-test-db";
 import {
   invoiceCheckoutParams,
   setStripeCheckoutForTests,
-  stripeCardWalletsEnabled,
   stripePayAvailable,
   STRIPE_API_VERSION,
   type InvoiceCheckoutParams,
@@ -25,14 +24,12 @@ const ORIGIN = "https://pay.example";
 beforeEach(async () => {
   delete process.env.STRIPE_SECRET_KEY;
   delete process.env.STRIPE_WEBHOOK_SECRET;
-  delete process.env.STRIPE_CARD_WALLETS;
   await resetTestDatabase();
 });
 
 afterEach(() => {
   delete process.env.STRIPE_SECRET_KEY;
   delete process.env.STRIPE_WEBHOOK_SECRET;
-  delete process.env.STRIPE_CARD_WALLETS;
   delete process.env.ULIXDESK_PUBLIC_ORIGIN;
   setStripeCheckoutForTests(null);
 });
@@ -134,23 +131,20 @@ describe("Pay invoice availability", () => {
       cancelUrl: "https://pay.example/v/token?canceled=1",
     });
     expect(STRIPE_API_VERSION).toBe("2026-08-26.dahlia");
-    expect(stripeCardWalletsEnabled()).toBe(true);
     expect(usd).toMatchObject({
       mode: "payment",
       payment_method_types: ["card"],
       adaptive_pricing: { enabled: false },
-      wallet_options: {
-        link: { display: "never" },
-        apple_pay: { display: "auto" },
-        google_pay: { display: "auto" },
-      },
+      wallet_options: { link: { display: "never" } },
       metadata: { invoiceId: "inv_usd" },
       payment_intent_data: { metadata: { invoiceId: "inv_usd" } },
       success_url: "https://pay.example/v/token?paid=1",
       cancel_url: "https://pay.example/v/token?canceled=1",
     });
+    expect(Object.keys(usd?.wallet_options ?? {})).toEqual(["link"]);
     expect(usd).not.toHaveProperty("allowed_payment_method_types");
     expect(usd).not.toHaveProperty("payment_method_configuration");
+    expect(JSON.stringify(usd)).not.toMatch(/apple_pay|google_pay/);
     expect(usd?.line_items[0]?.price_data).toMatchObject({
       currency: "usd",
       unit_amount: 7_500,
@@ -172,27 +166,25 @@ describe("Pay invoice availability", () => {
     expect(jpy?.line_items[0]?.price_data.unit_amount).not.toBe(500_000);
     expect(jpy?.payment_method_types).toEqual(["card"]);
     expect(jpy?.adaptive_pricing.enabled).toBe(false);
+    expect(jpy?.wallet_options).toEqual({ link: { display: "never" } });
+    expect(Object.keys(jpy?.wallet_options ?? {})).toEqual(["link"]);
   });
 
-  it("hides Apple Pay and Google Pay when STRIPE_CARD_WALLETS is false", () => {
-    process.env.STRIPE_CARD_WALLETS = "false";
-    expect(stripeCardWalletsEnabled()).toBe(false);
-    const hidden = invoiceCheckoutParams({
+  it("never sends apple_pay or google_pay", () => {
+    const params = invoiceCheckoutParams({
       invoiceId: "inv_wallets",
       number: "LE3003",
       clientName: "Northwind",
-      currency: "USD",
-      dueMinor: 1_000,
+      currency: "JPY",
+      dueMinor: 500,
       successUrl: "https://pay.example/v/token?paid=1",
       cancelUrl: "https://pay.example/v/token?canceled=1",
     });
-    expect(hidden?.wallet_options).toEqual({
-      link: { display: "never" },
-      apple_pay: { display: "never" },
-      google_pay: { display: "never" },
-    });
-    expect(hidden?.payment_method_types).toEqual(["card"]);
-    expect(hidden).not.toHaveProperty("payment_method_configuration");
+    expect(params?.wallet_options).toEqual({ link: { display: "never" } });
+    expect(Object.keys(params?.wallet_options ?? {})).toEqual(["link"]);
+    const encoded = JSON.stringify(params);
+    expect(encoded).not.toContain("apple_pay");
+    expect(encoded).not.toContain("google_pay");
   });
 });
 
@@ -227,11 +219,9 @@ describe("Pay invoice route", () => {
     expect(params?.mode).toBe("payment");
     expect(params?.payment_method_types).toEqual(["card"]);
     expect(params?.adaptive_pricing).toEqual({ enabled: false });
-    expect(params?.wallet_options).toEqual({
-      link: { display: "never" },
-      apple_pay: { display: "auto" },
-      google_pay: { display: "auto" },
-    });
+    expect(params?.wallet_options).toEqual({ link: { display: "never" } });
+    expect(Object.keys(params?.wallet_options ?? {})).toEqual(["link"]);
+    expect(JSON.stringify(params)).not.toMatch(/apple_pay|google_pay/);
     expect(params).not.toHaveProperty("allowed_payment_method_types");
     expect(params).not.toHaveProperty("payment_method_configuration");
     expect(params?.success_url).toBe(`${ORIGIN}/v/${encodeURIComponent(token)}?paid=1`);

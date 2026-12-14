@@ -24,11 +24,6 @@ function envValue(name: string) {
   return value.length > 0 ? value : null;
 }
 
-/** Unset or anything other than `false` shows Apple Pay and Google Pay. */
-export function stripeCardWalletsEnabled() {
-  return process.env.STRIPE_CARD_WALLETS?.trim().toLowerCase() !== "false";
-}
-
 export function readStripeSecretKey() {
   return envValue("STRIPE_SECRET_KEY");
 }
@@ -73,8 +68,6 @@ export type InvoiceCheckoutParams = {
   adaptive_pricing: { enabled: false };
   wallet_options: {
     link: { display: "never" };
-    apple_pay: { display: "auto" | "never" };
-    google_pay: { display: "auto" | "never" };
   };
   line_items: [
     {
@@ -110,17 +103,12 @@ export function invoiceCheckoutParams(input: {
   const unitAmount = toStripeMinorUnits(input.dueMinor, input.currency);
   if (unitAmount === null || unitAmount <= 0) return null;
   const invoiceId = input.invoiceId;
-  const cardWalletDisplay = stripeCardWalletsEnabled() ? "auto" : "never";
   return {
     mode: "payment",
     payment_method_types: ["card"],
     adaptive_pricing: { enabled: false },
     wallet_options: {
-      // Link is always hidden. Apple Pay and Google Pay use the same display
-      // values. Unset STRIPE_CARD_WALLETS leaves those two on (`auto`).
       link: { display: "never" },
-      apple_pay: { display: cardWalletDisplay },
-      google_pay: { display: cardWalletDisplay },
     },
     line_items: [
       {
