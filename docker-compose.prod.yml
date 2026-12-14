@@ -33,8 +33,8 @@ services:
   app-staging:
     image: ${ULIXDESK_IMAGE_REPOSITORY:-ulixdesk}:${STAGING_IMAGE_TAG:-local}
     restart: unless-stopped
-    # STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET come from env/staging.env.
-    # Leave both blank there to keep Pay invoice off.
+    # STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, and STRIPE_CARD_WALLETS come from env/staging.env.
+    # Leave the two secrets blank there to keep Pay invoice off.
     environment:
       CHECKPOINT_DISABLE: "1"
       PRISMA_SCHEMA_ENGINE_BINARY: /app/node_modules/@prisma/engines/schema-engine-debian-openssl-3.0.x
@@ -53,8 +53,8 @@ services:
   app-production:
     image: ${ULIXDESK_IMAGE_REPOSITORY:-ulixdesk}:${PRODUCTION_IMAGE_TAG:-local}
     restart: unless-stopped
-    # STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET come from env/production.env.
-    # Leave both blank there to keep Pay invoice off.
+    # STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, and STRIPE_CARD_WALLETS come from env/production.env.
+    # Leave the two secrets blank there to keep Pay invoice off.
     environment:
       CHECKPOINT_DISABLE: "1"
       PRISMA_SCHEMA_ENGINE_BINARY: /app/node_modules/@prisma/engines/schema-engine-debian-openssl-3.0.x

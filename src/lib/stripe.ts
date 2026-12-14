@@ -10,9 +10,23 @@ import { publicOrigin } from "@/lib/auth";
 import { fromStripeMinorUnits, toStripeMinorUnits } from "@/lib/stripe-money";
 import { todayInTimeZone } from "@/lib/time-zone";
 
+/**
+ * Checkout Session API version.
+ * `2026-09-30.endive` (the stripe 23 default, `2026-11-18.endive`) rejects
+ * `payment_method_types` and replaces it with `allowed_payment_method_types`,
+ * which only filters dynamic methods. That filter still offered Bank and Klarna.
+ * `2026-08-26.dahlia` is the last version that accepts the static card list.
+ */
+export const STRIPE_API_VERSION = "2026-08-26.dahlia";
+
 function envValue(name: string) {
   const value = process.env[name]?.trim() ?? "";
   return value.length > 0 ? value : null;
+}
+
+/** Unset or anything other than `false` shows Apple Pay and Google Pay. */
+export function stripeCardWalletsEnabled() {
+  return process.env.STRIPE_CARD_WALLETS?.trim().toLowerCase() !== "false";
 }
 
 export function readStripeSecretKey() {
@@ -53,11 +67,15 @@ export function stripeLineItemName(number: string, clientName: string) {
 
 export type InvoiceCheckoutParams = {
   mode: "payment";
-  /**
-   * Card only. Stripe API 2026-11-18 (stripe 23) replaced Checkout
-   * `payment_method_types` with `allowed_payment_method_types`.
-   */
-  allowed_payment_method_types: ["card"];
+  /** Static card list. Not the dynamic `allowed_payment_method_types` filter. */
+  payment_method_types: ["card"];
+  /** Keep the charge in the invoice currency. Do not localize it. */
+  adaptive_pricing: { enabled: false };
+  wallet_options: {
+    link: { display: "never" };
+    apple_pay: { display: "auto" | "never" };
+    google_pay: { display: "auto" | "never" };
+  };
   line_items: [
     {
       quantity: 1;
@@ -92,9 +110,18 @@ export function invoiceCheckoutParams(input: {
   const unitAmount = toStripeMinorUnits(input.dueMinor, input.currency);
   if (unitAmount === null || unitAmount <= 0) return null;
   const invoiceId = input.invoiceId;
+  const cardWalletDisplay = stripeCardWalletsEnabled() ? "auto" : "never";
   return {
     mode: "payment",
-    allowed_payment_method_types: ["card"],
+    payment_method_types: ["card"],
+    adaptive_pricing: { enabled: false },
+    wallet_options: {
+      // Link is always hidden. Apple Pay and Google Pay use the same display
+      // values. Unset STRIPE_CARD_WALLETS leaves those two on (`auto`).
+      link: { display: "never" },
+      apple_pay: { display: cardWalletDisplay },
+      google_pay: { display: cardWalletDisplay },
+    },
     line_items: [
       {
         quantity: 1,
@@ -133,8 +160,10 @@ async function createCheckoutSession(params: InvoiceCheckoutParams): Promise<Che
   }
   const key = readStripeSecretKey();
   if (!key) throw new Error("Stripe is not configured.");
-  const stripe = new Stripe(key);
-  const session = await stripe.checkout.sessions.create(params);
+  const stripe = new Stripe(key, {
+    apiVersion: STRIPE_API_VERSION as Stripe.LatestApiVersion,
+  });
+  const session = await stripe.checkout.sessions.create(params as Stripe.Checkout.SessionCreateParams);
   return { id: session.id, url: session.url };
 }
 

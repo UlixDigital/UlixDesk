@@ -10,7 +10,9 @@ import { resetTestDatabase } from "@/lib/reset-test-db";
 import {
   invoiceCheckoutParams,
   setStripeCheckoutForTests,
+  stripeCardWalletsEnabled,
   stripePayAvailable,
+  STRIPE_API_VERSION,
   type InvoiceCheckoutParams,
 } from "@/lib/stripe";
 import { createTestUser } from "@/lib/test-actor";
@@ -21,12 +23,16 @@ const WEBHOOK_SECRET = "whsec_test_placeholder";
 const ORIGIN = "https://pay.example";
 
 beforeEach(async () => {
+  delete process.env.STRIPE_SECRET_KEY;
+  delete process.env.STRIPE_WEBHOOK_SECRET;
+  delete process.env.STRIPE_CARD_WALLETS;
   await resetTestDatabase();
 });
 
 afterEach(() => {
   delete process.env.STRIPE_SECRET_KEY;
   delete process.env.STRIPE_WEBHOOK_SECRET;
+  delete process.env.STRIPE_CARD_WALLETS;
   delete process.env.ULIXDESK_PUBLIC_ORIGIN;
   setStripeCheckoutForTests(null);
 });
@@ -127,14 +133,24 @@ describe("Pay invoice availability", () => {
       successUrl: "https://pay.example/v/token?paid=1",
       cancelUrl: "https://pay.example/v/token?canceled=1",
     });
+    expect(STRIPE_API_VERSION).toBe("2026-08-26.dahlia");
+    expect(stripeCardWalletsEnabled()).toBe(true);
     expect(usd).toMatchObject({
       mode: "payment",
-      allowed_payment_method_types: ["card"],
+      payment_method_types: ["card"],
+      adaptive_pricing: { enabled: false },
+      wallet_options: {
+        link: { display: "never" },
+        apple_pay: { display: "auto" },
+        google_pay: { display: "auto" },
+      },
       metadata: { invoiceId: "inv_usd" },
       payment_intent_data: { metadata: { invoiceId: "inv_usd" } },
       success_url: "https://pay.example/v/token?paid=1",
       cancel_url: "https://pay.example/v/token?canceled=1",
     });
+    expect(usd).not.toHaveProperty("allowed_payment_method_types");
+    expect(usd).not.toHaveProperty("payment_method_configuration");
     expect(usd?.line_items[0]?.price_data).toMatchObject({
       currency: "usd",
       unit_amount: 7_500,
@@ -154,6 +170,29 @@ describe("Pay invoice availability", () => {
     expect(jpy?.line_items[0]?.price_data.unit_amount).toBe(5_000);
     expect(jpy?.line_items[0]?.price_data.currency).toBe("jpy");
     expect(jpy?.line_items[0]?.price_data.unit_amount).not.toBe(500_000);
+    expect(jpy?.payment_method_types).toEqual(["card"]);
+    expect(jpy?.adaptive_pricing.enabled).toBe(false);
+  });
+
+  it("hides Apple Pay and Google Pay when STRIPE_CARD_WALLETS is false", () => {
+    process.env.STRIPE_CARD_WALLETS = "false";
+    expect(stripeCardWalletsEnabled()).toBe(false);
+    const hidden = invoiceCheckoutParams({
+      invoiceId: "inv_wallets",
+      number: "LE3003",
+      clientName: "Northwind",
+      currency: "USD",
+      dueMinor: 1_000,
+      successUrl: "https://pay.example/v/token?paid=1",
+      cancelUrl: "https://pay.example/v/token?canceled=1",
+    });
+    expect(hidden?.wallet_options).toEqual({
+      link: { display: "never" },
+      apple_pay: { display: "never" },
+      google_pay: { display: "never" },
+    });
+    expect(hidden?.payment_method_types).toEqual(["card"]);
+    expect(hidden).not.toHaveProperty("payment_method_configuration");
   });
 });
 
@@ -186,7 +225,15 @@ describe("Pay invoice route", () => {
     expect(params?.metadata.invoiceId).toBe(invoice.id);
     expect(params?.payment_intent_data.metadata.invoiceId).toBe(invoice.id);
     expect(params?.mode).toBe("payment");
-    expect(params?.allowed_payment_method_types).toEqual(["card"]);
+    expect(params?.payment_method_types).toEqual(["card"]);
+    expect(params?.adaptive_pricing).toEqual({ enabled: false });
+    expect(params?.wallet_options).toEqual({
+      link: { display: "never" },
+      apple_pay: { display: "auto" },
+      google_pay: { display: "auto" },
+    });
+    expect(params).not.toHaveProperty("allowed_payment_method_types");
+    expect(params).not.toHaveProperty("payment_method_configuration");
     expect(params?.success_url).toBe(`${ORIGIN}/v/${encodeURIComponent(token)}?paid=1`);
     expect(params?.cancel_url).toBe(`${ORIGIN}/v/${encodeURIComponent(token)}?canceled=1`);
     expect(params?.payment_intent_data).not.toHaveProperty("application_fee_amount");
@@ -342,9 +389,12 @@ describe("Stripe webhook", () => {
       stripePaymentIntentId: "pi_test_partial",
       recordedById: null,
     });
-    expect(partialStored.payments[0]?.paidOn.toISOString().slice(0, 10)).toBe(
-      todayInTimeZone("Asia/Colombo", new Date(created * 1000)),
-    );
+    const paidOnRows = await prisma.$queryRaw<Array<{ paid_on: string }>>`
+      SELECT to_char("paidOn", 'YYYY-MM-DD') AS paid_on
+      FROM "InvoicePayment"
+      WHERE "id" = ${partialStored.payments[0]?.id ?? ""}
+    `;
+    expect(paidOnRows[0]?.paid_on).toBe(todayInTimeZone("Asia/Colombo", new Date(created * 1000)));
 
     const fullInvoice = await invoiceWithLink({ number: "LE3102", currency: "JPY", totalMinor: 5_000 });
     const full = checkoutEvent({
