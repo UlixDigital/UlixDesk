@@ -282,6 +282,11 @@ export const invoiceCopy = {
   methodCash: "Cash",
   methodCheck: "Check",
   methodOther: "Other",
+  payInvoice: "Pay invoice",
+  paySubmitted: "Thanks. Stripe is confirming this payment. This page updates when the payment is recorded.",
+  payCanceled: "Payment canceled. No charge was made.",
+  paidViaStripe: "Paid via Stripe",
+  stripeRecorder: "Stripe",
 } as const;
 
 /** A new draft has nothing to list. Issued and reopened invoices keep both panels. */

@@ -26,6 +26,8 @@ export function paymentMethodLabel(method: string | null | undefined) {
       return invoiceCopy.methodCheck;
     case "other":
       return invoiceCopy.methodOther;
+    case "stripe":
+      return invoiceCopy.paidViaStripe;
     default:
       return method?.trim() || "—";
   }

@@ -512,17 +512,22 @@ model InvoiceTime {
 /// A payment recorded against an open invoice. Money is integer minor units
 /// of the invoice currency. The database rejects a non-positive amount and
 /// a paid total above the invoice total, so an overpayment cannot be stored.
+/// `method` may be stripe. `stripePaymentIntentId` is set only then, and it
+/// is unique so a replayed webhook cannot record the charge twice.
+/// `recordedById` is null when Stripe recorded the row.
 model InvoicePayment {
   id           String   @id @default(cuid())
   invoiceId    String
   invoice      Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   amountMinor  Int
   paidOn       DateTime @db.Date
-  /// bank_transfer, card, cash, check, or other.
+  /// bank_transfer, card, cash, check, other, or stripe.
   method       String?
   note         String?
-  recordedById String
-  recordedBy   User     @relation(fields: [recordedById], references: [id], onDelete: Restrict)
+  /// Stripe PaymentIntent id (`pi_...`). Null for payments a person recorded.
+  stripePaymentIntentId String? @unique
+  recordedById String?
+  recordedBy   User?    @relation(fields: [recordedById], references: [id], onDelete: Restrict)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

@@ -85,6 +85,20 @@ The public page and its PDF need no login. They show that invoice only: number, 
 
 The public page and PDF share a per-address limit of 60 requests a minute. The PDF answers 429. The HTML page shows the same limit message.
 
+## Pay invoice
+
+Card payment uses Stripe Checkout. It stays off until both `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are set. Blank values leave the **Pay invoice** button hidden, the pay route answers 404, and `POST /api/stripe/webhook` answers 503. Copy link, PDF, and recording a payment by hand keep working.
+
+When both are set, the client page (`/v/<token>`) shows **Pay invoice** only if the invoice is not paid, not void, and the amount due is greater than zero. The default invoice email includes the same pay link. The link is `/v/<token>/pay`. It uses the same token check as the client page. A bad token answers 404.
+
+The route reads the current balance from the database (invoice total minus recorded payments) and the invoice currency. It does not read an amount or currency from the request. Checkout is `mode=payment` with `payment_method_types: ['card']`, pinned to Stripe API `2026-08-26.dahlia`. That version still accepts the static card list. The later `allowed_payment_method_types` filter is not sent, because it follows the account's dynamic methods and was showing Bank and Klarna. `adaptive_pricing` is off, so the Client pays in the invoice currency. Link is hidden with `wallet_options: { link: { display: 'never' } }`. Apple Pay and Google Pay stay on as part of card. Stripe rejects `wallet_options.apple_pay` and `wallet_options.google_pay`, and no other Checkout Session parameter turns those wallets off, so that change is only in the Stripe Dashboard payment method settings. No `payment_method_configuration` is sent. The line item is named with the invoice number and the Client name. `metadata.invoiceId` is the invoice id, including on the PaymentIntent. Success and cancel return to the client page with `?paid=1` or `?canceled=1`. Those query values are notices. The invoice is marked paid only when the webhook records the payment. Ulix absorbs the Stripe fee. There is no surcharge line.
+
+The webhook reads the raw body and verifies `Stripe-Signature` with `STRIPE_WEBHOOK_SECRET`. A missing or invalid signature answers 400. `checkout.session.completed` is recorded only when `payment_status` is `paid`. `checkout.session.async_payment_succeeded` is recorded as well. Every other event answers 200 and is ignored. The payment uses the existing payment row: amount converted back from Stripe minor units, the invoice currency, the date, method `stripe`, and the PaymentIntent id as the reference. The reference is unique, so a duplicate or overlapping delivery answers 200 and does not record a second payment. A balance that reaches zero marks the invoice paid. A remaining balance leaves it open, which is the partial state this app already uses. The invoice page shows **Paid via Stripe** and the reference. Owners and admins still pass `can(user, 'viewFinancials')`. Managers do not see this page or any invoice amount.
+
+Zero-decimal currencies (JPY, KRW, VND, CLP, and the rest of Stripe's zero-decimal list) are charged as whole units. ISK and UGX follow Stripe's special case: a whole unit is sent as a two-decimal amount ending in 00, so 5 ISK is amount 500. USD stays in cents.
+
+Local steps for a test-card payment are in the pull request that added this. Do not commit either secret.
+
 ## Email
 
 Sending uses SMTP with nodemailer. For Google Workspace, set:

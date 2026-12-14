@@ -11,7 +11,7 @@ const nextConfig: NextConfig = {
   images: {
     dangerouslyAllowSVG: false,
   },
-  serverExternalPackages: ["@node-rs/argon2", "pg", "pdfkit", "nodemailer"],
+  serverExternalPackages: ["@node-rs/argon2", "pg", "pdfkit", "nodemailer", "stripe"],
   async headers() {
     return [
       {

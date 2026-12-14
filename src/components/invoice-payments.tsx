@@ -93,6 +93,7 @@ export function PaymentHistory({
     paidOnLabel: string;
     method: string | null;
     note: string | null;
+    reference: string | null;
     recordedBy: string;
   }>;
 }) {
@@ -116,7 +117,12 @@ export function PaymentHistory({
                 </div>
                 <div>
                   <dt className="text-slate-500">{invoiceCopy.paymentMethod}</dt>
-                  <dd>{paymentMethodLabel(payment.method)}</dd>
+                  <dd id={payment.method === "stripe" ? "paid-via-stripe" : undefined}>
+                    {paymentMethodLabel(payment.method)}
+                    {payment.reference ? (
+                      <span className="mt-1 block font-mono text-xs text-slate-600">{payment.reference}</span>
+                    ) : null}
+                  </dd>
                 </div>
                 <div>
                   <dt className="text-slate-500">{invoiceCopy.paymentRecordedBy}</dt>
@@ -125,15 +131,17 @@ export function PaymentHistory({
               </dl>
               {payment.note ? <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{payment.note}</p> : null}
               <div className="mt-3 flex flex-col gap-3">
-                <CorrectPaymentForm
-                  invoiceId={invoiceId}
-                  paymentId={payment.id}
-                  currency={currency}
-                  amountValue={payment.amountValue}
-                  paidOn={payment.paidOn}
-                  method={payment.method ?? "bank_transfer"}
-                  note={payment.note ?? ""}
-                />
+                {payment.method === "stripe" ? null : (
+                  <CorrectPaymentForm
+                    invoiceId={invoiceId}
+                    paymentId={payment.id}
+                    currency={currency}
+                    amountValue={payment.amountValue}
+                    paidOn={payment.paidOn}
+                    method={payment.method ?? "bank_transfer"}
+                    note={payment.note ?? ""}
+                  />
+                )}
                 <DeletePaymentForm invoiceId={invoiceId} paymentId={payment.id} />
               </div>
             </article>

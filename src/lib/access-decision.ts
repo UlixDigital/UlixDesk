@@ -10,7 +10,8 @@ export function isPublicPath(pathname: string) {
     isExtensionHelpPath(pathname) ||
     isExtensionVersionPath(pathname) ||
     isClientInvoicePath(pathname) ||
-    isClientQuotationPath(pathname)
+    isClientQuotationPath(pathname) ||
+    isStripeWebhookPath(pathname)
   );
 }
 
@@ -35,6 +36,14 @@ export function isClientInvoicePath(pathname: string) {
 /** The unguessable client quotation link. No session cookie. */
 export function isClientQuotationPath(pathname: string) {
   return pathname.startsWith("/q/");
+}
+
+/**
+ * Stripe posts here with a signature, not a session cookie.
+ * Any other `/api/stripe` path stays behind login.
+ */
+export function isStripeWebhookPath(pathname: string) {
+  return pathname === "/api/stripe/webhook";
 }
 
 export function safeNextPath(pathname: string) {

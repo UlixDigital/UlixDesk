@@ -134,6 +134,7 @@ const invoiceInclude = {
       paidOn: true,
       method: true,
       note: true,
+      stripePaymentIntentId: true,
       createdAt: true,
       recordedBy: { select: { name: true } },
     },

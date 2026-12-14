@@ -1,7 +1,8 @@
 import { execSync } from "node:child_process";
 import { Client } from "pg";
 
-const databaseUrl = "postgresql://ulixdesk:ulixdesk@127.0.0.1:5432/ulixdesk_test";
+const databaseUrl =
+  "postgresql://ulixdesk:ulixdesk@127.0.0.1:5432/ulixdesk_test?options=-c%20TimeZone%3DUTC";
 
 export default async function setup() {
   // Drop the test schema directly. `prisma migrate reset` is refused by Prisma's

@@ -23,7 +23,7 @@ jobs:
           --health-timeout 5s
           --health-retries 20
     env:
-      DATABASE_URL: postgresql://ulixdesk:ulixdesk@127.0.0.1:5432/ulixdesk_test
+      DATABASE_URL: postgresql://ulixdesk:ulixdesk@127.0.0.1:5432/ulixdesk_test?options=-c%20TimeZone%3DUTC
       ULIXDESK_SESSION_SECRET: ci-session-secret-at-least-32-characters
       ULIXDESK_EXTENSION_IDS: abcdefghijklmnopabcdefghijklmnop
     steps:
