@@ -368,7 +368,10 @@ const isDirectRun = Boolean(
 if (isDirectRun) {
   try {
     const { sourcePath, dryRun } = parseArgs(process.argv.slice(2));
-    const prisma = new PrismaClient();
+    const { withUtcTimeZone } = await import("./lib/database-url.mjs");
+    const prisma = new PrismaClient({
+      datasources: { db: { url: withUtcTimeZone(process.env.DATABASE_URL ?? "") } },
+    });
     try {
       const result = await importPhase1Database({ prisma, sourcePath, dryRun });
       printResult(result);

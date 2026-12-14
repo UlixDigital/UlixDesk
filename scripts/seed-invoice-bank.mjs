@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { PrismaClient } from "@prisma/client";
 import { parseInvoiceBankFile } from "./invoice-bank-file.mjs";
+import { withUtcTimeZone } from "./lib/database-url.mjs";
 
 loadEnvFile(new URL("../.env", import.meta.url));
 
@@ -19,7 +20,9 @@ if (!bankDetails || bankDetails.includes("[not set]")) {
   process.exit(1);
 }
 
-const prisma = new PrismaClient();
+const prisma = new PrismaClient({
+  datasources: { db: { url: withUtcTimeZone(process.env.DATABASE_URL ?? "") } },
+});
 try {
   await prisma.workspaceSettings.upsert({
     where: { id: "workspace" },
