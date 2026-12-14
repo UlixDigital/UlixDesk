@@ -328,6 +328,79 @@ describe("recording payments", () => {
     expect(after.status).toBe("open");
   });
 
+  it("refuses to correct a Stripe payment and still corrects a manual one", async () => {
+    const { owner, invoice } = await openInvoice();
+    const who = actor(owner);
+    await prisma.invoicePayment.create({
+      data: {
+        invoiceId: invoice.id,
+        amountMinor: 4000,
+        paidOn: dateColumn("2026-10-01"),
+        method: "stripe",
+        stripePaymentIntentId: "pi_test_correct",
+        recordedById: null,
+      },
+    });
+    await prisma.invoice.update({ where: { id: invoice.id }, data: { paidMinor: 4000, status: "open" } });
+    const stripeRow = await prisma.invoicePayment.findFirstOrThrow({ where: { method: "stripe" } });
+    const refused = await correctPayment({
+      actor: who,
+      invoiceId: invoice.id,
+      paymentId: stripeRow.id,
+      amount: "10.00",
+      paidOn: "2026-10-03",
+      method: "cash",
+      note: "forged",
+    });
+    expect(refused).toEqual({ ok: false, error: invoiceCopy.paymentStripeCorrect });
+    const stripeAfter = await prisma.invoicePayment.findUniqueOrThrow({ where: { id: stripeRow.id } });
+    expect(stripeAfter.amountMinor).toBe(4000);
+    expect(stripeAfter.method).toBe("stripe");
+    expect(stripeAfter.note).toBeNull();
+    const invoiceAfter = await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } });
+    expect(invoiceAfter.paidMinor).toBe(4000);
+    expect(invoiceAfter.status).toBe("open");
+
+    const manual = await recordPayment({
+      actor: who,
+      invoiceId: invoice.id,
+      amount: "20.00",
+      paidOn: "2026-10-02",
+      method: "cash",
+      note: "",
+    });
+    expect(manual.ok).toBe(true);
+    const cash = await prisma.invoicePayment.findFirstOrThrow({ where: { method: "cash" } });
+    const corrected = await correctPayment({
+      actor: who,
+      invoiceId: invoice.id,
+      paymentId: cash.id,
+      amount: "15.00",
+      paidOn: "2026-10-04",
+      method: "check",
+      note: "adjusted",
+    });
+    expect(corrected.ok).toBe(true);
+    const cashAfter = await prisma.invoicePayment.findUniqueOrThrow({ where: { id: cash.id } });
+    expect(cashAfter.amountMinor).toBe(1500);
+    expect(cashAfter.method).toBe("check");
+
+    const relabel = await correctPayment({
+      actor: who,
+      invoiceId: invoice.id,
+      paymentId: cash.id,
+      amount: "15.00",
+      paidOn: "2026-10-04",
+      method: "stripe",
+      note: "",
+    });
+    expect(relabel).toEqual({ ok: false, error: invoiceCopy.paymentStripeMethod });
+    const stillManual = await prisma.invoicePayment.findUniqueOrThrow({ where: { id: cash.id } });
+    expect(stillManual.method).toBe("check");
+    expect(stillManual.amountMinor).toBe(1500);
+    expect(await prisma.invoicePayment.count({ where: { method: "stripe" } })).toBe(1);
+  });
+
   it("refuses another payment once the invoice is paid", async () => {
     const { owner, invoice } = await openInvoice();
     await recordPayment({
