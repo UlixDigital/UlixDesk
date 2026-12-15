@@ -18,24 +18,17 @@ import { signOutOfExtension, type EnsureResult } from "./credentials";
 import { hostAccessRequest } from "./host-permission";
 import { extensionUpdateNotice } from "./extension-version";
 import {
-  clientCaption,
   derivePopup,
   failureAfterRefresh,
   popupChrome,
+  projectClientParts,
   projectOptionLabel,
   type PopupModel,
 } from "./popup-state";
-import { describeSignIn } from "./sign-in-state";
+import { describeSignIn, presentSignInError, serverUrlForSignIn } from "./sign-in-state";
 import { applyServerSelection, loadBakedServerUrl } from "./default-server";
 import { readSettings, writeSettings } from "./storage";
-import {
-  PRODUCTION_ORIGIN,
-  STAGING_ORIGIN,
-  hostPermissionPattern,
-  normalizeServerUrl,
-  originForPreset,
-  type ServerPreset,
-} from "./server-url";
+import { hostPermissionPattern, normalizeServerUrl } from "./server-url";
 import { formatElapsed } from "./time";
 
 const app = document.querySelector("#app");
@@ -60,14 +53,13 @@ let loading = true;
 let busy = false;
 let permission = false;
 let serverUrl = "";
+let bakedServerUrl = "";
 let token = "";
 let tick = 0;
 let signedIn = false;
 let authResolved = false;
 let accountName = "";
 let accountEmail = "";
-let serverPreset: ServerPreset = "custom";
-let customUrl = "";
 let email = "";
 let password = "";
 let formError: string | null = null;
@@ -114,17 +106,6 @@ async function refreshUpdateNotice() {
   render();
 }
 
-function applyStoredServer(stored: string, baked: string) {
-  const applied = applyServerSelection(stored, baked);
-  serverUrl = applied.serverUrl;
-  serverPreset = applied.serverPreset;
-  customUrl = applied.customUrl;
-}
-
-function chosenServerUrl() {
-  return originForPreset(serverPreset, customUrl);
-}
-
 async function load() {
   loading = true;
   authResolved = false;
@@ -132,8 +113,14 @@ async function load() {
   projectNotice = null;
   render();
   const settings = await readSettings();
-  const baked = settings.serverUrl.trim() ? "" : await loadBakedServerUrl();
-  applyStoredServer(settings.serverUrl, baked);
+  const baked = await loadBakedServerUrl();
+  bakedServerUrl = baked;
+  const hasSession = Boolean(settings.token || settings.refreshToken);
+  // An existing session keeps its saved server, including one set on the options
+  // page. Sign-in ignores that saved value and uses the baked server.
+  serverUrl = hasSession
+    ? applyServerSelection(settings.serverUrl, baked).serverUrl
+    : serverUrlForSignIn(settings.serverUrl, baked);
   void refreshUpdateNotice();
   projectId = settings.lastProjectId;
   accountName = settings.userName;
@@ -171,7 +158,8 @@ async function load() {
     if (ready.signedOut) {
       signedIn = false;
       token = "";
-      formError = ready.message || null;
+      signInAgainstBakedServer();
+      formError = ready.message ? presentSignInError(ready.message) : null;
       failure = null;
       loading = false;
       render();
@@ -220,7 +208,8 @@ async function load() {
       if (again.signedOut) {
         signedIn = false;
         token = "";
-        formError = again.message || null;
+        signInAgainstBakedServer();
+        formError = again.message ? presentSignInError(again.message) : null;
       } else {
         failure = failureAfterRefresh(again.message);
       }
@@ -362,7 +351,6 @@ function signInForm() {
   });
   form.append(el("h2", "state-title", popupCopy.signInTitle));
   form.append(el("p", "state-body", popupCopy.signInIntro));
-  form.append(serverFields());
 
   const emailField = el("label", "field");
   emailField.append(el("span", "label", popupCopy.emailLabel));
@@ -401,64 +389,14 @@ function signInForm() {
   return form;
 }
 
-function serverFields() {
-  const wrap = el("div", "stack");
-  wrap.append(el("span", "label", popupCopy.serverLabel));
-  if (serverPreset === "custom") {
-    const input = document.createElement("input");
-    input.id = "server-url";
-    input.name = "serverUrl";
-    input.type = "url";
-    input.inputMode = "url";
-    input.autocomplete = "off";
-    input.spellcheck = false;
-    input.placeholder = "http://127.0.0.1:3000";
-    input.value = customUrl;
-    input.addEventListener("input", () => {
-      customUrl = input.value;
-      serverUrl = input.value.trim();
-    });
-    wrap.append(input);
-    wrap.append(el("p", "hint", popupCopy.customServerHint));
-  } else {
-    const shown = el("p", "server-url", serverUrl);
-    shown.id = "server-url";
-    wrap.append(shown);
-  }
-  const choices = el("div", "choice-row");
-  if (serverPreset !== "production") {
-    choices.append(textButton(popupCopy.useProduction, () => void choosePreset("production")));
-  }
-  if (serverPreset !== "staging") {
-    choices.append(textButton(popupCopy.useStaging, () => void choosePreset("staging")));
-  }
-  if (serverPreset !== "custom") {
-    choices.append(textButton(popupCopy.customServer, () => void choosePreset("custom")));
-  }
-  wrap.append(choices);
-  return wrap;
-}
-
-async function choosePreset(preset: ServerPreset) {
-  serverPreset = preset;
-  formError = null;
-  if (preset === "production") serverUrl = PRODUCTION_ORIGIN;
-  if (preset === "staging") serverUrl = STAGING_ORIGIN;
-  if (preset === "custom") serverUrl = customUrl.trim();
-  const parsed = normalizeServerUrl(serverUrl);
-  if (parsed.ok) await writeSettings({ serverUrl: parsed.origin });
-  render();
-  void refreshUpdateNotice();
-}
-
 function onSignInClick() {
   const described = describeSignIn({
-    serverUrl: chosenServerUrl(),
+    serverUrl,
     email,
     password,
   });
   if (!described.ok) {
-    formError = described.message;
+    formError = presentSignInError(described.message);
     render();
     return;
   }
@@ -469,7 +407,7 @@ function onSignInClick() {
   chrome.permissions.request(hostAccessRequest(pattern), (granted) => {
     void chrome.runtime.lastError;
     if (!granted) {
-      formError = popupCopy.permissionBody;
+      formError = presentSignInError(popupCopy.permissionBody);
       render();
       return;
     }
@@ -488,7 +426,7 @@ async function completeSignIn(nextServer: string, nextEmail: string, passwordVal
   });
   busy = false;
   if (!result.ok) {
-    formError = result.message;
+    formError = presentSignInError(result.message);
     render();
     return;
   }
@@ -520,6 +458,7 @@ async function onSignOut() {
   signedIn = false;
   token = "";
   password = "";
+  signInAgainstBakedServer();
   accountName = "";
   accountEmail = "";
   projects = null;
@@ -529,6 +468,13 @@ async function onSignOut() {
   alertMessage = null;
   render();
   requestBadgeRefresh();
+}
+
+function signInAgainstBakedServer() {
+  const next = serverUrlForSignIn("", bakedServerUrl);
+  if (next === serverUrl) return;
+  serverUrl = next;
+  void refreshUpdateNotice();
 }
 
 function grantPermission() {
@@ -656,7 +602,8 @@ function idleForm(model: Extract<PopupModel, { kind: "idle" }>) {
   noteField.append(noteLabel, textarea);
 
   form.append(projectField);
-  const client = clientLine(model.clientName);
+  const selectedName = model.projects.find((project) => project.id === model.projectId)?.name ?? "";
+  const client = clientLine(selectedName, model.clientName);
   if (client) form.append(client);
   if (model.projectId) form.append(todoField(model.projectId));
   if (model.notice) form.append(noteLine(model.notice, "notice"));
@@ -677,7 +624,7 @@ function runningView(model: Extract<PopupModel, { kind: "running" }>) {
   const name = el("h2", "project-name", model.projectName);
   wrap.append(status, name);
   if (model.todoTitle) wrap.append(el("p", "client-name", model.todoTitle));
-  const client = clientLine(model.clientName);
+  const client = clientLine(model.projectName, model.clientName);
   if (client) wrap.append(client);
   const elapsed = el("p", "elapsed", model.elapsedLabel);
   elapsed.dataset.elapsed = "true";
@@ -904,11 +851,16 @@ async function onStop() {
   requestBadgeRefresh();
 }
 
-function clientLine(name: string | null) {
-  const caption = clientCaption(name);
-  if (!caption) return null;
-  const line = el("p", "client-name", caption);
+function clientLine(projectName: string, clientName: string | null) {
+  const parts = projectClientParts(projectName, clientName);
+  if (!parts) return null;
+  const line = document.createElement("p");
+  line.className = "client-name";
   line.id = "project-client";
+  line.append(document.createTextNode(parts.projectName ? `${parts.projectName} - ` : "- "));
+  const name = document.createElement("strong");
+  name.textContent = parts.clientName;
+  line.append(name);
   return line;
 }
 
@@ -956,15 +908,6 @@ function optionsLink() {
     chrome.runtime.openOptionsPage();
   });
   return link;
-}
-
-function textButton(label: string, onClick: () => void) {
-  const node = document.createElement("button");
-  node.type = "button";
-  node.className = "text-button";
-  node.textContent = label;
-  node.addEventListener("click", onClick);
-  return node;
 }
 
 function el(tag: "div" | "span" | "p" | "h2" | "label", className: string, text?: string) {

@@ -125,9 +125,17 @@ function clientNameFor(projects: ApiProject[], projectId: string) {
   return trimmedClientName(projects.find((project) => project.id === projectId)?.client?.name);
 }
 
-export function clientCaption(name: string | null) {
-  if (!name) return null;
-  return `${popupCopy.clientLabel} ${name}`;
+export function projectClientParts(projectName: string, clientName: string | null) {
+  const client = clientName?.trim() ?? "";
+  if (!client) return null;
+  return { projectName: projectName.trim(), clientName: client };
+}
+
+/** "Project Name - Client Name" when both exist. The client name is the part to emphasize. */
+export function clientCaption(projectName: string, clientName: string | null) {
+  const parts = projectClientParts(projectName, clientName);
+  if (!parts) return null;
+  return parts.projectName ? `${parts.projectName} - ${parts.clientName}` : `- ${parts.clientName}`;
 }
 
 /** Pending until storage is read, so a signed-in popup never paints the sign-in form first. */
@@ -136,7 +144,7 @@ export function popupChrome(input: { authResolved: boolean; signedIn: boolean })
   return input.signedIn ? ("signed-in" as const) : ("sign-in" as const);
 }
 
-/** Dropdown options show the project name. The client stays on the line under the select. */
+/** Dropdown options stay the project name only. The client is the line under the select. */
 export function projectOptionLabel(project: ApiProject) {
   return project.name;
 }
