@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { ApiProject, ApiTimer } from "./api";
 import { popupCopy } from "./copy";
-import { clientCaption, derivePopup, failureAfterRefresh, popupChrome, projectOptionLabel } from "./popup-state";
+import {
+  clientCaption,
+  derivePopup,
+  failureAfterRefresh,
+  popupChrome,
+  projectClientParts,
+  projectOptionLabel,
+} from "./popup-state";
 
 const project: ApiProject = {
   id: "website",
@@ -119,7 +126,8 @@ describe("popup state", () => {
       notice: null,
       clientName: "Acme",
     });
-    expect(clientCaption("Acme")).toBe("Client Acme");
+    expect(clientCaption("Website", "Acme")).toBe("Website - Acme");
+    expect(projectClientParts("Website", "Acme")).toEqual({ projectName: "Website", clientName: "Acme" });
     expect(projectOptionLabel(project)).toBe("Website");
 
     const gone = derivePopup({ ...base, projectId: "old", projectNotice: popupCopy.projectGone });
@@ -146,7 +154,8 @@ describe("popup state", () => {
       projectId: "enhancers",
     });
     expect(selected).toMatchObject({ kind: "idle", projectId: "enhancers", clientName: "WSI Web Enhancers" });
-    expect(clientCaption("WSI Web Enhancers")).toBe(`${popupCopy.clientLabel} WSI Web Enhancers`);
+    expect(clientCaption("Site care", "WSI Web Enhancers")).toBe("Site care - WSI Web Enhancers");
+    expect(projectClientParts("Site care", "WSI Web Enhancers")?.clientName).toBe("WSI Web Enhancers");
     expect(projectOptionLabel(enhancers)).toBe("Site care");
 
     const switched = derivePopup({
@@ -155,7 +164,9 @@ describe("popup state", () => {
       projectId: "internal",
     });
     expect(switched).toMatchObject({ kind: "idle", projectId: "internal", clientName: null });
-    expect(clientCaption(null)).toBeNull();
+    expect(clientCaption("Internal", null)).toBeNull();
+    expect(clientCaption("", "  ")).toBeNull();
+    expect(clientCaption("", "Acme")).toBe("- Acme");
     expect(projectOptionLabel(internal)).toBe("Internal");
 
     const blank = derivePopup({

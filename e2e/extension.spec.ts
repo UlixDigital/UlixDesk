@@ -1,9 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { PrismaClient } from "@prisma/client";
-import { chromium, expect, test } from "@playwright/test";
+import { chromium, expect, test, type Page } from "@playwright/test";
+import { defaultServerDocument } from "../extension/default-server.mjs";
 import { acceptChromePermissionDialog } from "./chrome-allow";
 import { e2eDatabaseUrl, e2eEmail, e2eOrigin, e2ePassword } from "./env";
 
@@ -52,8 +53,7 @@ test("loads the unpacked extension and starts and stops a timer", async () => {
     const page = await context.newPage();
     await page.goto(`chrome-extension://${extensionId}/popup.html`);
     await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
-    await expect(page.locator("#server-url")).toHaveValue("");
-    await expect(page.getByText("https://desk.ulixdigital.com")).toHaveCount(0);
+    await expectSignInHasNoServer(page);
 
     await page.goto(`chrome-extension://${extensionId}/options.html`);
     await expect(page.getByRole("heading", { name: "Connect to UlixDesk" })).toBeVisible();
@@ -79,16 +79,18 @@ test("loads the unpacked extension and starts and stops a timer", async () => {
 
     await page.locator("#project").selectOption({ label: "Extension E2E Project" });
     await expect(page.locator("#project option:checked")).toHaveText("Extension E2E Project");
-    await expect(page.locator("#project-client")).toHaveText("Client WSI Web Enhancers");
+    await expect(page.locator("#project-client")).toHaveText("Extension E2E Project - WSI Web Enhancers");
+    await expect(page.locator("#project-client strong")).toHaveText("WSI Web Enhancers");
     await page.locator("#note").fill("From the extension");
     await page.getByRole("button", { name: "Start", exact: true }).click();
     await expect(page.getByText("Timer running", { exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Extension E2E Project" })).toBeVisible();
-    await expect(page.locator("#project-client")).toHaveText("Client WSI Web Enhancers");
+    await expect(page.locator("#project-client")).toHaveText("Extension E2E Project - WSI Web Enhancers");
+    await expect(page.locator("#project-client strong")).toHaveText("WSI Web Enhancers");
 
     await page.goto(`chrome-extension://${extensionId}/popup.html`);
     await expect(page.getByText("A timer is already running.")).toBeVisible();
-    await expect(page.locator("#project-client")).toHaveText("Client WSI Web Enhancers");
+    await expect(page.locator("#project-client")).toHaveText("Extension E2E Project - WSI Web Enhancers");
     await page.waitForTimeout(1100);
     await page.getByRole("button", { name: "Stop", exact: true }).click();
     await expect(page.getByText("No timer running")).toBeVisible();
@@ -116,28 +118,39 @@ test("signs in from the popup, tracks time, signs out, and drops a revoked crede
   const owner = await prisma.user.findUniqueOrThrow({ where: { email: e2eEmail } });
   const userDataDir = await mkdtemp(path.join(os.tmpdir(), "ulixdesk-ext-"));
   const extensionDir = path.resolve("extension/dist");
-  const context = await chromium.launchPersistentContext(userDataDir, {
-    headless: false,
-    args: [
-      `--disable-extensions-except=${extensionDir}`,
-      `--load-extension=${extensionDir}`,
-    ],
-  });
-
+  const bakedPath = path.join(extensionDir, "default-server.json");
+  const originalBaked = await readFile(bakedPath, "utf8");
+  await writeFile(bakedPath, defaultServerDocument(e2eOrigin));
+  let context: Awaited<ReturnType<typeof chromium.launchPersistentContext>> | undefined;
   try {
+    context = await chromium.launchPersistentContext(userDataDir, {
+      headless: false,
+      args: [
+        `--disable-extensions-except=${extensionDir}`,
+        `--load-extension=${extensionDir}`,
+      ],
+    });
     let [worker] = context.serviceWorkers();
     if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 20_000 });
     const extensionId = new URL(worker.url()).host;
     const page = await context.newPage();
     await page.goto(`chrome-extension://${extensionId}/popup.html`);
     await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
-    await page.locator("#server-url").fill(e2eOrigin);
+    await expectSignInHasNoServer(page);
+    await page.evaluate(() => chrome.storage.local.set({ serverUrl: "http://127.0.0.1:9" }));
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+    await expectSignInHasNoServer(page);
+    await expect(page.getByText("127.0.0.1:9")).toHaveCount(0);
     await page.locator("#email").fill(e2eEmail);
     await page.locator("#password").fill(e2ePassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     acceptChromePermissionDialog();
     await expect(page.getByText("E2E Owner")).toBeVisible();
     await expect(page.getByText(e2eEmail)).toBeVisible();
+    await expect.poll(async () => page.evaluate(() => chrome.storage.local.get("serverUrl"))).toEqual({
+      serverUrl: e2eOrigin,
+    });
 
     await page.locator("#project").selectOption({ label: "Extension Sign-in Project" });
     await expect(page.locator("#project-client")).toHaveCount(0);
@@ -182,7 +195,8 @@ test("signs in from the popup, tracks time, signs out, and drops a revoked crede
     await expect(page.getByText("This sign-in is no longer valid. Sign in again.")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   } finally {
-    await context.close();
+    await context?.close();
+    await writeFile(bakedPath, originalBaked);
     await rm(userDataDir, { recursive: true, force: true });
     await prisma.runningTimer.deleteMany();
     await prisma.timeEntry.deleteMany({ where: { projectId: project.id } });
@@ -190,3 +204,11 @@ test("signs in from the popup, tracks time, signs out, and drops a revoked crede
     await prisma.extensionSession.deleteMany({ where: { userId: owner.id } });
   }
 });
+
+async function expectSignInHasNoServer(page: Page) {
+  await expect(page.locator("#server-url")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Custom server" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Use staging" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Use production" })).toHaveCount(0);
+  await expect(page.getByText(/server/i)).toHaveCount(0);
+}

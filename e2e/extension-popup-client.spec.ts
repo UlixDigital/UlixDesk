@@ -142,7 +142,11 @@ test.describe("extension popup client line", () => {
     await openPopup(page, origin, { lastProjectId: "website", timer: null });
     await expect(page.locator("#project option")).toHaveText(["Project", "Internal", "Website"]);
     await expect(page.locator("#project option:checked")).toHaveText("Website");
-    await expect(page.locator("#project-client")).toHaveText("Client WSI Web Enhancers");
+    await expect(page.locator("#project-client")).toHaveText("Website - WSI Web Enhancers");
+    await expect(page.locator("#project-client strong")).toHaveText("WSI Web Enhancers");
+    expect(
+      await page.locator("#project-client strong").evaluate((node) => getComputedStyle(node).fontWeight),
+    ).toBe("700");
     await expect(page.getByText("No open to-dos yet.")).toBeVisible();
     const projectBox = await page.locator("#project").boundingBox();
     const clientBox = await page.locator("#project-client").boundingBox();
@@ -154,7 +158,8 @@ test.describe("extension popup client line", () => {
 
     await page.locator("#project").selectOption({ label: "Website" });
     await expect(page.locator("#project option:checked")).toHaveText("Website");
-    await expect(page.locator("#project-client")).toHaveText("Client WSI Web Enhancers");
+    await expect(page.locator("#project-client")).toHaveText("Website - WSI Web Enhancers");
+    await expect(page.locator("#project-client strong")).toHaveText("WSI Web Enhancers");
   });
 
   test("keeps the client visible when the popup opens onto a running timer", async ({ page }) => {
@@ -173,7 +178,8 @@ test.describe("extension popup client line", () => {
     });
     await expect(page.getByText("A timer is already running.")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Website" })).toBeVisible();
-    await expect(page.locator("#project-client")).toHaveText("Client WSI Web Enhancers");
+    await expect(page.locator("#project-client")).toHaveText("Website - WSI Web Enhancers");
+    await expect(page.locator("#project-client strong")).toHaveText("WSI Web Enhancers");
     await expect(page.locator("#project")).toHaveCount(0);
   });
 });

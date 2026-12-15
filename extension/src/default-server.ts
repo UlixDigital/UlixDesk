@@ -18,8 +18,10 @@ export function serverUrlFromDefaultConfig(value: unknown): string {
 }
 
 /**
- * A saved server wins. With nothing saved, use the URL baked into the download.
- * An empty bake stays blank. It does not assume production.
+ * A saved server wins for an existing session or an options-page token.
+ * Popup sign-in does not call this. It uses the baked URL so a saved custom
+ * server cannot redirect the password. An empty bake stays blank. It does not
+ * assume production.
  */
 export function applyServerSelection(stored: string, baked: string): AppliedServer {
   const trimmed = stored.trim();
