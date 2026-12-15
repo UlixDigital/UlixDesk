@@ -79,6 +79,10 @@ test("the mobile menu opens from the keyboard and closes with Escape", async ({ 
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
 
+  const aside = page.locator("aside");
+  expect(await aside.evaluate((el) => getComputedStyle(el).position)).toBe("static");
+  expect(await aside.evaluate((el) => getComputedStyle(el).overflowY)).toBe("visible");
+
   const menu = page.getByRole("button", { name: "Menu" });
   await expect(menu).toHaveAttribute("aria-expanded", "false");
   await menu.focus();
@@ -89,4 +93,57 @@ test("the mobile menu opens from the keyboard and closes with Escape", async ({ 
   await expect(menu).toHaveAttribute("aria-expanded", "false");
   await expect(menu).toBeFocused();
   await expect(page.getByRole("navigation", { name: "Primary" })).toBeHidden();
+});
+
+test("the desktop sidebar stays put and scrolls its own overflow", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/login");
+  await page.locator("#email").fill(e2eEmail);
+  await page.locator("#password").fill(e2ePassword);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
+
+  const aside = page.locator("aside");
+  const placed = await aside.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return { position: style.position, top: style.top, overflowY: style.overflowY };
+  });
+  expect(placed.position).toBe("sticky");
+  expect(placed.top).toBe("0px");
+  expect(placed.overflowY).toBe("auto");
+
+  await page.setViewportSize({ width: 1280, height: 420 });
+  const overflow = await aside.evaluate((el) => ({
+    scrollHeight: el.scrollHeight,
+    clientHeight: el.clientHeight,
+    innerHeight: window.innerHeight,
+  }));
+  expect(overflow.scrollHeight).toBeGreaterThan(overflow.clientHeight);
+  expect(overflow.clientHeight).toBeLessThanOrEqual(overflow.innerHeight);
+
+  const signOut = page.getByRole("button", { name: "Sign out" });
+  await aside.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(signOut).toBeInViewport();
+
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await aside.evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  await page.evaluate(() => {
+    const main = document.getElementById("main-content");
+    const spacer = document.createElement("div");
+    spacer.dataset.scrollSpacer = "true";
+    spacer.style.height = "1400px";
+    main?.append(spacer);
+  });
+  const before = await aside.boundingBox();
+  expect(before?.y).toBeLessThan(8);
+  await page.evaluate(() => window.scrollTo(0, 900));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(800);
+  const after = await aside.boundingBox();
+  expect(Math.abs((after?.y ?? 999) - (before?.y ?? 0))).toBeLessThan(2);
+  const heading = await page.getByRole("heading", { name: "Dashboard", exact: true }).boundingBox();
+  expect(heading?.y ?? 0).toBeLessThan(0);
 });

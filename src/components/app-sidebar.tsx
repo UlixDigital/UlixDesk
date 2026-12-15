@@ -56,7 +56,10 @@ export function AppSidebar({
   }, [open]);
 
   return (
-    <aside className="border-b border-slate-200 bg-white text-ink md:flex md:flex-col md:border-r md:border-b-0">
+    // Desktop pins this column to the viewport. self-start stops the grid
+    // item stretching with the page, and the max height lets a tall nav
+    // scroll inside the column. Below md the header stays in normal flow.
+    <aside className="border-b border-slate-200 bg-white text-ink md:sticky md:top-0 md:flex md:h-screen md:max-h-screen md:min-h-0 md:flex-col md:self-start md:overflow-x-hidden md:overflow-y-auto md:overscroll-y-contain md:border-r md:border-b-0">
       <div className="flex items-center justify-between gap-3 px-4 py-4 md:block md:px-5 md:py-5">
         <Link
           href={homeHref}

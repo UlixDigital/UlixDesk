@@ -20,6 +20,39 @@ vi.mock("@/app/login/actions", () => ({
 
 import { AppSidebar } from "@/components/app-sidebar";
 
+describe("desktop sidebar", () => {
+  it("sticks to the viewport and scrolls inside itself", async () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root: Root = createRoot(container);
+    await act(async () => {
+      root.render(createElement(AppSidebar, { name: "Ada", role: "Owner", showTeam: true }));
+    });
+
+    const aside = container.querySelector("aside");
+    const classes = aside?.className.split(/\s+/) ?? [];
+    expect(classes).toEqual(expect.arrayContaining([
+      "md:sticky",
+      "md:top-0",
+      "md:h-screen",
+      "md:max-h-screen",
+      "md:min-h-0",
+      "md:self-start",
+      "md:overflow-y-auto",
+    ]));
+    // Unprefixed layout classes would pin or clip the mobile header too.
+    expect(classes).not.toContain("sticky");
+    expect(classes).not.toContain("top-0");
+    expect(classes).not.toContain("h-screen");
+    expect(classes).not.toContain("max-h-screen");
+    expect(classes).not.toContain("overflow-y-auto");
+    expect(classes).not.toContain("self-start");
+
+    root.unmount();
+    container.remove();
+  });
+});
+
 describe("mobile menu", () => {
   it("closes when you click outside it", async () => {
     const container = document.createElement("div");
