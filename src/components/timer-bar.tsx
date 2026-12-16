@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { TimerControls } from "@/components/timer-controls";
 import { getCurrentUser } from "@/lib/session";
 import {
@@ -7,14 +8,21 @@ import {
 import { listPickerTodos } from "@/lib/todos";
 import { cn } from "@/lib/cn";
 import { can } from "@/lib/permissions";
+import { REQUEST_PATH_HEADER } from "@/lib/request-path";
+import { hideIdleTimerOnOwnerDashboard } from "@/lib/timer-visibility";
 
 export async function TimerBar({ frameClass = "mx-auto w-full max-w-5xl" }: { frameClass?: string }) {
   const user = await getCurrentUser();
+  const pathname = (await headers()).get(REQUEST_PATH_HEADER) ?? "";
   const [projects, timer, todos] = await Promise.all([
     listActiveProjectsForPicker(),
     user ? getRunningTimer(user.id) : Promise.resolve(null),
     user ? listPickerTodos(user) : Promise.resolve([]),
   ]);
+
+  // The owner's dashboard has no project dropdown, so the idle Start bar
+  // cannot start anything. A running timer stays, with Stop.
+  if (hideIdleTimerOnOwnerDashboard(user?.role, pathname) && !timer) return null;
 
   return (
     <header

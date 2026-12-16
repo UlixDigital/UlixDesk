@@ -2,7 +2,8 @@
 import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
-import type { DashboardPayload } from "@/lib/dashboard-format";
+import { formatClock, type DashboardPayload } from "@/lib/dashboard-format";
+import { dashboardCopy } from "@/lib/dashboard-copy";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -104,6 +105,48 @@ describe("dashboard view", () => {
     expect(text).toContain("Current project activity");
     expect(text).toContain("Last updated just now");
     expect(view.container.querySelector("a[href='/reports']")?.textContent).toBe("View report");
+    expect(text).not.toMatch(/\d+(\.\d+)?\s*%/);
+    expect(text).not.toMatch(/\b(idle|productivity|screenshot|organization)\b/i);
+    expect(text).not.toMatch(/\$|\bUSD\b/);
+    await view.unmount();
+  });
+
+  it("shows each member's this-week total on a phone and keeps the desktop column", async () => {
+    const data = payload();
+    const view = await render(createElement(DashboardView, { initial: data }));
+    const list = view.container.querySelector("#whos-online ul");
+    const scroller = view.container.querySelector("#whos-online .overflow-x-auto");
+    expect(list?.className).toContain("sm:hidden");
+    expect(list?.closest(".overflow-x-auto")).toBeNull();
+    expect(scroller?.className).toContain("hidden");
+    expect(scroller?.className).toContain("sm:block");
+
+    const headers = [...view.container.querySelectorAll("#whos-online th")].map((header) =>
+      header.textContent?.trim(),
+    );
+    expect(headers).toEqual([
+      "Member",
+      "Status",
+      "Project",
+      "Client",
+      "To-do",
+      "Today",
+      "This week",
+      dashboardCopy.weekChart,
+    ]);
+
+    for (const person of data.online) {
+      const clock = formatClock(person.weekMs);
+      const phone = view.container.querySelector(`[data-phone-week="${person.userId}"]`);
+      const table = view.container.querySelector(`[data-week-hours="${person.userId}"]`);
+      expect(phone?.textContent?.trim()).toBe(clock);
+      expect(phone?.parentElement?.textContent).toContain(dashboardCopy.thisWeek);
+      expect(table?.textContent?.trim()).toBe(clock);
+      expect(phone?.closest("ul")).toBe(list);
+      expect(table?.closest("table")).toBeTruthy();
+    }
+
+    const text = view.container.textContent ?? "";
     expect(text).not.toMatch(/\d+(\.\d+)?\s*%/);
     expect(text).not.toMatch(/\b(idle|productivity|screenshot|organization)\b/i);
     expect(text).not.toMatch(/\$|\bUSD\b/);
