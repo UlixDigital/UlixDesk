@@ -93,7 +93,7 @@ export function DashboardView({ initial }: { initial: DashboardPayload }) {
           <h2 id="whos-online-heading" className="text-base font-semibold text-ink">
             {dashboardCopy.whoOnline}
           </h2>
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
             <p className="text-xs text-slate-500">{updatedLabel}</p>
             <button
               type="button"
@@ -113,51 +113,56 @@ export function DashboardView({ initial }: { initial: DashboardPayload }) {
         {data.online.length === 0 ? (
           <p className="px-4 py-8 text-sm text-slate-600 sm:px-5">{dashboardCopy.nobody}</p>
         ) : (
-          <div className="min-w-0 max-w-full overflow-x-auto">
-            <table className="min-w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs font-medium text-slate-500">
-                  <th className="px-4 py-3 font-medium sm:px-5">{dashboardCopy.memberColumn}</th>
-                  <th className="px-3 py-3 font-medium">{dashboardCopy.statusColumn}</th>
-                  <th className="px-3 py-3 font-medium">{dashboardCopy.projectColumn}</th>
-                  <th className="px-3 py-3 font-medium">{dashboardCopy.clientColumn}</th>
-                  <th className="px-3 py-3 font-medium">{dashboardCopy.todoColumn}</th>
-                  <th className="px-3 py-3 font-medium">{dashboardCopy.today}</th>
-                  <th className="px-3 py-3 font-medium">{dashboardCopy.thisWeek}</th>
-                  <th className="px-4 py-3 font-medium sm:px-5">
-                    <span className="sr-only">{dashboardCopy.weekChart}</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.online.map((person) => (
-                  <tr key={person.userId} className="border-t border-slate-100">
-                    <td className="px-4 py-3 sm:px-5">
-                      <div className="flex items-center gap-3">
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-50 text-sm font-semibold text-accent">
-                          {person.initial}
-                        </span>
-                        <span className="font-medium text-ink">{person.name}</span>
-                      </div>
-                    </td>
-                    <td className="px-3 py-3">
-                      <Status working={person.working} />
-                    </td>
-                    <td className="px-3 py-3 text-ink">{person.projectName ?? dashboardCopy.noProject}</td>
-                    <td className="px-3 py-3 text-slate-600">{person.clientName ?? dashboardCopy.noClient}</td>
-                    <td className="max-w-56 truncate px-3 py-3 text-slate-600">
-                      {person.detail ?? dashboardCopy.noDetail}
-                    </td>
-                    <td className="px-3 py-3 tabular-nums text-ink">{formatClock(person.todayMs)}</td>
-                    <td className="px-3 py-3 tabular-nums text-ink">{formatClock(person.weekMs)}</td>
-                    <td className="px-4 py-3 sm:px-5">
-                      <WeekBars dates={data.weekDates} values={person.weekBars} />
-                    </td>
+          <>
+            <PhoneMembers people={data.online} />
+            <div className="hidden min-w-0 max-w-full overflow-x-auto sm:block">
+              <table className="min-w-full text-sm">
+                <thead>
+                  <tr className="text-left text-xs font-medium text-slate-500">
+                    <th className="px-4 py-3 font-medium sm:px-5">{dashboardCopy.memberColumn}</th>
+                    <th className="px-3 py-3 font-medium">{dashboardCopy.statusColumn}</th>
+                    <th className="px-3 py-3 font-medium">{dashboardCopy.projectColumn}</th>
+                    <th className="px-3 py-3 font-medium">{dashboardCopy.clientColumn}</th>
+                    <th className="px-3 py-3 font-medium">{dashboardCopy.todoColumn}</th>
+                    <th className="px-3 py-3 font-medium">{dashboardCopy.today}</th>
+                    <th className="px-3 py-3 font-medium">{dashboardCopy.thisWeek}</th>
+                    <th className="px-4 py-3 font-medium sm:px-5">
+                      <span className="sr-only">{dashboardCopy.weekChart}</span>
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {data.online.map((person) => (
+                    <tr key={person.userId} className="border-t border-slate-100">
+                      <td className="px-4 py-3 sm:px-5">
+                        <div className="flex items-center gap-3">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-50 text-sm font-semibold text-accent">
+                            {person.initial}
+                          </span>
+                          <span className="font-medium text-ink">{person.name}</span>
+                        </div>
+                      </td>
+                      <td className="px-3 py-3">
+                        <Status working={person.working} />
+                      </td>
+                      <td className="px-3 py-3 text-ink">{person.projectName ?? dashboardCopy.noProject}</td>
+                      <td className="px-3 py-3 text-slate-600">{person.clientName ?? dashboardCopy.noClient}</td>
+                      <td className="max-w-56 truncate px-3 py-3 text-slate-600">
+                        {person.detail ?? dashboardCopy.noDetail}
+                      </td>
+                      <td className="px-3 py-3 tabular-nums text-ink">{formatClock(person.todayMs)}</td>
+                      <td className="px-3 py-3 tabular-nums text-ink" data-week-hours={person.userId}>
+                        {formatClock(person.weekMs)}
+                      </td>
+                      <td className="px-4 py-3 sm:px-5">
+                        <WeekBars dates={data.weekDates} values={person.weekBars} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
 
@@ -188,6 +193,48 @@ export function DashboardView({ initial }: { initial: DashboardPayload }) {
         )}
       </section>
     </div>
+  );
+}
+
+/** Phone widths read this week beside the member. The desktop table is unchanged from sm up. */
+function PhoneMembers({ people }: { people: DashboardPayload["online"] }) {
+  return (
+    <ul className="min-w-0 divide-y divide-slate-100 sm:hidden">
+      {people.map((person) => {
+        const project = person.projectName ?? dashboardCopy.noProject;
+        const client = person.clientName ? ` · ${person.clientName}` : "";
+        return (
+          <li key={person.userId} className="min-w-0 px-4 py-3">
+            <div className="flex min-w-0 items-start gap-3">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-50 text-sm font-semibold text-accent">
+                {person.initial}
+              </span>
+              <div className="flex min-w-0 flex-1 items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate font-medium text-ink">{person.name}</p>
+                  <div className="mt-1">
+                    <Status working={person.working} />
+                  </div>
+                  <p className="mt-1 truncate text-sm text-slate-600">
+                    {project}
+                    {client}
+                  </p>
+                </div>
+                <p className="shrink-0 text-right">
+                  <span className="block text-xs font-medium text-slate-500">{dashboardCopy.thisWeek}</span>
+                  <span
+                    className="block text-sm font-semibold tabular-nums text-ink"
+                    data-phone-week={person.userId}
+                  >
+                    {formatClock(person.weekMs)}
+                  </span>
+                </p>
+              </div>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

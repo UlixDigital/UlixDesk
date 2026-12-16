@@ -1,5 +1,6 @@
+import { mkdir } from "node:fs/promises";
 import { PrismaClient } from "@prisma/client";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { signIn } from "./auth";
 import { todayInTimeZone, zonedDayStart } from "../src/lib/time-zone";
 
@@ -130,6 +131,61 @@ function expectNoScores(text: string) {
   expect(text).not.toMatch(/\$|\bUSD\b/);
 }
 
+function timerBar(page: Page) {
+  return page.locator("header[aria-label='Timer']");
+}
+
+async function expectIdleTimer(page: Page) {
+  const bar = timerBar(page);
+  await expect(bar).toBeVisible();
+  await expect(bar.getByLabel("Project")).toBeVisible();
+  await expect(bar.getByText("Choose a project to start the timer.")).toBeVisible();
+  await expect(bar.getByRole("button", { name: "Start", exact: true })).toBeVisible();
+}
+
+async function expectNoIdleTimer(page: Page) {
+  await expect(timerBar(page)).toHaveCount(0);
+  await expect(page.locator("#timer-project")).toHaveCount(0);
+  await expect(page.getByText("Choose a project to start the timer.")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Start", exact: true })).toHaveCount(0);
+  await expect(page.getByTestId("timer-todo-picker")).toHaveCount(0);
+}
+
+async function expectRunningTimer(page: Page) {
+  const bar = timerBar(page);
+  await expect(bar).toBeVisible();
+  await expect(bar.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
+  await expect(bar.getByText("Website Coding")).toBeVisible();
+  await expect(bar.getByLabel("Project")).toHaveCount(0);
+  await expect(bar.getByText("Choose a project to start the timer.")).toHaveCount(0);
+  await expect(bar.getByRole("button", { name: "Start", exact: true })).toHaveCount(0);
+  await expect(page.getByTestId("timer-todo-picker")).toHaveCount(0);
+}
+
+async function shot(page: Page, name: string) {
+  const dir = process.env.ULIXDESK_E2E_ARTIFACTS;
+  if (!dir) return;
+  await mkdir(dir, { recursive: true });
+  await page.screenshot({ path: `${dir}/${name}`, fullPage: true });
+}
+
+function clockSeconds(clock: string) {
+  const match = /^(\d+):(\d{2}):(\d{2})$/.exec(clock.trim());
+  if (!match) throw new Error(`Expected H:MM:SS, got ${clock}`);
+  return Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]);
+}
+
+async function weekClocks(page: Page) {
+  return page.evaluate(() => {
+    const read = (attribute: string) =>
+      [...document.querySelectorAll(`[${attribute}]`)].map((node) => ({
+        id: node.getAttribute(attribute),
+        text: (node.textContent ?? "").trim(),
+      }));
+    return { table: read("data-week-hours"), phone: read("data-phone-week") };
+  });
+}
+
 test("an owner lands on the dashboard and can refresh it", async ({ page }) => {
   await signIn(page.context(), prisma);
   await page.goto("/");
@@ -185,23 +241,79 @@ test("an owner lands on the dashboard and can refresh it", async ({ page }) => {
   expectNoScores(await page.locator("#main-content").innerText());
 });
 
-test("a phone-width dashboard scrolls the table, not the page", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test("owner phone widths show this week's hours without sideways scrolling", async ({ page }) => {
   await signIn(page.context(), prisma);
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
-  await expect(page.getByRole("row", { name: /Maya Chen/ })).toBeVisible();
+  await expect(page.locator("#whos-online table")).toBeVisible();
+  await expect(page.locator("#whos-online ul")).toBeHidden();
+  for (const name of ["Member", "Status", "Project", "Client", "To-do", "Today", "This week"]) {
+    await expect(page.getByRole("columnheader", { name, exact: true })).toBeVisible();
+  }
+  const hiddenOnDesktop = await page.locator("[data-phone-week]").evaluateAll((nodes) =>
+    nodes.every((node) => {
+      const list = node.closest("ul");
+      return list !== null && getComputedStyle(list).display === "none";
+    }),
+  );
+  expect(hiddenOnDesktop).toBe(true);
 
-  const dashboard = await page.evaluate(() => {
-    const box = document.querySelector("#whos-online .overflow-x-auto") as HTMLElement | null;
-    return {
-      scrollWidth: document.documentElement.scrollWidth,
-      innerWidth: window.innerWidth,
-      tableScrolls: Boolean(box && box.scrollWidth > box.clientWidth),
-    };
-  });
-  expect(dashboard.scrollWidth).toBeLessThanOrEqual(dashboard.innerWidth);
-  expect(dashboard.tableScrolls).toBe(true);
+  const clocks = await weekClocks(page);
+  expect(clocks.phone.length).toBe(clocks.table.length);
+  expect(clocks.phone.length).toBeGreaterThan(0);
+  const tableById = new Map(clocks.table.map((row) => [row.id, row.text]));
+  for (const row of clocks.phone) expect(row.text).toBe(tableById.get(row.id));
+
+  const maya = await prisma.user.findUniqueOrThrow({ where: { email: seed.mayaEmail } });
+  const entries = await prisma.timeEntry.findMany({ where: { userId: maya.id } });
+  expect(entries.some((entry) => entry.endedAt === null)).toBe(true);
+  const closedSeconds = entries.reduce((total, entry) => {
+    if (!entry.endedAt) return total;
+    return total + Math.max(0, entry.endedAt.getTime() - entry.startedAt.getTime()) / 1000;
+  }, 0);
+  const mayaClock = clocks.table.find((row) => row.id === maya.id)?.text ?? "";
+  expect(clockSeconds(mayaClock)).toBeGreaterThan(closedSeconds);
+  expect(clocks.phone.find((row) => row.id === maya.id)?.text).toBe(mayaClock);
+
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const boxes = await page.locator("[data-phone-week]").evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const rect = node.getBoundingClientRect();
+        return {
+          display: getComputedStyle(node).display,
+          left: rect.left,
+          right: rect.right,
+          text: (node.textContent ?? "").trim(),
+          labelled: (node.parentElement?.textContent ?? "").includes("This week"),
+        };
+      }),
+    );
+    await expect(page.locator("#whos-online ul")).toBeVisible();
+    await expect(page.locator("#whos-online table")).toBeHidden();
+    expect(boxes.length).toBe(clocks.phone.length);
+    for (const box of boxes) {
+      expect(box.display).not.toBe("none");
+      expect(box.labelled).toBe(true);
+      expect(box.text).toMatch(/^\d+:\d{2}:\d{2}$/);
+      expect(box.left).toBeGreaterThanOrEqual(-1);
+      expect(box.right).toBeLessThanOrEqual(width + 1);
+    }
+    const overflow = await page.evaluate(() => {
+      const section = document.querySelector("#whos-online") as HTMLElement;
+      return {
+        page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        section: section.scrollWidth - section.clientWidth,
+      };
+    });
+    expect(overflow.page).toBeLessThanOrEqual(1);
+    expect(overflow.section).toBeLessThanOrEqual(1);
+    const resized = await weekClocks(page);
+    for (const row of resized.phone) expect(row.text).toBe(tableById.get(row.id));
+  }
+
+  expectNoScores(await page.locator("#main-content").innerText());
 
   for (const path of ["/clients", "/reports"]) {
     await page.goto(path);
@@ -243,4 +355,116 @@ test("a member keeps the clients landing and cannot read the dashboard", async (
   expect(body).toMatchObject({ code: "FORBIDDEN" });
   expect(JSON.stringify(body)).not.toContain("Jonah Ellis");
   expect(JSON.stringify(body)).not.toContain("Website Coding");
+});
+
+test("an owner dashboard hides the idle timer and other pages keep it", async ({ page }) => {
+  await signIn(page.context(), prisma);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/dashboard");
+  await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
+  await expectNoIdleTimer(page);
+  await expect(page.getByRole("columnheader", { name: "This week", exact: true })).toBeVisible();
+  await shot(page, "owner-dashboard-1280-idle.png");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const maya = page.locator("#whos-online li").filter({ hasText: "Maya Chen" });
+  await expect(maya.getByText("This week", { exact: true })).toBeVisible();
+  await expect(maya.locator("[data-phone-week]")).toBeVisible();
+  await expectNoIdleTimer(page);
+  await shot(page, "owner-dashboard-390-idle.png");
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/clients");
+  await expect(page.getByRole("heading", { name: "Clients", exact: true })).toBeVisible();
+  await expectIdleTimer(page);
+
+  await page.goto("/projects");
+  await expect(page.getByRole("heading", { name: "Projects", exact: true })).toBeVisible();
+  await expectIdleTimer(page);
+});
+
+test("an owner dashboard keeps a running timer and Stop", async ({ page }) => {
+  const owner = await prisma.user.findFirstOrThrow({ where: { role: "owner" } });
+  const existing = await prisma.runningTimer.findUnique({ where: { id: owner.id } });
+  if (existing) {
+    await prisma.runningTimer.delete({ where: { id: owner.id } });
+    await prisma.timeEntry.delete({ where: { id: existing.timeEntryId } }).catch(() => undefined);
+  }
+  const entry = await prisma.timeEntry.create({
+    data: {
+      projectId: seed.projectIds[0],
+      userId: owner.id,
+      startedAt: new Date(Date.now() - 2 * 60 * 1000),
+      endedAt: null,
+      billable: true,
+      source: "timer",
+    },
+  });
+  await prisma.runningTimer.create({ data: { id: owner.id, timeEntryId: entry.id } });
+
+  try {
+    await signIn(page.context(), prisma);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/dashboard");
+    await expectRunningTimer(page);
+    await expect(page.getByRole("columnheader", { name: "This week", exact: true })).toBeVisible();
+    await shot(page, "owner-dashboard-1280-running.png");
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expectRunningTimer(page);
+    const maya = page.locator("#whos-online li").filter({ hasText: "Maya Chen" });
+    await expect(maya.getByText("This week", { exact: true })).toBeVisible();
+    await expect(maya.locator("[data-phone-week]")).toBeVisible();
+    await shot(page, "owner-dashboard-390-running.png");
+  } finally {
+    await prisma.runningTimer.deleteMany({ where: { timeEntryId: entry.id } });
+    await prisma.timeEntry.delete({ where: { id: entry.id } }).catch(() => undefined);
+  }
+});
+
+test("admin, manager, and member keep the timer", async ({ browser }) => {
+  const manager = await prisma.user.create({
+    data: { email: "morgan-dash@ulix.test", name: "Morgan Manager", role: "manager", passwordHash: "unused" },
+  });
+
+  async function openAs(email: string, path: string) {
+    const context = await browser.newContext();
+    await signIn(context, prisma, email);
+    const page = await context.newPage();
+    await page.goto(path);
+    return { context, page };
+  }
+
+  try {
+    const admin = await openAs(seed.adminEmail, "/dashboard");
+    try {
+      await expect(admin.page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
+      await expectIdleTimer(admin.page);
+    } finally {
+      await admin.context.close();
+    }
+
+    const managerPage = await openAs(manager.email, "/dashboard");
+    try {
+      await expect(managerPage.page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
+      await expectIdleTimer(managerPage.page);
+    } finally {
+      await managerPage.context.close();
+    }
+
+    const member = await openAs(seed.mayaEmail, "/clients");
+    try {
+      await expect(member.page.getByRole("heading", { name: "Clients", exact: true })).toBeVisible();
+      await expectIdleTimer(member.page);
+      await member.page.goto("/dashboard");
+      await expect(member.page).toHaveURL(/\/clients$/);
+      await expectIdleTimer(member.page);
+      await expect(member.page.getByRole("heading", { name: "Dashboard", exact: true })).toHaveCount(0);
+    } finally {
+      await member.context.close();
+    }
+  } finally {
+    await prisma.session.deleteMany({ where: { userId: manager.id } });
+    await prisma.user.delete({ where: { id: manager.id } });
+  }
 });
