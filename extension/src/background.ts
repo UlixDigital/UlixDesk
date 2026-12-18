@@ -1,4 +1,4 @@
-import { fetchTimer } from "./api";
+import { fetchTimer, heartbeatTimer } from "./api";
 import { decideBadge } from "./badge";
 import { ensureAccess } from "./credentials";
 import { popupCopy } from "./copy";
@@ -7,9 +7,25 @@ import { hostPermissionPattern, isConfigured, normalizeServerUrl } from "./serve
 
 export const ALARM_NAME = "ulixdesk-timer-sync";
 export const ALARM_PERIOD_MINUTES = 1;
+/**
+ * Chrome MV3 does not honor alarm periods under 30 seconds (Chrome 120+).
+ * Half a minute is the shortest reliable heartbeat while a profile is open.
+ */
+export const HEARTBEAT_ALARM_NAME = "ulixdesk-timer-heartbeat";
+export const HEARTBEAT_PERIOD_MINUTES = 0.5;
+export const TIMER_LIVE_KEY = "ulixdeskTimerLive";
 const BADGE_COLOR = "#1151b4";
 
-async function syncBadge() {
+async function rememberTimer(running: boolean) {
+  await chrome.storage.local.set({ [TIMER_LIVE_KEY]: running });
+}
+
+async function timerMarkedLive() {
+  const stored = await chrome.storage.local.get(TIMER_LIVE_KEY);
+  return stored[TIMER_LIVE_KEY] !== false;
+}
+
+async function connectionSettings() {
   const ready = await ensureAccess();
   const settings = ready.ok ? ready.settings : await readSettings();
   const parsed = normalizeServerUrl(settings.serverUrl);
@@ -18,6 +34,18 @@ async function syncBadge() {
     configured && parsed.ok
       ? await chrome.permissions.contains({ origins: [hostPermissionPattern(parsed.origin)] })
       : false;
+  return { settings, configured, permission };
+}
+
+async function sendHeartbeat() {
+  const { settings, configured, permission } = await connectionSettings();
+  if (!configured || !permission) return;
+  const beat = await heartbeatTimer(settings);
+  if (beat.ok) await rememberTimer(beat.running);
+}
+
+async function syncBadge() {
+  const { settings, configured, permission } = await connectionSettings();
 
   let failure: "unauthorized" | "unreachable" | "other" | null = null;
   let timer: { startedAt: string; projectName: string } | null = null;
@@ -25,6 +53,13 @@ async function syncBadge() {
     const result = await fetchTimer(settings);
     if (result.ok) {
       timer = result.timer;
+      if (timer) {
+        const beat = await heartbeatTimer(settings);
+        if (beat.ok) await rememberTimer(beat.running);
+        else await rememberTimer(true);
+      } else {
+        await rememberTimer(false);
+      }
     } else if (result.reason === "unauthorized") {
       failure = "unauthorized";
     } else if (result.reason === "unreachable") {
@@ -50,22 +85,32 @@ async function syncBadge() {
   });
 }
 
-function scheduleAlarm() {
+function scheduleAlarms() {
   void chrome.alarms.create(ALARM_NAME, { periodInMinutes: ALARM_PERIOD_MINUTES });
+  void chrome.alarms.create(HEARTBEAT_ALARM_NAME, { periodInMinutes: HEARTBEAT_PERIOD_MINUTES });
 }
 
-chrome.runtime.onInstalled.addListener(() => {
-  scheduleAlarm();
+function onWake() {
+  scheduleAlarms();
   void syncBadge();
+}
+
+scheduleAlarms();
+
+chrome.runtime.onInstalled.addListener(() => {
+  onWake();
 });
 
 chrome.runtime.onStartup.addListener(() => {
-  scheduleAlarm();
-  void syncBadge();
+  onWake();
 });
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === ALARM_NAME) void syncBadge();
+  if (alarm.name !== HEARTBEAT_ALARM_NAME) return;
+  void timerMarkedLive().then((live) => {
+    if (live) void sendHeartbeat();
+  });
 });
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
@@ -77,6 +122,22 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     );
     return true;
   }
+  if (message.type === "heartbeat-now") {
+    void rememberTimer(true)
+      .then(() => sendHeartbeat())
+      .then(
+        () => sendResponse({ ok: true }),
+        () => sendResponse({ ok: false }),
+      );
+    return true;
+  }
+  if (message.type === "heartbeat-idle") {
+    void rememberTimer(false).then(
+      () => sendResponse({ ok: true }),
+      () => sendResponse({ ok: false }),
+    );
+    return true;
+  }
   if (message.type !== "refresh-badge") return false;
   void syncBadge().then(
     () => sendResponse({ ok: true }),
@@ -85,6 +146,9 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   return true;
 });
 
-chrome.storage.onChanged.addListener((_changes, area) => {
-  if (area === "local") void syncBadge();
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local") return;
+  const keys = Object.keys(changes);
+  if (keys.length === 1 && keys[0] === TIMER_LIVE_KEY) return;
+  void syncBadge();
 });

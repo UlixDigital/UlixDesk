@@ -13,8 +13,8 @@ import {
   deleteTimeEntry,
   getTimeEntry,
   projectSelectionError,
+  finishTimer,
   startTimer,
-  stopTimer,
   updateManualEntry,
 } from "@/lib/time-entries";
 import { resolveCreateEntryOwner } from "@/lib/time-entry-owner";
@@ -224,7 +224,7 @@ export async function stopTimerAction(
   const gate = await gateMutation();
   if (!gate.ok) return { error: gate.error, warnings: [] };
   const now = new Date();
-  const result = await stopTimer(now, gate.user.id, {
+  const result = await finishTimer(now, gate.user.id, {
     actorId: gate.user.id,
     source: "web",
     changedAt: now,

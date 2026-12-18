@@ -194,6 +194,11 @@ model TimeEntry {
   billable     Boolean
   note         String?
   source       String
+  /// Last Chrome extension heartbeat while this timer was running.
+  /// Null when the extension is not keeping the timer alive, including a
+  /// timer started only in the web app. After heartbeats stop, the server
+  /// stops the timer 10 minutes after this timestamp.
+  lastHeartbeatAt DateTime?
   /// Optional to-do. Done and archived to-dos stay on old entries.
   todoId       String?
   todo         Todo?         @relation(fields: [todoId], references: [id], onDelete: Restrict)
@@ -207,6 +212,7 @@ model TimeEntry {
   @@index([startedAt])
   @@index([endedAt])
   @@index([todoId])
+  @@index([lastHeartbeatAt])
 }
 
 /// Work inside a project. Assignees default to the creator.

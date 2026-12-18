@@ -48,7 +48,7 @@ describe("host guard", () => {
       code: apiCodes.HOST_FORBIDDEN,
     });
 
-    for (const pathname of ["/api/timer", "/api/timer/start", "/api/timer/stop"]) {
+    for (const pathname of ["/api/timer", "/api/timer/start", "/api/timer/stop", "/api/timer/heartbeat"]) {
       const timer = hostGuardRefusal({
         pathname,
         host: "evil.test:3000",
@@ -92,12 +92,20 @@ describe("host guard", () => {
     expect(bearerSkipsHostCheck("/api/timer", "bearer token")).toBe(true);
     expect(bearerSkipsHostCheck("/api/timer/start", bearer)).toBe(true);
     expect(bearerSkipsHostCheck("/api/timer/stop", bearer)).toBe(true);
+    expect(bearerSkipsHostCheck("/api/timer/heartbeat", bearer)).toBe(true);
     expect(bearerSkipsHostCheck("/settings", bearer)).toBe(false);
     expect(bearerSkipsHostCheck("/api/projects", "Bearer")).toBe(false);
     expect(bearerSkipsHostCheck("/api/projects", "Basic abc")).toBe(false);
     expect(bearerSkipsHostCheck("/api/projects/extra", bearer)).toBe(false);
 
-    for (const pathname of ["/api/projects", "/api/todos", "/api/timer", "/api/timer/start", "/api/timer/stop"]) {
+    for (const pathname of [
+      "/api/projects",
+      "/api/todos",
+      "/api/timer",
+      "/api/timer/start",
+      "/api/timer/stop",
+      "/api/timer/heartbeat",
+    ]) {
       expect(
         hostGuardRefusal({ pathname, host: "evil.test:3000", authorization: bearer }),
       ).toBeNull();

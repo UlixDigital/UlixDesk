@@ -179,6 +179,7 @@ describe("protected routes and roles", () => {
     expect(isTokenApiPath("/api/extension/session")).toBe(true);
     expect(isTokenApiPath("/api/extension/session/refresh")).toBe(true);
     expect(isTokenApiPath("/api/extension/session/revoke")).toBe(true);
+    expect(isTokenApiPath("/api/timer/heartbeat")).toBe(true);
     expect(
       sessionGate({
         pathname: "/api/extension/session",

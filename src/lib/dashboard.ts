@@ -19,6 +19,7 @@ import {
   zonedParts,
 } from "@/lib/time-zone";
 import { can } from "@/lib/permissions";
+import { settleExpiredExtensionTimers } from "@/lib/time-entries";
 
 export { dashboardLandingPath } from "@/lib/dashboard-format";
 
@@ -335,6 +336,7 @@ export async function loadDashboard(input: {
 }): Promise<{ ok: true; dashboard: DashboardPayload } | { ok: false; error: "forbidden" }> {
   if (!can({ role: input.role }, "viewDashboard")) return { ok: false, error: "forbidden" };
   const now = input.now ?? new Date();
+  await settleExpiredExtensionTimers(now);
   const nowMs = now.getTime();
   const timeZone = await getWorkspaceTimeZone();
   const today = todayInTimeZone(timeZone, now);

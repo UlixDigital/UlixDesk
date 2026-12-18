@@ -70,6 +70,14 @@ function requestBadgeRefresh() {
   void chrome.runtime.sendMessage({ type: "refresh-badge" });
 }
 
+function requestHeartbeat() {
+  void chrome.runtime.sendMessage({ type: "heartbeat-now" });
+}
+
+function requestHeartbeatIdle() {
+  void chrome.runtime.sendMessage({ type: "heartbeat-idle" });
+}
+
 function requestEnsureAccess(force = false): Promise<EnsureResult> {
   return new Promise((resolve) => {
     chrome.runtime.sendMessage({ type: "ensure-access", force }, (result) => {
@@ -821,6 +829,7 @@ async function onStart() {
   }
   render();
   requestBadgeRefresh();
+  if (timer) requestHeartbeat();
 }
 
 async function onStop() {
@@ -849,6 +858,7 @@ async function onStop() {
   }
   render();
   requestBadgeRefresh();
+  if (result.ok || result.reason === "not-running") requestHeartbeatIdle();
 }
 
 function clientLine(projectName: string, clientName: string | null) {

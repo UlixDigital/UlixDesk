@@ -9,6 +9,7 @@ import {
   fetchTimer,
   fetchTodos,
   requestExtensionSignIn,
+  heartbeatTimer,
   startTimer,
   stopTimer,
   type FetchLike,
@@ -143,6 +144,21 @@ describe("extension API client", () => {
 
     const notRunning: FetchLike = async () =>
       jsonResponse({ error: timeCopy.timerNone, code: "NOT_RUNNING" }, 404);
+    const calls: string[] = [];
+    const beat: FetchLike = async (url, init) => {
+      calls.push(`${init?.method ?? "GET"} ${url}`);
+      expect(init?.body).toBe("{}");
+      return jsonResponse({ timer });
+    };
+    expect(await heartbeatTimer(config, beat)).toEqual({ ok: true, running: true });
+    expect(calls).toEqual(["POST http://127.0.0.1:3000/api/timer/heartbeat"]);
+
+    const idleBeat: FetchLike = async () => jsonResponse({ timer: null });
+    expect(await heartbeatTimer(config, idleBeat)).toEqual({ ok: true, running: false });
+
+    const badBeat: FetchLike = async () => jsonResponse({ ok: true });
+    expect(await heartbeatTimer(config, badBeat)).toMatchObject({ ok: false, reason: "invalid-response" });
+
     expect(await stopTimer(config, notRunning)).toEqual({
       ok: false,
       reason: "not-running",

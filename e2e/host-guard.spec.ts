@@ -76,7 +76,7 @@ test("rejects an untrusted Host on pages and server actions, and still accepts b
     code: apiCodes.HOST_FORBIDDEN,
   });
 
-  for (const path of ["/api/timer", "/api/timer/start", "/api/timer/stop"]) {
+  for (const path of ["/api/timer", "/api/timer/start", "/api/timer/stop", "/api/timer/heartbeat"]) {
     const evilTimer = await rawRequest({ path, host: "evil.test:3100" });
     expect(evilTimer.status).toBe(403);
     expect(JSON.parse(evilTimer.body)).toEqual({
