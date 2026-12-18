@@ -431,7 +431,7 @@ The unpacked extension id is `cjlaoflbipaehclleojofopapalhiooe`. Put that in `UL
 
 A zip downloaded from Settings opens already pointed at `ULIXDESK_PUBLIC_ORIGIN`, so the staging site's zip points at staging and the production site's zip points at production. **Use production** still selects `https://desk.ulixdigital.com`. **Use staging** selects `https://staging.desk.ulixdigital.com`. **Custom server** is for another origin such as `http://127.0.0.1:3000`. A local unpacked build leaves the server blank until one of those is chosen. Sign-in uses the same email, password, and rate limit as the website.
 
-A timer started from the extension runs as that person. **Sign out** in the popup revokes that sign-in. Deactivating them, or changing their password, revokes every extension sign-in and every access token. Extension access lists each sign-in and can revoke one. An access token on that page remains an advanced fallback until the password changes.
+A timer started from the extension runs as that person. While Chrome is open the extension heartbeats that timer about every 30 seconds. Closing the profile stops the heartbeats, and the server stops the timer 10 minutes after the last one (`ULIXDESK_TIMER_HEARTBEAT_TIMEOUT_SECONDS`, default 600). Leave that unset in staging and production. A timer started only on the website, with no extension heartbeat, is not stopped this way. **Sign out** in the popup revokes that sign-in. Deactivating them, or changing their password, revokes every extension sign-in and every access token. Extension access lists each sign-in and can revoke one. An access token on that page remains an advanced fallback until the password changes.
 
 ### Try the production stack on a laptop
 

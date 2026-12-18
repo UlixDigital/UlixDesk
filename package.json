@@ -60,6 +60,7 @@
     "deepmerge-ts": "8.0.2",
     "crypto-js": "4.2.0",
     "braces": "$braces",
+    "semver": "7.8.6",
     "vitest": "4.1.12",
     "@vitest/mocker": "4.1.12"
   }

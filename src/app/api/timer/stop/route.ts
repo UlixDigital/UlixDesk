@@ -2,7 +2,7 @@ import { authorizeApiRequest, jsonApi, optionsResponse } from "@/lib/api-auth";
 import { apiCodes, apiError, timerFailureApiCode } from "@/lib/api-errors";
 import { serializeStoppedEntry } from "@/lib/time-api";
 import { timeCopy, timerFailureMessage } from "@/lib/time-copy";
-import { stopTimer } from "@/lib/time-entries";
+import { finishTimer } from "@/lib/time-entries";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +25,7 @@ export async function POST(request: Request) {
   }
 
   const now = new Date();
-  const result = await stopTimer(now, actor.userId, {
+  const result = await finishTimer(now, actor.userId, {
     actorId: actor.userId,
     source: actor.source,
     changedAt: now,

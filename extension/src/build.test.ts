@@ -48,7 +48,17 @@ describe("extension zip", () => {
     const install = entries.find((entry) => entry.name === "INSTALL.txt");
     expect(install?.data.toString("utf8")).toBe(installGuideText());
     const packedManifest = entries.find((entry) => entry.name === "manifest.json");
-    expect(JSON.parse(packedManifest?.data.toString("utf8") ?? "{}").version).toBe("0.1.0.42");
+    const packed = JSON.parse(packedManifest?.data.toString("utf8") ?? "{}") as {
+      version?: string;
+      permissions?: string[];
+    };
+    expect(packed.version).toBe("0.1.0.42");
+    expect(packed.permissions).toEqual(["storage", "alarms"]);
+    const background = entries.find((entry) => entry.name === "background.js");
+    const script = background?.data.toString("utf8") ?? "";
+    expect(script).toContain("/api/timer/heartbeat");
+    expect(script).toContain("ulixdesk-timer-heartbeat");
+    expect(script).toContain("0.5");
     const baked = entries.find((entry) => entry.name === "default-server.json");
     expect(baked?.data.toString("utf8")).toBe(defaultServerDocument(""));
     expect(baked?.data.toString("utf8")).not.toContain("desk.ulixdigital.com");

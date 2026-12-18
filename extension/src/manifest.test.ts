@@ -78,7 +78,10 @@ describe("extension manifest and storage", () => {
     }
     const background = readFileSync(path.join(extensionRoot, "src", "background.ts"), "utf8");
     expect(background).toContain("chrome.alarms");
-    expect(background).toContain('area === "local"');
+    expect(background).toContain('area !== "local"');
+    expect(background).toContain("ulixdesk-timer-heartbeat");
+    expect(background).toContain("HEARTBEAT_PERIOD_MINUTES = 0.5");
+    expect(background).toContain("heartbeat-now");
     const storage = readFileSync(path.join(extensionRoot, "src", "storage.ts"), "utf8");
     expect(storage).toContain("chrome.storage.local");
     expect(storage).not.toContain("chrome.storage.sync");

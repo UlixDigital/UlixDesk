@@ -45,4 +45,6 @@ To rehearse against staging instead, choose **Use staging**. That origin is `htt
 
 ## Access token fallback
 
+If a timer is running and this Chrome profile closes, heartbeats stop. UlixDesk stops that timer 10 minutes after the last heartbeat. Opening the profile again before those 10 minutes sends a heartbeat and the timer keeps running. Stopping it yourself still stops it at that moment. A timer started on the website is left running unless this extension has been heartbeating it.
+
 Extension access, on the website, can still create an access token. Open the extension options (right-click the toolbar button, then Options), paste the server URL and the token, then choose Save, Grant permission, and Test connection. That replaces a popup sign-in on this browser. Changing the password revokes that token. Create a new one if you still need it.

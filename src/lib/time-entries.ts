@@ -16,6 +16,7 @@ import {
 import type { TimesheetEntry } from "@/lib/timesheet";
 import { resolveTodoForEntry, TodoUnavailableError } from "@/lib/todos";
 import { intervalsOverlap, normalizeNote } from "@/lib/time-validation";
+import { heartbeatStopAt, heartbeatTimeoutMs } from "@/lib/timer-heartbeat-policy";
 
 /**
  * Legacy running-timer id from before each person had an account.
@@ -212,6 +213,7 @@ export async function projectSelectionError(
 
 /** `userId` null means every person. Callers that are members pass their own id. */
 export async function getTimeEntry(id: string, userId: string | null) {
+  await settleExpiredExtensionTimers();
   const row = await prisma.timeEntry.findFirst({
     where: { id, ...(userId ? { userId } : {}) },
     include: entryInclude,
@@ -226,6 +228,7 @@ export async function listEntriesOverlapping(input: {
   clientId?: string;
   userId: string | null;
 }) {
+  await settleExpiredExtensionTimers();
   const rows = await prisma.timeEntry.findMany({
     where: {
       ...(input.userId ? { userId: input.userId } : {}),
@@ -249,6 +252,7 @@ export type OverlapCandidate = {
 
 /** Completed entries, plus the running timer closed at `now`, for the overlap warning. */
 export async function listOverlapCandidates(now: Date, userId: string): Promise<OverlapCandidate[]> {
+  await settleExpiredExtensionTimers(now);
   const rows = await prisma.timeEntry.findMany({
     where: { userId },
     select: { id: true, startedAt: true, endedAt: true },
@@ -293,6 +297,7 @@ export async function createManualEntry(
   userId: string,
   change?: Partial<ChangeContext>,
 ) {
+  await settleExpiredExtensionTimers(now);
   if (input.todoId) {
     const resolved = await resolveTodoForEntry({
       actorId: change?.actorId ?? userId,
@@ -356,6 +361,7 @@ export async function updateManualEntry(
   change?: Partial<ChangeContext>,
   actorId = userId,
 ) {
+  await settleExpiredExtensionTimers(now);
   const overlap = await hasOverlap({
     startedAt: input.startedAt,
     endedAt: input.endedAt,
@@ -431,6 +437,7 @@ export async function updateManualEntry(
 }
 
 export async function deleteTimeEntry(id: string, userId: string | null, change: ChangeContext) {
+  await settleExpiredExtensionTimers(change.changedAt);
   try {
     return await prisma.$transaction(async (tx) => {
       const existing = await tx.timeEntry.findFirst({
@@ -459,7 +466,7 @@ export async function deleteTimeEntry(id: string, userId: string | null, change:
   }
 }
 
-export async function getRunningTimer(userId: string) {
+async function readRunningTimer(userId: string) {
   const row = await prisma.runningTimer.findUnique({
     where: { id: userId },
     include: { timeEntry: { include: entryInclude } },
@@ -470,6 +477,11 @@ export async function getRunningTimer(userId: string) {
     return null;
   }
   return toRecord(row.timeEntry);
+}
+
+export async function getRunningTimer(userId: string) {
+  await settleExpiredExtensionTimers();
+  return readRunningTimer(userId);
 }
 
 export async function startTimer(input: {
@@ -492,6 +504,7 @@ export async function startTimer(input: {
     actorId: input.actorId,
     source: input.source,
   });
+  await settleExpiredExtensionTimers(input.now);
 
   try {
     const timer = await prisma.$transaction(async (tx) => {
@@ -536,6 +549,7 @@ export async function startTimer(input: {
           billable: project.billable,
           note: note || null,
           source: "timer",
+          lastHeartbeatAt: input.source === "extension" ? input.now : null,
           todoId: input.todoId?.trim() || null,
         },
         include: entryInclude,
@@ -567,21 +581,29 @@ export async function startTimer(input: {
     if ("todo" in timer) return { ok: false, code: "todo-unavailable" };
     return { ok: true, timer: timer.timer, warning: timer.warning };
   } catch (error) {
-    const running = await getRunningTimer(input.userId);
+    const running = await readRunningTimer(input.userId);
     if (running) return { ok: false, code: "already-running", timer: running };
     throw error;
   }
 }
 
+type StopTimerOptions = Partial<ChangeContext> & {
+  /** Set only for heartbeat auto-stop. Manual stops omit it and end at `now`. */
+  endedAt?: Date;
+  /** Auto-stop matches only while the stored heartbeat is still this old. */
+  heartbeatNotAfter?: Date;
+};
+
 export async function stopTimer(
   now: Date,
   userId: string,
-  change?: Partial<ChangeContext>,
+  change?: StopTimerOptions,
 ): Promise<
   | { ok: true; entry: TimeEntryRecord; capped: boolean; overlap: boolean }
   | { ok: false; code: TimerFailureCode; timer?: TimeEntryRecord }
 > {
-  const context = changeContext(userId, now, change);
+  const endAt = change?.endedAt ?? now;
+  const context = changeContext(userId, endAt, change);
   try {
     const claimed = await prisma.$transaction(async (tx) => {
       const row = await tx.runningTimer.findUnique({
@@ -599,21 +621,31 @@ export async function stopTimer(
         return { ok: false as const, code: "invoiced" as const };
       }
 
-      const elapsed = now.getTime() - row.timeEntry.startedAt.getTime();
-      if (elapsed < MIN_TIMER_MS) {
+      const elapsed = endAt.getTime() - row.timeEntry.startedAt.getTime();
+      const automatic = change?.endedAt !== undefined;
+      if (!automatic && elapsed < MIN_TIMER_MS) {
         return {
           ok: false as const,
           code: "too-short" as const,
           timer: toRecord(row.timeEntry),
         };
       }
+      if (automatic && elapsed <= 0) {
+        return { ok: false as const, code: "not-running" as const };
+      }
 
       const capped = elapsed > MAX_ENTRY_MS;
       const endedAt = capped
         ? new Date(row.timeEntry.startedAt.getTime() + MAX_ENTRY_MS)
-        : now;
+        : endAt;
       const saved = await tx.timeEntry.updateMany({
-        where: { id: row.timeEntry.id, endedAt: null },
+        where: {
+          id: row.timeEntry.id,
+          endedAt: null,
+          ...(change?.heartbeatNotAfter
+            ? { lastHeartbeatAt: { lte: change.heartbeatNotAfter } }
+            : {}),
+        },
         data: { endedAt },
       });
       if (saved.count !== 1) {
@@ -658,10 +690,107 @@ export async function stopTimer(
     };
   } catch (error) {
     if (isInvoicedTimeError(error)) return { ok: false, code: "invoiced" };
-    const running = await getRunningTimer(userId);
+    const running = await readRunningTimer(userId);
     if (!running) return { ok: false, code: "not-running" };
     throw error;
   }
+}
+
+type SettledStop = {
+  userId: string;
+  entry: TimeEntryRecord;
+  capped: boolean;
+  overlap: boolean;
+};
+
+let settleDepth = 0;
+
+/**
+ * Stops extension timers whose last heartbeat is at least `timeoutMs` old.
+ * `stoppedAt` is `lastHeartbeatAt + timeoutMs`. A newer heartbeat keeps the timer.
+ * Timers with a null heartbeat, including web-only timers, stay running.
+ */
+export async function settleExpiredExtensionTimers(
+  now = new Date(),
+  timeoutMs = heartbeatTimeoutMs(),
+): Promise<SettledStop[]> {
+  if (settleDepth > 0) return [];
+  settleDepth += 1;
+  try {
+    const cutoff = new Date(now.getTime() - timeoutMs);
+    const stale = await prisma.runningTimer.findMany({
+      where: {
+        timeEntry: {
+          endedAt: null,
+          lastHeartbeatAt: { lte: cutoff },
+        },
+      },
+      select: {
+        id: true,
+        timeEntry: {
+          select: { userId: true, lastHeartbeatAt: true },
+        },
+      },
+    });
+    const settled: SettledStop[] = [];
+    for (const row of stale) {
+      const heartbeat = row.timeEntry.lastHeartbeatAt;
+      const actorId = row.timeEntry.userId;
+      if (!heartbeat || !actorId) continue;
+      const stoppedAt = heartbeatStopAt(heartbeat, timeoutMs);
+      try {
+        const result = await stopTimer(stoppedAt, row.id, {
+          actorId,
+          source: "extension",
+          changedAt: stoppedAt,
+          endedAt: stoppedAt,
+          heartbeatNotAfter: heartbeat,
+        });
+        if (!result.ok) continue;
+        settled.push({
+          userId: row.id,
+          entry: result.entry,
+          capped: result.capped,
+          overlap: result.overlap,
+        });
+      } catch {
+        console.error("Failed to stop an extension timer after the heartbeat timed out.");
+      }
+    }
+    return settled;
+  } finally {
+    settleDepth -= 1;
+  }
+}
+
+/** Manual stop at `now`, unless the extension heartbeat already expired. */
+export async function finishTimer(
+  now: Date,
+  userId: string,
+  change?: Partial<ChangeContext>,
+) {
+  const settled = await settleExpiredExtensionTimers(now);
+  const mine = settled.find((item) => item.userId === userId);
+  if (mine) {
+    return { ok: true as const, entry: mine.entry, capped: mine.capped, overlap: mine.overlap };
+  }
+  return stopTimer(now, userId, change);
+}
+
+/** Marks the running timer as seen by the Chrome extension. Expired timers stay stopped. */
+export async function recordExtensionHeartbeat(userId: string, now = new Date()) {
+  await settleExpiredExtensionTimers(now);
+  const row = await prisma.runningTimer.findUnique({
+    where: { id: userId },
+    include: { timeEntry: { include: entryInclude } },
+  });
+  if (!row || row.timeEntry.endedAt) return null;
+  const saved = await prisma.timeEntry.updateMany({
+    where: { id: row.timeEntry.id, endedAt: null },
+    data: { lastHeartbeatAt: now },
+  });
+  if (saved.count !== 1) return null;
+  return toRecord(row.timeEntry);
 }
 
 export async function trackedMsForProject(projectId: string) {

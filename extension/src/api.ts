@@ -299,6 +299,30 @@ export async function startTimer(
   return { ok: true, timer: (result.body as { timer: ApiTimer }).timer, warnings };
 }
 
+export type HeartbeatResult = { ok: true; running: boolean } | ClientFailure;
+
+export async function heartbeatTimer(
+  config: ConnectionConfig,
+  fetchImpl: FetchLike = fetch,
+): Promise<HeartbeatResult> {
+  const result = await requestJson(
+    config,
+    "/api/timer/heartbeat",
+    { method: "POST", body: "{}" },
+    fetchImpl,
+  );
+  if (!result.ok) return clientFailure(result);
+  if (!result.body || typeof result.body !== "object" || !("timer" in result.body)) {
+    return { ok: false, reason: "invalid-response", message: "The server returned an unexpected response." };
+  }
+  const timer = (result.body as { timer: unknown }).timer;
+  if (timer === null) return { ok: true, running: false };
+  if (!isTimer(timer)) {
+    return { ok: false, reason: "invalid-response", message: "The server returned an unexpected response." };
+  }
+  return { ok: true, running: true };
+}
+
 export async function stopTimer(
   config: ConnectionConfig,
   fetchImpl: FetchLike = fetch,
