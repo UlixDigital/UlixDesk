@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { BudgetReachedError, budgetAlertForViewer, guardProjectBudget } from "@/lib/budgets";
 import { prisma } from "@/lib/db";
 import { InvoicedTimeError, isInvoicedTimeError, timeEntryIsLocked } from "@/lib/invoice-lock";
@@ -703,64 +704,84 @@ type SettledStop = {
   overlap: boolean;
 };
 
-let settleDepth = 0;
+const settleContext = new AsyncLocalStorage<true>();
+let settleInFlight: Promise<SettledStop[]> | null = null;
 
 /**
  * Stops extension timers whose last heartbeat is at least `timeoutMs` old.
  * `stoppedAt` is `lastHeartbeatAt + timeoutMs`. A newer heartbeat keeps the timer.
  * Timers with a null heartbeat, including web-only timers, stay running.
+ *
+ * Concurrent callers wait for the in-flight settle so a layout timer read and a
+ * page load cannot skip the stop and render a stale running timer. A nested
+ * call from inside that settle returns immediately so the wait cannot deadlock.
+ * A failed settle clears the in-flight slot so later calls still run.
  */
 export async function settleExpiredExtensionTimers(
   now = new Date(),
   timeoutMs = heartbeatTimeoutMs(),
 ): Promise<SettledStop[]> {
-  if (settleDepth > 0) return [];
-  settleDepth += 1;
-  try {
-    const cutoff = new Date(now.getTime() - timeoutMs);
-    const stale = await prisma.runningTimer.findMany({
-      where: {
-        timeEntry: {
-          endedAt: null,
-          lastHeartbeatAt: { lte: cutoff },
-        },
-      },
-      select: {
-        id: true,
-        timeEntry: {
-          select: { userId: true, lastHeartbeatAt: true },
-        },
-      },
+  if (settleContext.getStore()) return [];
+  if (settleInFlight) return settleInFlight;
+
+  let resolve!: (value: SettledStop[]) => void;
+  let reject!: (reason: unknown) => void;
+  const pending = new Promise<SettledStop[]>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  settleInFlight = pending;
+  void settleContext
+    .run(true, () => stopExpiredExtensionTimers(now, timeoutMs))
+    .then(resolve, reject)
+    .finally(() => {
+      if (settleInFlight === pending) settleInFlight = null;
     });
-    const settled: SettledStop[] = [];
-    for (const row of stale) {
-      const heartbeat = row.timeEntry.lastHeartbeatAt;
-      const actorId = row.timeEntry.userId;
-      if (!heartbeat || !actorId) continue;
-      const stoppedAt = heartbeatStopAt(heartbeat, timeoutMs);
-      try {
-        const result = await stopTimer(stoppedAt, row.id, {
-          actorId,
-          source: "extension",
-          changedAt: stoppedAt,
-          endedAt: stoppedAt,
-          heartbeatNotAfter: heartbeat,
-        });
-        if (!result.ok) continue;
-        settled.push({
-          userId: row.id,
-          entry: result.entry,
-          capped: result.capped,
-          overlap: result.overlap,
-        });
-      } catch {
-        console.error("Failed to stop an extension timer after the heartbeat timed out.");
-      }
+  return pending;
+}
+
+async function stopExpiredExtensionTimers(now: Date, timeoutMs: number): Promise<SettledStop[]> {
+  const cutoff = new Date(now.getTime() - timeoutMs);
+  const stale = await prisma.runningTimer.findMany({
+    where: {
+      timeEntry: {
+        endedAt: null,
+        lastHeartbeatAt: { lte: cutoff },
+      },
+    },
+    select: {
+      id: true,
+      timeEntry: {
+        select: { userId: true, lastHeartbeatAt: true },
+      },
+    },
+  });
+  const settled: SettledStop[] = [];
+  for (const row of stale) {
+    const heartbeat = row.timeEntry.lastHeartbeatAt;
+    const actorId = row.timeEntry.userId;
+    if (!heartbeat || !actorId) continue;
+    const stoppedAt = heartbeatStopAt(heartbeat, timeoutMs);
+    try {
+      const result = await stopTimer(stoppedAt, row.id, {
+        actorId,
+        source: "extension",
+        changedAt: stoppedAt,
+        endedAt: stoppedAt,
+        heartbeatNotAfter: heartbeat,
+      });
+      if (!result.ok) continue;
+      settled.push({
+        userId: row.id,
+        entry: result.entry,
+        capped: result.capped,
+        overlap: result.overlap,
+      });
+    } catch {
+      console.error("Failed to stop an extension timer after the heartbeat timed out.");
     }
-    return settled;
-  } finally {
-    settleDepth -= 1;
   }
+  return settled;
 }
 
 /** Manual stop at `now`, unless the extension heartbeat already expired. */

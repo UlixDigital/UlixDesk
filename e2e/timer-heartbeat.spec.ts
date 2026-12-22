@@ -193,6 +193,32 @@ test("opening the timesheet stops an expired extension timer", async ({ browser 
   }
 });
 
+test("the first dashboard render hides an expired extension timer", async ({ browser }) => {
+  const user = await owner();
+  const clientProject = await project();
+  const heartbeat = new Date(Date.now() - 11 * 60 * 1000);
+  const entry = await running({
+    userId: user.id,
+    projectId: clientProject.id,
+    note: "heartbeat-e2e-dashboard-first",
+    startedAt: new Date(heartbeat.getTime() - 60_000),
+    lastHeartbeatAt: heartbeat,
+  });
+  const context = await browser.newContext();
+  try {
+    await signIn(context, prisma);
+    const page = await context.newPage();
+    await page.goto("/dashboard");
+    await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0);
+    await expect(page.locator("header[aria-label='Timer']")).toHaveCount(0);
+    const row = await prisma.timeEntry.findUniqueOrThrow({ where: { id: entry.id } });
+    expect(row.endedAt?.toISOString()).toBe(new Date(heartbeat.getTime() + TIMEOUT_MS).toISOString());
+  } finally {
+    await context.close();
+  }
+});
+
 test("the server sweeper stops an expired extension timer without a read", async () => {
   test.setTimeout(50_000);
   const user = await owner();
