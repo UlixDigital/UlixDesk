@@ -257,6 +257,109 @@ describe("extension heartbeat auto-stop", () => {
     expect(finished.entry.endedAt).toEqual(new Date(heartbeat.getTime() + 2_000));
   });
 
+  it("lets concurrent callers wait for the in-flight settle", async () => {
+    const project = await makeProject();
+    const heartbeat = new Date("2026-10-09T12:00:00.000Z");
+    const started = await startTimer({
+      userId,
+      projectId: project.id,
+      note: "Chrome",
+      now: heartbeat,
+      source: "extension",
+    });
+    expect(started.ok).toBe(true);
+    if (!started.ok) return;
+    const now = new Date(heartbeat.getTime() + 700_000);
+    const stoppedAt = new Date(heartbeat.getTime() + 600_000);
+
+    const [first, second, third] = await Promise.all([
+      settleExpiredExtensionTimers(now),
+      settleExpiredExtensionTimers(now),
+      settleExpiredExtensionTimers(now),
+    ]);
+    expect(first).toHaveLength(1);
+    expect(second).toEqual(first);
+    expect(third).toEqual(first);
+    expect(first[0]?.entry.endedAt).toEqual(stoppedAt);
+    expect((await prisma.timeEntry.findUniqueOrThrow({ where: { id: started.timer.id } })).endedAt).toEqual(
+      stoppedAt,
+    );
+    expect(await prisma.runningTimer.count()).toBe(0);
+  });
+
+  it("shows a stopped timer on the first dashboard and timer read together", async () => {
+    const project = await makeProject();
+    const heartbeat = new Date("2026-10-09T12:00:00.000Z");
+    await startTimer({
+      userId,
+      projectId: project.id,
+      note: "Chrome",
+      now: heartbeat,
+      source: "extension",
+    });
+    const now = new Date(heartbeat.getTime() + 700_000);
+    const stoppedAt = new Date(heartbeat.getTime() + 600_000);
+
+    const [timer, dashboard] = await Promise.all([
+      getRunningTimer(userId),
+      loadDashboard({ role: "admin", now }),
+    ]);
+
+    expect(timer).toBeNull();
+    expect(dashboard.ok).toBe(true);
+    if (!dashboard.ok) return;
+    expect(dashboard.dashboard.online.find((person) => person.userId === userId)?.working).toBe(false);
+    expect((await prisma.timeEntry.findFirstOrThrow({ where: { userId } })).endedAt).toEqual(stoppedAt);
+  });
+
+  it("does not deadlock when settle runs again inside the active settle", async () => {
+    const project = await makeProject();
+    const heartbeat = new Date("2026-10-09T12:00:00.000Z");
+    await startTimer({
+      userId,
+      projectId: project.id,
+      note: "Chrome",
+      now: heartbeat,
+      source: "extension",
+    });
+    const now = new Date(heartbeat.getTime() + 700_000);
+    const original = prisma.runningTimer.findMany.bind(prisma.runningTimer);
+    prisma.runningTimer.findMany = (async (...args: Parameters<typeof original>) => {
+      await settleExpiredExtensionTimers(now);
+      return original(...args);
+    }) as typeof prisma.runningTimer.findMany;
+    try {
+      const settled = await settleExpiredExtensionTimers(now);
+      expect(settled).toHaveLength(1);
+      expect(settled[0]?.entry.endedAt).toEqual(new Date(heartbeat.getTime() + 600_000));
+    } finally {
+      prisma.runningTimer.findMany = original;
+    }
+  });
+
+  it("runs a later settle after an earlier settle fails", async () => {
+    const project = await makeProject();
+    const heartbeat = new Date("2026-10-09T12:00:00.000Z");
+    await startTimer({
+      userId,
+      projectId: project.id,
+      note: "Chrome",
+      now: heartbeat,
+      source: "extension",
+    });
+    await prisma.$executeRawUnsafe(`ALTER TABLE "RunningTimer" RENAME TO "RunningTimer_settle_fail"`);
+    try {
+      await expect(settleExpiredExtensionTimers(new Date(heartbeat.getTime() + 700_000))).rejects.toThrow();
+    } finally {
+      await prisma.$executeRawUnsafe(`ALTER TABLE "RunningTimer_settle_fail" RENAME TO "RunningTimer"`);
+    }
+
+    const settled = await settleExpiredExtensionTimers(new Date(heartbeat.getTime() + 700_000));
+    expect(settled).toHaveLength(1);
+    expect(settled[0]?.entry.endedAt).toEqual(new Date(heartbeat.getTime() + 600_000));
+    expect(await getRunningTimer(userId)).toBeNull();
+  });
+
   it("stops on timer reads, timesheet reads, and the dashboard", async () => {
     const project = await makeProject();
     const heartbeat = new Date("2026-10-09T12:00:00.000Z");
