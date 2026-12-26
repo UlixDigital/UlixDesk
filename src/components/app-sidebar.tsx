@@ -15,6 +15,7 @@ export function AppSidebar({
   showTeam,
   showFinancials,
   showDashboard,
+  showPlanner = true,
   homeHref = "/clients",
 }: {
   name: string;
@@ -22,6 +23,7 @@ export function AppSidebar({
   showTeam: boolean;
   showFinancials?: boolean;
   showDashboard?: boolean;
+  showPlanner?: boolean;
   homeHref?: string;
 }) {
   const pathname = usePathname();
@@ -88,6 +90,7 @@ export function AppSidebar({
           showTeam={showTeam}
           showFinancials={showFinancials}
           showDashboard={showDashboard}
+          showPlanner={showPlanner}
           onNavigate={() => setOpen(false)}
         />
         <div className="mt-2 border-t border-slate-200 px-3 py-4 md:mt-auto">

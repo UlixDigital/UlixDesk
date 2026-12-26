@@ -136,6 +136,24 @@ html[data-theme="dark"] dialog.confirm-dialog::backdrop {
   background: rgba(8, 12, 16, 0.72);
 }
 
+/*
+ * Planner boards stay dark in both platform themes. Restore the light-on-dark
+ * slate scale here so Dark Mode's inverted slate tokens do not dim the board.
+ * Portaled Planner modals carry the same class because they mount on body.
+ */
+.planner-canvas {
+  --slate-50: #f8fafc;
+  --slate-100: #f1f5f9;
+  --slate-200: #e2e8f0;
+  --slate-300: #cbd5e1;
+  --slate-400: #5e7086;
+  --slate-500: #5b6b81;
+  --slate-600: #475569;
+  --slate-700: #334155;
+  --slate-800: #1e293b;
+  color: #f1f5f9;
+}
+
 /* Status copy stays light on dark tinted alerts. Fills such as rose-700 stay saturated. */
 html[data-theme="dark"] .text-rose-700 { color: #fb7185; }
 html[data-theme="dark"] .text-rose-800 { color: #fda4af; }

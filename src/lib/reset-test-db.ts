@@ -46,6 +46,12 @@ export async function resetTestDatabase() {
   await prisma.extensionSession.deleteMany();
   await prisma.accessToken.deleteMany();
   await prisma.timeEntry.deleteMany();
+  await prisma.plannerInboxItem.deleteMany();
+  await prisma.plannerCard.deleteMany();
+  await prisma.plannerList.deleteMany();
+  await prisma.plannerBoardView.deleteMany();
+  await prisma.plannerBoardMember.deleteMany();
+  await prisma.plannerBoard.deleteMany();
   await prisma.project.deleteMany();
   await prisma.clientEmail.deleteMany();
   await prisma.client.deleteMany();

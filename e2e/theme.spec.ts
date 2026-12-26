@@ -52,6 +52,13 @@ test("login and dashboard start in dark mode", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Clients", exact: true })).toBeVisible();
   expect(isDarkRgb(await backgroundRgb(page))).toBe(true);
   await capture(page, "clients-dark.png");
+
+  await page.goto("/planner");
+  await expect(page.getByTestId("planner-workspace")).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  const darkPlannerText = await page.getByTestId("planner-workspace").evaluate((el) => getComputedStyle(el).color);
+  expect(isLightRgb(darkPlannerText)).toBe(true);
+  await capture(page, "planner-dark.png");
 });
 
 test("theme toggle switches to light and persists across reload", async ({ page }) => {
@@ -60,6 +67,15 @@ test("theme toggle switches to light and persists across reload", async ({ page 
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   expect(isLightRgb(await backgroundRgb(page))).toBe(true);
   await capture(page, "dashboard-light.png");
+
+  await page.goto("/planner");
+  await expect(page.getByTestId("planner-workspace")).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  const lightPlannerText = await page.getByTestId("planner-workspace").evaluate((el) => getComputedStyle(el).color);
+  expect(isLightRgb(lightPlannerText)).toBe(true);
+  await capture(page, "planner-light.png");
+  await page.goto("/dashboard");
+  await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
 
   await page.reload();
   await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
