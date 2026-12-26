@@ -24,7 +24,7 @@ export function QuotationClientLink({
   const error = rotateState.error ?? revokeState.error;
   const notice = rotateState.notice ?? revokeState.notice;
   return (
-    <section id="quotation-client-link" className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <section id="quotation-client-link" className="rounded-xl border border-slate-200 bg-surface p-4 shadow-sm">
       <h2 className="text-sm font-semibold text-ink">{quotationCopy.clientLink}</h2>
       <p className="mt-1 text-sm text-slate-600">{quotationCopy.clientLinkHint}</p>
       {draft && url ? <p className="mt-2 text-sm text-slate-600">{quotationCopy.clientLinkDraft}</p> : null}

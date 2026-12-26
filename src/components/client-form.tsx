@@ -93,7 +93,7 @@ export function ClientForm({
       {banner ? <div className="mt-4">{banner}</div> : null}
       <form
         action={formAction}
-        className="mt-6 space-y-5 rounded-xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(16,27,45,0.05)] sm:p-6"
+        className="mt-6 space-y-5 rounded-xl border border-slate-200 bg-surface p-4 shadow-[0_1px_2px_rgba(16,27,45,0.05)] sm:p-6"
         noValidate
         onSubmit={(event) => submitWithoutFormReset(event, formAction)}
       >
@@ -397,7 +397,7 @@ function EmailField({
       </div>
       <div
         className={cn(
-          "rounded-lg border bg-white shadow-sm",
+          "rounded-lg border bg-surface shadow-sm",
           message ? "border-rose-400" : "border-slate-300",
         )}
       >

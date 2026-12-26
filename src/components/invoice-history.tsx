@@ -25,7 +25,7 @@ export function InvoiceHistory({
         {events.length === 0 ? (
           <p className="mt-2 text-sm text-slate-600">{invoiceCopy.auditEmpty}</p>
         ) : (
-          <div className="mt-2 overflow-x-auto rounded-xl border border-slate-200 bg-white">
+          <div className="mt-2 overflow-x-auto rounded-xl border border-slate-200 bg-surface">
             <table className="min-w-full text-sm">
               <thead className="bg-slate-50 text-left text-slate-600">
                 <tr>
@@ -56,7 +56,7 @@ export function InvoiceHistory({
         {emails.length === 0 ? (
           <p className="mt-2 text-sm text-slate-600">{invoiceCopy.historyEmpty}</p>
         ) : (
-          <div className="mt-2 overflow-x-auto rounded-xl border border-slate-200 bg-white">
+          <div className="mt-2 overflow-x-auto rounded-xl border border-slate-200 bg-surface">
             <table className="min-w-full text-sm">
               <thead className="bg-slate-50 text-left text-slate-600">
                 <tr>

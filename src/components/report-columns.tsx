@@ -49,7 +49,7 @@ export function ReportColumns({
                 "rounded-full px-3 py-1 text-sm font-medium ring-1 ring-inset focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
                 on
                   ? "bg-primary-50 text-accent ring-primary-200"
-                  : "bg-white text-slate-700 ring-slate-300",
+                  : "bg-surface text-slate-700 ring-slate-300",
               )}
             >
               {columnLabel(id)}

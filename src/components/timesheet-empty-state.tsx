@@ -21,7 +21,7 @@ export function TimesheetEmptyState({
 }) {
   const copy = timesheetEmptyCopy({ view, filtered });
   return (
-    <div className="mt-4 rounded-xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
+    <div className="mt-4 rounded-xl border border-dashed border-slate-300 bg-surface px-6 py-16 text-center">
       <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-50 text-accent">
         {filtered ? <SearchIcon className="h-6 w-6" /> : <ClockIcon className="h-6 w-6" />}
       </div>
@@ -43,7 +43,7 @@ export function TimesheetEmptyState({
 
 export function TimezonePending() {
   return (
-    <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
+    <div className="rounded-xl border border-dashed border-slate-300 bg-surface px-6 py-16 text-center">
       <h1 className="text-lg font-semibold text-ink">
         {timeCopy.timezoneLoadingTitle}
       </h1>
@@ -56,7 +56,7 @@ export function TimezonePending() {
 
 export function NoActiveProjects() {
   return (
-    <div className="mx-auto max-w-lg rounded-xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
+    <div className="mx-auto max-w-lg rounded-xl border border-dashed border-slate-300 bg-surface px-6 py-16 text-center">
       <h1 className="text-lg font-semibold text-ink">
         {timeCopy.noProjectsTitle}
       </h1>

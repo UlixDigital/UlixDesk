@@ -32,7 +32,7 @@ export function SaveReportDialog({
         }}
       >
         <div
-          className="w-[min(28rem,calc(100vw-2rem))] rounded-xl bg-white p-6 shadow-xl"
+          className="w-[min(28rem,calc(100vw-2rem))] rounded-xl bg-surface p-6 shadow-xl"
           onClick={(event) => event.stopPropagation()}
         >
           <h2 id={titleId} className="text-lg font-semibold text-ink">

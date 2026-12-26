@@ -27,7 +27,7 @@ export async function TimerBar({ frameClass = "mx-auto w-full max-w-5xl" }: { fr
   return (
     <header
       aria-label="Timer"
-      className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur"
+      className="sticky top-0 z-20 border-b border-slate-200 bg-surface/95 backdrop-blur"
     >
       <div className={cn(frameClass, "px-4 py-3 sm:px-6")}>
         <TimerControls

@@ -925,7 +925,7 @@ function CardEditModal({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
   return createPortal(
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4 text-slate-100" data-testid="card-edit-modal">
+    <div className="planner-canvas fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4 text-slate-100" data-testid="card-edit-modal">
       <div role="dialog" aria-modal="true" aria-label={title} className="w-full max-w-lg rounded-2xl bg-[#10182a] p-4 text-slate-100 shadow-2xl">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-lg font-semibold text-white">{title}</h2>
@@ -1060,7 +1060,7 @@ function SwitchBoardsModal({
   }, [boards, filter, query, userId]);
 
   return createPortal(
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4 text-slate-100" data-testid="switch-boards-modal">
+    <div className="planner-canvas fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4 text-slate-100" data-testid="switch-boards-modal">
       <div role="dialog" aria-modal="true" aria-label={plannerCopy.switchBoards} className="max-h-[85vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-[#10182a] p-5 text-slate-100 shadow-2xl">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold text-white">{plannerCopy.switchBoards}</h2>

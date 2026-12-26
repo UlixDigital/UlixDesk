@@ -87,7 +87,7 @@ export function DashboardView({ initial }: { initial: DashboardPayload }) {
       <section
         id="whos-online"
         aria-labelledby="whos-online-heading"
-        className="contain-paint min-w-0 max-w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(16,27,45,0.05)]"
+        className="contain-paint min-w-0 max-w-full overflow-hidden rounded-xl border border-slate-200 bg-surface shadow-[0_1px_2px_rgba(16,27,45,0.05)]"
       >
         <div className="flex flex-col gap-3 border-b border-slate-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <h2 id="whos-online-heading" className="text-base font-semibold text-ink">
@@ -169,7 +169,7 @@ export function DashboardView({ initial }: { initial: DashboardPayload }) {
       <section
         id="project-activity"
         aria-labelledby="project-activity-heading"
-        className="min-w-0 max-w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(16,27,45,0.05)]"
+        className="min-w-0 max-w-full overflow-hidden rounded-xl border border-slate-200 bg-surface shadow-[0_1px_2px_rgba(16,27,45,0.05)]"
       >
         <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 sm:px-5">
           <h2 id="project-activity-heading" className="text-base font-semibold text-ink">
@@ -258,7 +258,7 @@ function SummaryCard({
   return (
     <article
       aria-label={label}
-      className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(16,27,45,0.05)]"
+      className="min-w-0 rounded-xl border border-slate-200 bg-surface p-4 shadow-[0_1px_2px_rgba(16,27,45,0.05)]"
     >
       <div className="flex items-start justify-between gap-3">
         <div>
@@ -314,7 +314,7 @@ function WeekBars({ dates, values }: { dates: string[]; values: number[] }) {
         const height = max <= 0 || value <= 0 ? 0 : Math.max(3, Math.round((value / max) * 28));
         return (
           <div key={date} className="flex w-3 flex-col items-center justify-end gap-1">
-            <div className="w-2 rounded-sm bg-accent" style={{ height }} />
+            <div className="w-2 rounded-sm bg-primary-500" style={{ height }} />
             <span className="text-[10px] leading-none text-slate-400">{weekdayShort(date).slice(0, 1)}</span>
           </div>
         );
@@ -340,7 +340,7 @@ function ProjectBar({ project, maxMs }: { project: ProjectActivity; maxMs: numbe
         role="img"
         aria-label={`${project.projectName}, ${client}, ${formatClock(project.ms)}`}
       >
-        <div className="h-full rounded-full bg-accent" style={{ width: `${width}%` }} />
+        <div className="h-full rounded-full bg-primary-500" style={{ width: `${width}%` }} />
       </div>
     </li>
   );

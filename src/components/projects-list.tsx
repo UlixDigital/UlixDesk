@@ -23,7 +23,7 @@ export function ProjectsList({
 }) {
   return (
     <section aria-label={archived ? "Archived projects" : "Active projects"}>
-      <div className="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(16,27,45,0.05)]">
+      <div className="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-surface shadow-[0_1px_2px_rgba(16,27,45,0.05)]">
         <div
           aria-hidden="true"
           className={`hidden border-b border-slate-200 px-5 py-2 text-xs font-medium text-slate-500 sm:grid ${columns}`}

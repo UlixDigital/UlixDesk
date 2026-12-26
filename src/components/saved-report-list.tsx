@@ -22,7 +22,7 @@ export function SavedReportList({ items }: { items: SavedReportListItem[] }) {
     return <p className="mt-3 text-sm text-slate-600">{reportCopy.savedEmpty}</p>;
   }
   return (
-    <ul className="mt-3 divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(16,27,45,0.05)]">
+    <ul className="mt-3 divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-surface shadow-[0_1px_2px_rgba(16,27,45,0.05)]">
       {items.map((item) => (
         <li key={item.id} className="px-4 py-4" data-saved-report={item.name} data-visibility={item.visibility}>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -119,7 +119,7 @@ function DeleteSavedReport({ id, name }: { id: string; name: string }) {
         }}
       >
         <div
-          className="w-[min(28rem,calc(100vw-2rem))] rounded-xl bg-white p-6 shadow-xl"
+          className="w-[min(28rem,calc(100vw-2rem))] rounded-xl bg-surface p-6 shadow-xl"
           onClick={(event) => event.stopPropagation()}
         >
           <h2 id={titleId} className="text-lg font-semibold text-ink">

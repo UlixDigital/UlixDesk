@@ -97,7 +97,7 @@ export default async function EditClientPage({ params }: EditPageProps) {
       }
       after={
         <div className="space-y-8">
-          <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(16,27,45,0.05)] sm:p-6">
+          <section className="rounded-xl border border-slate-200 bg-surface p-4 shadow-[0_1px_2px_rgba(16,27,45,0.05)] sm:p-6">
             <h2 className="text-lg font-semibold text-ink">{budgetCopy.title}</h2>
             <p className="mt-1 text-sm text-slate-600">{budgetCopy.clientBody}</p>
             {progress ? (
@@ -114,7 +114,7 @@ export default async function EditClientPage({ params }: EditPageProps) {
               hasBudget={progress !== null}
             />
           </section>
-          <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(16,27,45,0.05)] sm:p-6">
+          <section className="rounded-xl border border-slate-200 bg-surface p-4 shadow-[0_1px_2px_rgba(16,27,45,0.05)] sm:p-6">
             <h2 className="text-lg font-semibold text-ink">{rateCopy.clientRateTitle}</h2>
             <p className="mt-1 text-sm text-slate-600">{rateCopy.clientRateBody}</p>
             <p className="mt-2 text-sm text-slate-600">{rateCopy.precedence}</p>
@@ -127,7 +127,7 @@ export default async function EditClientPage({ params }: EditPageProps) {
             />
             <RateHistory rows={clientRates} empty={rateCopy.historyEmpty} today={today} />
           </section>
-          <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(16,27,45,0.05)] sm:p-6">
+          <section className="rounded-xl border border-slate-200 bg-surface p-4 shadow-[0_1px_2px_rgba(16,27,45,0.05)] sm:p-6">
             <h2 className="text-lg font-semibold text-ink">{rateCopy.memberRateTitle}</h2>
             <p className="mt-1 text-sm text-slate-600">{rateCopy.memberRateBody}</p>
             <BillRateForm

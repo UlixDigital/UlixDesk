@@ -48,14 +48,14 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
         <div id="invoice-start-choices" className="mt-6 grid gap-4 sm:grid-cols-2">
           <Link
             href="/invoices/new?blank=1"
-            className="flex min-h-36 flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-accent"
+            className="flex min-h-36 flex-col rounded-xl border border-slate-200 bg-surface p-5 shadow-sm transition hover:border-accent"
           >
             <span className="text-base font-semibold text-ink">{invoiceCopy.blankTitle}</span>
             <span className="mt-2 text-sm text-slate-600">{invoiceCopy.blankChoiceBody}</span>
           </Link>
           <Link
             href="/invoices/new?time=1"
-            className="flex min-h-36 flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-accent"
+            className="flex min-h-36 flex-col rounded-xl border border-slate-200 bg-surface p-5 shadow-sm transition hover:border-accent"
           >
             <span className="text-base font-semibold text-ink">{invoiceCopy.fromTime}</span>
             <span className="mt-2 text-sm text-slate-600">{invoiceCopy.timeChoiceBody}</span>

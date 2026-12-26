@@ -129,7 +129,7 @@ export default async function ReportsPage({
           <li key={card.href}>
             <Link
               href={card.href}
-              className="block h-full rounded-xl border border-slate-200 bg-white px-4 py-4 shadow-[0_1px_2px_rgba(16,27,45,0.05)] hover:border-primary-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="block h-full rounded-xl border border-slate-200 bg-surface px-4 py-4 shadow-[0_1px_2px_rgba(16,27,45,0.05)] hover:border-primary-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               <h2 className="text-base font-semibold text-ink">{card.title}</h2>
               <p className="mt-1 text-sm text-slate-600">{card.body}</p>

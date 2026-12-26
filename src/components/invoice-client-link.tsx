@@ -24,7 +24,7 @@ export function InvoiceClientLink({
   const error = rotateState.error ?? revokeState.error;
   const notice = rotateState.notice ?? revokeState.notice;
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <section className="rounded-xl border border-slate-200 bg-surface p-4 shadow-sm">
       <h2 className="text-sm font-semibold text-ink">{invoiceCopy.clientLink}</h2>
       <p className="mt-1 text-sm text-slate-600">{invoiceCopy.clientLinkHint}</p>
       {draft && url ? <p className="mt-2 text-sm text-slate-600">{invoiceCopy.clientLinkDraft}</p> : null}

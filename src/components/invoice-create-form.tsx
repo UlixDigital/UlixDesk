@@ -25,7 +25,7 @@ export function InvoiceCreateForm({
 function BlankInvoiceForm({ clients }: { clients: Array<{ id: string; name: string; currency: string }> }) {
   const [state, action, pending] = useActionState(createBlankInvoiceAction, idle);
   return (
-    <form id="invoice-blank" action={action} className="space-y-5 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+    <form id="invoice-blank" action={action} className="space-y-5 rounded-xl border border-slate-200 bg-surface p-4 shadow-sm sm:p-6">
       {state.error ? (
         <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
           {state.error}
@@ -64,7 +64,7 @@ function TimeInvoiceForm({
 }) {
   const [state, action, pending] = useActionState(createInvoiceAction, idle);
   return (
-    <form action={action} className="space-y-5 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+    <form action={action} className="space-y-5 rounded-xl border border-slate-200 bg-surface p-4 shadow-sm sm:p-6">
       {state.error ? (
         <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
           {state.error}

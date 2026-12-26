@@ -43,7 +43,7 @@ export function ProjectTodos({
         submitLabel={todoCopy.add}
       />
       {todos.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-8 text-sm text-slate-600">
+        <p className="rounded-xl border border-dashed border-slate-300 bg-surface px-4 py-8 text-sm text-slate-600">
           {todoCopy.empty}
         </p>
       ) : (
@@ -94,7 +94,7 @@ function TodoEditor({
   return (
     <form
       action={action}
-      className="rounded-xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(16,27,45,0.05)] sm:p-6"
+      className="rounded-xl border border-slate-200 bg-surface p-4 shadow-[0_1px_2px_rgba(16,27,45,0.05)] sm:p-6"
     >
       <input type="hidden" name="projectId" value={projectId} readOnly />
       <input type="hidden" name="intent" defaultValue={intent} />

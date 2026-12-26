@@ -50,7 +50,7 @@ export default async function EditTimeEntryPage({
       ? requestedDate
       : todayInTimeZone(timeZone);
     return (
-      <div className="mx-auto max-w-lg rounded-xl border border-slate-200 bg-white px-6 py-12 text-center shadow-sm">
+      <div className="mx-auto max-w-lg rounded-xl border border-slate-200 bg-surface px-6 py-12 text-center shadow-sm">
         <h1 className="text-xl font-semibold text-ink">
           {timeCopy.stopTimerFirstTitle}
         </h1>

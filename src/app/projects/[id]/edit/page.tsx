@@ -74,7 +74,7 @@ export default async function EditProjectPage({ params }: EditPageProps) {
           <p className="mt-2 max-w-2xl text-sm text-slate-600">{project.description}</p>
         ) : null}
         <p className="mt-2 text-sm text-slate-600">{project.client?.name ?? "No client"}</p>
-        <section className="mt-8 rounded-xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(16,27,45,0.05)] sm:p-6">
+        <section className="mt-8 rounded-xl border border-slate-200 bg-surface p-4 shadow-[0_1px_2px_rgba(16,27,45,0.05)] sm:p-6">
           <h2 className="text-lg font-semibold text-ink">{budgetCopy.title}</h2>
           {progress ? (
             <div className="mt-4">
@@ -193,7 +193,7 @@ export default async function EditProjectPage({ params }: EditPageProps) {
       }
       after={
         <div className="space-y-8">
-          <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(16,27,45,0.05)] sm:p-6">
+          <section className="rounded-xl border border-slate-200 bg-surface p-4 shadow-[0_1px_2px_rgba(16,27,45,0.05)] sm:p-6">
             <h2 className="text-lg font-semibold text-ink">{budgetCopy.title}</h2>
             <p className="mt-1 text-sm text-slate-600">{budgetCopy.projectBody}</p>
             {billingClient ? null : (
@@ -213,7 +213,7 @@ export default async function EditProjectPage({ params }: EditPageProps) {
               hasBudget={progress !== null}
             />
           </section>
-          <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(16,27,45,0.05)] sm:p-6">
+          <section className="rounded-xl border border-slate-200 bg-surface p-4 shadow-[0_1px_2px_rgba(16,27,45,0.05)] sm:p-6">
             <h2 className="text-lg font-semibold text-ink">{rateCopy.projectRateTitle}</h2>
             {billingClient ? (
               <>

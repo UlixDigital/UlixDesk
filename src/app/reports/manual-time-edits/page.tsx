@@ -57,7 +57,7 @@ export default async function ManualTimeEditsPage({
           />
         </div>
       </div>
-      <p className="mt-3 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600">
+      <p className="mt-3 rounded-lg border border-slate-200 bg-surface px-3 py-2 text-sm text-slate-600">
         {timeChangeCopy.historyNote}
       </p>
       <p className="mt-3 text-sm text-slate-500">{timeChangeCopy.exportAll}</p>

@@ -31,8 +31,8 @@ export default async function SetPasswordPage({
   const setup = token ? await lookupSetupToken(token) : null;
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#f4f6f8] px-4 py-12">
-      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <div className="flex min-h-screen items-center justify-center bg-page px-4 py-12">
+      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm">
         <div className="brand-rule" aria-hidden="true" />
         <div className="px-6 py-8 sm:px-8">
         <UlixLogo height={48} />

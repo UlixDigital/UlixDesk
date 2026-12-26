@@ -10,7 +10,7 @@ const idle: InvoiceFormState = { error: null, notice: null };
 export function InvoiceDeleteForm({ invoiceId }: { invoiceId: string }) {
   const [state, action, pending] = useActionState(deleteDraftAction, idle);
   return (
-    <form action={action} className="rounded-xl border border-rose-200 bg-white p-4">
+    <form action={action} className="rounded-xl border border-rose-200 bg-surface p-4">
       <input type="hidden" name="id" value={invoiceId} />
       <p className="text-sm text-slate-700">{invoiceCopy.deleteBody}</p>
       {state.error ? (

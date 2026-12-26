@@ -30,9 +30,11 @@ describe("static bypass", () => {
     expect(matcher).toContain("favicon\\.ico");
     expect(matcher).toContain("icon\\.svg");
     expect(matcher).toContain("ulix-logo\\.svg");
+    expect(matcher).toContain("ulix-logo-on-dark\\.svg");
     expect(middlewareRunsFor(matcher, "/_next/image")).toBe(true);
     expect(middlewareRunsFor(matcher, "/_next/static/chunks/app.js")).toBe(false);
     expect(middlewareRunsFor(matcher, "/ulix-logo.svg")).toBe(false);
+    expect(middlewareRunsFor(matcher, "/ulix-logo-on-dark.svg")).toBe(false);
   });
 
   it("keeps SVG optimization disabled", () => {

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { AccessTokenSettings } from "@/components/access-token-settings";
 import { ChangePasswordForm } from "@/components/change-password-form";
 import { ExtensionDownloadCard } from "@/components/extension-download-card";
+import { ThemeSettings } from "@/components/theme-settings";
 import { WorkspaceCurrencyForm } from "@/components/workspace-currency-form";
 import { WorkspaceTimeZoneForm } from "@/components/workspace-timezone-form";
 import { listAccessTokens } from "@/lib/access-tokens";
@@ -30,6 +31,7 @@ export default async function SettingsPage() {
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-8">
+      <ThemeSettings />
       <ExtensionDownloadCard build={extension} timeZone={browserZone ?? "UTC"} />
       {workspaceZone ? <WorkspaceTimeZoneForm timeZone={workspaceZone} /> : null}
       {currency ? <WorkspaceCurrencyForm currency={currency} /> : null}

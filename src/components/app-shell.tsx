@@ -19,7 +19,7 @@ export async function AppShell({
   const user = await requireUser();
   const frame = wide ? "mx-auto w-full max-w-6xl" : "mx-auto w-full max-w-5xl";
   return (
-    <div className={cn("min-h-screen text-ink", planner ? "bg-[#0b1020]" : "bg-[#f4f6f8]")}>
+    <div className={cn("min-h-screen text-ink", planner ? "bg-[#0b1020]" : "bg-page")}>
       <a href="#main-content" className="skip-link">
         Skip to content
       </a>
@@ -44,7 +44,7 @@ export async function AppShell({
             id="main-content"
             className={
               planner
-                ? "min-h-0 min-w-0 flex-1 overflow-hidden"
+                ? "planner-canvas min-h-0 min-w-0 flex-1 overflow-hidden"
                 : cn(frame, "min-w-0 overflow-x-clip px-4 py-6 sm:px-6 sm:py-8")
             }
           >

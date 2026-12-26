@@ -27,7 +27,7 @@ export function RecordPaymentForm({
 }) {
   const [state, action, pending] = useActionState(recordPaymentAction, idle);
   return (
-    <section id="record-payment" className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <section id="record-payment" className="rounded-xl border border-slate-200 bg-surface p-4 shadow-sm">
       <h2 className="text-sm font-semibold text-ink">{invoiceCopy.recordPayment}</h2>
       <p className="mt-1 text-sm text-slate-600">
         {invoiceCopy.recordPaymentHint} {invoiceCopy.amountDue}: {dueLabel}.
@@ -98,7 +98,7 @@ export function PaymentHistory({
   }>;
 }) {
   return (
-    <section id="invoice-payments" className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <section id="invoice-payments" className="rounded-xl border border-slate-200 bg-surface p-4 shadow-sm">
       <h2 className="text-sm font-semibold text-ink">{invoiceCopy.paymentHistory}</h2>
       {payments.length === 0 ? (
         <p className="mt-2 text-sm text-slate-600">{invoiceCopy.paymentHistoryEmpty}</p>
