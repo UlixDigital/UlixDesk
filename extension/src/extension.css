@@ -2,11 +2,11 @@
 
 :root {
   color-scheme: dark;
-  --bg: #1d2125;
-  --ink: #dee4ea;
-  --muted: #b6c2cf;
+  --bg: #09090b;
+  --ink: #f1f5f9;
+  --muted: #e2e8f0;
   --faint: #9fadbc;
-  --line: #3d474f;
+  --line: #22252e;
   --primary: #1d6fe8;
   --primary-hover: #1864d4;
   --accent: #85b8ff;
@@ -15,8 +15,8 @@
   --amber-bg: #3b2f1a;
   --rose: #fb7185;
   --rose-dark: #e11d48;
-  --card: #22272b;
-  --input: #1d2125;
+  --card: #12141a;
+  --input: #0e1015;
   --selected: #1c2b4a;
   font-family: "Segoe UI", system-ui, sans-serif;
 }

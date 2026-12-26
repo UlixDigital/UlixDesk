@@ -1,8 +1,8 @@
 import Image from "next/image";
 
 /**
- * Official Ulix wordmark. The gradient lives in the mark; the wordmark is #1D1D1D
- * on light surfaces and #DEE4EA on dark surfaces.
+ * Official Ulix wordmark. Light surfaces use the brand blue mark; dark surfaces
+ * use the whitish on-dark SVG so the logo stays crisp on the dark sidebar.
  * unoptimized is required: the image optimizer is auth-gated (GHSA-2464-fhr4-w9xw).
  */
 export function UlixLogo({ height = 48 }: { height?: number }) {

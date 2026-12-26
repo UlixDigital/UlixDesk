@@ -18,6 +18,22 @@ export { DEFAULT_TIME_ZONE };
 
 const WORKSPACE_ID = "workspace";
 
+async function ensureWorkspaceSettings() {
+  const existing = await prisma.workspaceSettings.findUnique({ where: { id: WORKSPACE_ID } });
+  if (existing) return existing;
+  try {
+    return await prisma.workspaceSettings.create({
+      data: {
+        id: WORKSPACE_ID,
+        defaultCurrency: DEFAULT_CURRENCY,
+        timeZone: DEFAULT_TIME_ZONE,
+      },
+    });
+  } catch {
+    return prisma.workspaceSettings.findUniqueOrThrow({ where: { id: WORKSPACE_ID } });
+  }
+}
+
 export type RateFailure = { ok: false; code: RateCode; error: string };
 export type RateSuccess = { ok: true };
 export type RateResult = RateSuccess | RateFailure;
@@ -29,15 +45,7 @@ function fail(code: RateCode, error: string): RateFailure {
 export async function getWorkspaceCurrency(): Promise<CurrencyCode> {
   const row = await prisma.workspaceSettings.findUnique({ where: { id: WORKSPACE_ID } });
   if (row && isCurrencyCode(row.defaultCurrency)) return row.defaultCurrency;
-  const created = await prisma.workspaceSettings.upsert({
-    where: { id: WORKSPACE_ID },
-    update: {},
-    create: {
-      id: WORKSPACE_ID,
-      defaultCurrency: DEFAULT_CURRENCY,
-      timeZone: DEFAULT_TIME_ZONE,
-    },
-  });
+  const created = await ensureWorkspaceSettings();
   return isCurrencyCode(created.defaultCurrency) ? created.defaultCurrency : DEFAULT_CURRENCY;
 }
 
@@ -54,15 +62,7 @@ export async function setWorkspaceCurrency(currency: string): Promise<RateResult
 export async function getWorkspaceTimeZone(): Promise<string> {
   const row = await prisma.workspaceSettings.findUnique({ where: { id: WORKSPACE_ID } });
   if (row && isValidTimeZone(row.timeZone)) return row.timeZone;
-  const created = await prisma.workspaceSettings.upsert({
-    where: { id: WORKSPACE_ID },
-    update: {},
-    create: {
-      id: WORKSPACE_ID,
-      defaultCurrency: DEFAULT_CURRENCY,
-      timeZone: DEFAULT_TIME_ZONE,
-    },
-  });
+  const created = await ensureWorkspaceSettings();
   return isValidTimeZone(created.timeZone) ? created.timeZone : DEFAULT_TIME_ZONE;
 }
 

@@ -103,6 +103,7 @@ export async function createListAction(formData: FormData): Promise<PlannerActio
     actor: gate.user,
     boardId: String(formData.get("boardId") ?? ""),
     title: String(formData.get("title") ?? ""),
+    projectId: String(formData.get("projectId") ?? "") || null,
   });
   if (!created.ok) return { error: created.error, notice: null };
   refreshPlanner();
@@ -116,6 +117,7 @@ export async function renameListAction(formData: FormData): Promise<PlannerActio
     actor: gate.user,
     listId: String(formData.get("listId") ?? ""),
     title: String(formData.get("title") ?? ""),
+    projectId: String(formData.get("projectId") ?? "") || null,
   });
   if (!renamed.ok) return { error: renamed.error, notice: null };
   refreshPlanner();
@@ -147,8 +149,6 @@ export async function createCardAction(formData: FormData): Promise<PlannerActio
     actor: gate.user,
     listId: String(formData.get("listId") ?? ""),
     title: String(formData.get("title") ?? ""),
-    headline: String(formData.get("headline") ?? ""),
-    projectId: String(formData.get("projectId") ?? "") || null,
     shortDescription: String(formData.get("shortDescription") ?? ""),
   });
   if (!created.ok) return { error: created.error, notice: null };
@@ -164,8 +164,6 @@ export async function updateCardAction(formData: FormData): Promise<PlannerActio
     actor: gate.user,
     cardId: String(formData.get("cardId") ?? ""),
     title: String(formData.get("title") ?? ""),
-    headline: String(formData.get("headline") ?? ""),
-    projectId: String(formData.get("projectId") ?? "") || null,
     shortDescription: String(formData.get("shortDescription") ?? ""),
     listId: String(formData.get("listId") ?? "") || undefined,
     position: positionRaw === "" ? undefined : Number(positionRaw),
@@ -203,8 +201,6 @@ export async function createInboxItemAction(formData: FormData): Promise<Planner
   const created = await createPlannerInboxItem({
     actor: gate.user,
     title: String(formData.get("title") ?? ""),
-    headline: String(formData.get("headline") ?? ""),
-    projectId: String(formData.get("projectId") ?? "") || null,
     shortDescription: String(formData.get("shortDescription") ?? ""),
   });
   if (!created.ok) return { error: created.error, notice: null };
@@ -219,8 +215,6 @@ export async function updateInboxItemAction(formData: FormData): Promise<Planner
     actor: gate.user,
     itemId: String(formData.get("itemId") ?? ""),
     title: String(formData.get("title") ?? ""),
-    headline: String(formData.get("headline") ?? ""),
-    projectId: String(formData.get("projectId") ?? "") || null,
     shortDescription: String(formData.get("shortDescription") ?? ""),
   });
   if (!updated.ok) return { error: updated.error, notice: null };

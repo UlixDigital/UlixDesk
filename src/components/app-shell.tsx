@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { AppSidebar } from "@/components/app-sidebar";
+import { ExpandSidebarButton } from "@/components/sidebar-collapse";
 import { TimerBar } from "@/components/timer-bar";
 import { cn } from "@/lib/cn";
 import { requireUser } from "@/lib/auth";
@@ -19,13 +20,14 @@ export async function AppShell({
   const user = await requireUser();
   const frame = wide ? "mx-auto w-full max-w-6xl" : "mx-auto w-full max-w-5xl";
   return (
-    <div className={cn("min-h-screen text-ink", planner ? "bg-[#0b1020]" : "bg-page")}>
+    <div className={cn("min-h-screen text-ink", planner ? "planner-shell planner-workspace-shell" : "bg-page")}>
       <a href="#main-content" className="skip-link">
         Skip to content
       </a>
+      <ExpandSidebarButton />
       <div
         className={cn(
-          "md:grid md:grid-cols-[248px_minmax(0,1fr)]",
+          "app-shell-grid md:grid md:grid-cols-[248px_minmax(0,1fr)]",
           planner ? "md:h-screen md:min-h-0" : "md:min-h-screen",
         )}
       >

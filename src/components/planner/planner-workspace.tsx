@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type DragEvent, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   archiveListAction,
@@ -21,14 +21,19 @@ import {
   updateCardAction,
   updateInboxItemAction,
 } from "@/app/planner/actions";
-import { PlannerHeadlineFields, PlannerShortDescriptionField, fieldClass } from "@/components/planner/planner-fields";
+import { InboxIcon, PlannerIcon, SwitchBoardsIcon } from "@/components/icons";
+import { PlannerHeadlineFields, PlannerShortDescriptionField, fieldClass, selectClass } from "@/components/planner/planner-fields";
+import { plannerListDisplayTitle } from "@/lib/planner";
 import { cn } from "@/lib/cn";
-import { plannerBackground, plannerBackgrounds } from "@/lib/planner-backgrounds";
 import { plannerCopy } from "@/lib/planner-copy";
 import {
+  clampPlannerInboxWidth,
   defaultPlannerPanes,
+  parsePlannerInboxWidth,
   parsePlannerPanes,
+  plannerInboxWidthStorageKey,
   plannerPaneStorageKey,
+  PLANNER_INBOX_WIDTH_DEFAULT,
   type PlannerPaneState,
 } from "@/lib/planner-panes";
 import type {
@@ -52,12 +57,24 @@ type BoardView = Omit<PlannerBoardDetail, "lastViewedAt"> & { lastViewedAt: stri
 
 type CardDraft = {
   title: string;
-  headline: string;
-  projectId: string;
   shortDescription: string;
 };
 
-const emptyDraft: CardDraft = { title: "", headline: "", projectId: "", shortDescription: "" };
+type ListDraft = {
+  title: string;
+  projectId: string;
+};
+
+const emptyDraft: CardDraft = { title: "", shortDescription: "" };
+const emptyListDraft: ListDraft = { title: "", projectId: "" };
+
+const headerBtn =
+  "rounded-lg bg-[var(--planner-header-btn)] px-2 py-1 text-sm text-[var(--planner-text)] hover:bg-[var(--planner-header-btn-hover)]";
+const accentBtn = "rounded-lg bg-[var(--planner-accent)] px-3 py-1.5 text-sm font-semibold text-white";
+const paneShell =
+  "flex min-h-0 flex-col overflow-hidden rounded-xl border border-[var(--planner-pane-border)] shadow-xl";
+const paneHeader =
+  "flex h-14 shrink-0 items-center gap-2 border-b border-[var(--planner-pane-header-line)] bg-[var(--planner-pane-header)] px-4";
 
 export function PlannerWorkspace({
   userId,
@@ -78,12 +95,22 @@ export function PlannerWorkspace({
 }) {
   const router = useRouter();
   const [panes, setPanes] = useState<PlannerPaneState>(defaultPlannerPanes);
+  const [inboxWidth, setInboxWidth] = useState(PLANNER_INBOX_WIDTH_DEFAULT);
   const [switchOpen, setSwitchOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const panesRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setPanes(parsePlannerPanes(window.localStorage.getItem(plannerPaneStorageKey(userId))));
+    setInboxWidth(parsePlannerInboxWidth(window.localStorage.getItem(plannerInboxWidthStorageKey(userId))));
   }, [userId]);
+
+  function persistInboxWidth(next: number) {
+    const available = panesRef.current?.clientWidth ?? window.innerWidth;
+    const width = clampPlannerInboxWidth(next, available);
+    setInboxWidth(width);
+    window.localStorage.setItem(plannerInboxWidthStorageKey(userId), String(width));
+  }
 
   function persistPanes(next: PlannerPaneState) {
     const safe = !next.inbox && !next.board ? { inbox: false, board: true } : next;
@@ -103,27 +130,30 @@ export function PlannerWorkspace({
     return result;
   }
 
-  const background = plannerBackground(board?.background);
-
   return (
     <div
-      className="relative flex h-full min-h-[calc(100vh-8rem)] flex-col overflow-hidden text-slate-100 md:min-h-0"
+      className="planner-workspace-shell relative flex h-full min-h-[calc(100vh-8rem)] flex-col overflow-hidden md:min-h-0"
       data-testid="planner-workspace"
-      style={{ background: panes.board ? background.css : "#0b1020" }}
     >
       {error ? (
-        <p className="absolute left-4 top-3 z-30 rounded-lg bg-rose-700 px-3 py-2 text-sm" role="alert">
+        <p className="absolute left-4 top-3 z-30 rounded-lg bg-rose-700 px-3 py-2 text-sm text-white" role="alert">
           {error}
         </p>
       ) : null}
-      <div className="flex min-h-0 flex-1 gap-3 p-3 pb-20">
+      <div ref={panesRef} className="flex min-h-0 flex-1 items-stretch gap-0 p-2.5 pb-20">
         {panes.inbox ? (
           <InboxPane
             inbox={inbox}
-            projects={projects}
             lists={board?.lists ?? []}
             boardOpen={panes.board}
+            width={inboxWidth}
             onRun={run}
+          />
+        ) : null}
+        {panes.inbox && panes.board ? (
+          <PaneResizeHandle
+            width={inboxWidth}
+            onResize={persistInboxWidth}
           />
         ) : null}
         {panes.board ? (
@@ -171,19 +201,30 @@ function PlannerDock({
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center">
       <div
-        className="pointer-events-auto flex items-center gap-1 rounded-full border border-white/10 bg-[#12182bcc] px-2 py-1.5 shadow-2xl backdrop-blur"
+        className="pointer-events-auto flex items-center gap-1 rounded-2xl border border-[var(--planner-dock-border)] bg-[var(--planner-dock)] px-2 py-1.5 shadow-2xl"
         data-testid="planner-dock"
         role="toolbar"
         aria-label="Planner panes"
       >
-        <DockButton active={panes.inbox} onClick={() => onToggle("inbox")} label={plannerCopy.inbox} />
-        <DockButton active={panes.board} onClick={() => onToggle("board")} label={plannerCopy.board} />
-        <span className="mx-1 h-6 w-px bg-white/15" aria-hidden="true" />
+        <DockButton
+          active={panes.inbox}
+          onClick={() => onToggle("inbox")}
+          label={plannerCopy.inbox}
+          icon={<InboxIcon className="h-4 w-4" />}
+        />
+        <DockButton
+          active={panes.board}
+          onClick={() => onToggle("board")}
+          label={plannerCopy.board}
+          icon={<PlannerIcon className="h-4 w-4" />}
+        />
+        <span className="mx-1 h-5 w-px bg-[color-mix(in_srgb,var(--planner-muted)_45%,transparent)]" aria-hidden="true" />
         <button
           type="button"
-          className="rounded-full px-3 py-1.5 text-sm font-medium text-slate-200 hover:bg-white/10"
+          className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-[var(--planner-dock-idle)] hover:bg-[var(--planner-dock-hover)] hover:text-[var(--planner-text)]"
           onClick={onSwitchBoards}
         >
+          <SwitchBoardsIcon className="h-4 w-4" />
           {plannerCopy.switchBoards}
         </button>
       </div>
@@ -191,33 +232,104 @@ function PlannerDock({
   );
 }
 
-function DockButton({ active, onClick, label }: { active: boolean; onClick: () => void; label: string }) {
+function DockButton({
+  active,
+  onClick,
+  label,
+  icon,
+}: {
+  active: boolean;
+  onClick: () => void;
+  label: string;
+  icon: ReactNode;
+}) {
   return (
     <button
       type="button"
       aria-pressed={active}
       className={cn(
-        "rounded-full px-3 py-1.5 text-sm font-medium",
-        active ? "bg-violet-500 text-white" : "text-slate-200 hover:bg-white/10",
+        "relative flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium",
+        active
+          ? "bg-[var(--planner-dock-active)] text-[var(--planner-dock-active-fg)]"
+          : "bg-transparent text-[var(--planner-dock-idle)] hover:bg-[var(--planner-dock-hover)] hover:text-[var(--planner-text)]",
       )}
       onClick={onClick}
     >
+      {icon}
       {label}
+      {active ? (
+        <span
+          className="absolute bottom-0 left-1/2 h-[3px] w-4 -translate-x-1/2 rounded-full bg-[#579DFF]"
+          aria-hidden="true"
+          data-testid={`dock-indicator-${label.toLowerCase()}`}
+        />
+      ) : null}
     </button>
+  );
+}
+
+function PaneResizeHandle({
+  width,
+  onResize,
+}: {
+  width: number;
+  onResize: (width: number) => void;
+}) {
+  const [dragging, setDragging] = useState(false);
+
+  function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    event.preventDefault();
+    const handle = event.currentTarget;
+    handle.setPointerCapture(event.pointerId);
+    setDragging(true);
+    const startX = event.clientX;
+    const startWidth = width;
+
+    function onMove(moveEvent: PointerEvent) {
+      onResize(startWidth + (moveEvent.clientX - startX));
+    }
+    function onUp(upEvent: PointerEvent) {
+      setDragging(false);
+      handle.releasePointerCapture(upEvent.pointerId);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    }
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  }
+
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Resize Inbox and Board panes"
+      aria-valuenow={width}
+      tabIndex={0}
+      data-testid="planner-pane-resize"
+      className="group relative z-10 hidden w-3 shrink-0 cursor-col-resize items-center justify-center md:flex"
+      onPointerDown={onPointerDown}
+    >
+      <span
+        className={cn(
+          "h-7 w-1 rounded-full bg-[var(--planner-resize)] transition-colors group-hover:bg-[var(--planner-resize-hover)]",
+          dragging && "bg-[var(--planner-resize-hover)]",
+        )}
+      />
+    </div>
   );
 }
 
 function InboxPane({
   inbox,
-  projects,
   lists,
   boardOpen,
+  width,
   onRun,
 }: {
   inbox: PlannerInboxRecord[];
-  projects: PlannerProjectOption[];
   lists: BoardView["lists"];
   boardOpen: boolean;
+  width: number;
   onRun: (action: () => Promise<{ error: string | null }>) => Promise<unknown>;
 }) {
   const [composing, setComposing] = useState(false);
@@ -228,29 +340,34 @@ function InboxPane({
   return (
     <aside
       className={cn(
-        "flex min-h-0 flex-col rounded-2xl border border-white/10 bg-[#0a1628]/95 shadow-xl",
-        boardOpen ? "w-full max-w-sm shrink-0" : "mx-auto w-full max-w-xl",
+        paneShell,
+        "bg-[var(--planner-inbox)]",
+        boardOpen ? "h-full shrink-0" : "h-full w-full",
       )}
+      style={boardOpen ? { width } : undefined}
       data-testid="planner-inbox"
     >
-      <div className="flex items-center justify-between px-4 py-3">
-        <h1 className="text-lg font-semibold">{plannerCopy.inbox}</h1>
+      <div className={cn(paneHeader, "justify-between")} data-testid="planner-inbox-header">
+        <h1 className="text-lg font-semibold text-[var(--planner-text)]">{plannerCopy.inbox}</h1>
         <button
           type="button"
-          className="rounded-lg px-2 py-1 text-sm text-slate-300 hover:bg-white/10"
+          className="rounded-lg px-2 py-1 text-sm text-[var(--planner-muted)] hover:bg-[var(--planner-header-btn)]"
           onClick={() => setSettingsOpen((open) => !open)}
         >
           {plannerCopy.inboxSettings}
         </button>
       </div>
       {settingsOpen ? (
-        <p className="mx-4 mb-3 rounded-xl bg-white/5 px-3 py-2 text-sm text-slate-300" data-testid="inbox-settings">
+        <p
+          className="mx-4 mb-3 rounded-xl bg-[var(--planner-header-btn)] px-3 py-2 text-sm text-[var(--planner-muted)]"
+          data-testid="inbox-settings"
+        >
           {plannerCopy.connectedSources}
         </p>
       ) : null}
-      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3">
+      <div className="min-h-0 max-h-[min(70vh,calc(100vh-16rem))] space-y-2 overflow-y-auto px-3">
         {inbox.length === 0 && !composing ? (
-          <p className="px-1 py-4 text-sm text-slate-400">{plannerCopy.emptyInbox}</p>
+          <p className="px-1 py-4 text-sm text-[var(--planner-muted)]">{plannerCopy.emptyInbox}</p>
         ) : null}
         {inbox.map((item) => (
           <article
@@ -260,24 +377,22 @@ function InboxPane({
               event.dataTransfer.setData("text/planner-inbox", item.id);
               event.dataTransfer.effectAllowed = "move";
             }}
-            className="cursor-pointer rounded-xl bg-[#152238] p-3 shadow"
+            className="cursor-pointer rounded-lg border border-[var(--planner-card-border)] bg-[var(--planner-card)] p-3 shadow-sm hover:bg-[var(--planner-card-hover)]"
             data-testid={`inbox-card-${item.id}`}
             onClick={() => {
               setEditing(item);
               setDraft({
                 title: item.title,
-                headline: item.headline ?? "",
-                projectId: item.projectId ?? "",
                 shortDescription: item.shortDescription ?? "",
               });
             }}
           >
-            <CardFace headline={item.headline} title={item.title} shortDescription={item.shortDescription} />
+            <CardFace title={item.title} shortDescription={item.shortDescription} />
             {lists.length > 0 ? (
-              <label className="mt-2 block text-xs text-slate-400" onClick={(event) => event.stopPropagation()}>
+              <label className="mt-2 block text-xs text-[var(--planner-muted)]" onClick={(event) => event.stopPropagation()}>
                 {plannerCopy.moveToBoard}
                 <select
-                  className={`${fieldClass} mt-1`}
+                  className={`${selectClass} mt-1`}
                   defaultValue=""
                   onChange={(event) => {
                     const listId = event.target.value;
@@ -287,7 +402,7 @@ function InboxPane({
                   <option value="">Choose a list</option>
                   {lists.map((list) => (
                     <option key={list.id} value={list.id}>
-                      {list.title}
+                      {plannerListDisplayTitle(list)}
                     </option>
                   ))}
                 </select>
@@ -300,7 +415,6 @@ function InboxPane({
         {composing ? (
           <CardComposer
             draft={draft}
-            projects={projects}
             submitLabel={plannerCopy.addCard}
             onDraft={setDraft}
             onCancel={() => {
@@ -317,7 +431,7 @@ function InboxPane({
         ) : (
           <button
             type="button"
-            className="w-full rounded-xl bg-white/10 px-3 py-2 text-left text-sm hover:bg-white/15"
+            className="w-full rounded-lg px-3 py-2 text-left text-sm text-[var(--planner-muted)] hover:bg-[var(--planner-header-btn)]"
             onClick={() => {
               setDraft(emptyDraft);
               setComposing(true);
@@ -326,13 +440,12 @@ function InboxPane({
             + {plannerCopy.addCard}
           </button>
         )}
-        <p className="mt-3 text-center text-xs text-slate-500">{plannerCopy.inboxOnlyYou}</p>
+        <p className="mt-3 text-center text-xs text-[var(--planner-muted)]">{plannerCopy.inboxOnlyYou}</p>
       </div>
       {editing ? (
         <CardEditModal
           title="Edit inbox card"
           draft={draft}
-          projects={projects}
           lists={[]}
           currentListId=""
           onDraft={setDraft}
@@ -369,22 +482,17 @@ function BoardPane({
   onCreateBoard: () => void;
 }) {
   const [addingList, setAddingList] = useState(false);
-  const [listTitle, setListTitle] = useState("");
+  const [listDraft, setListDraft] = useState<ListDraft>(emptyListDraft);
   const [shareOpen, setShareOpen] = useState(false);
-  const [backgroundOpen, setBackgroundOpen] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
   const isCreator = board?.createdById === userId;
 
   if (!board) {
     return (
-      <section className="flex min-h-0 flex-1 items-center justify-center rounded-2xl bg-black/20" data-testid="planner-board">
-        <div className="rounded-2xl bg-black/30 px-6 py-8 text-center">
-          <p className="text-slate-200">{plannerCopy.emptyBoards}</p>
-          <button
-            type="button"
-            className="mt-4 rounded-lg bg-violet-500 px-4 py-2 text-sm font-semibold"
-            onClick={onCreateBoard}
-          >
+      <section className={cn(paneShell, "planner-board-canvas min-h-0 flex-1 items-center justify-center")} data-testid="planner-board">
+        <div className="rounded-2xl bg-[var(--planner-list)] px-6 py-8 text-center shadow-lg">
+          <p className="text-[var(--planner-text)]">{plannerCopy.emptyBoards}</p>
+          <button type="button" className={cn(accentBtn, "mt-4")} onClick={onCreateBoard}>
             + {plannerCopy.newBoard}
           </button>
         </div>
@@ -393,66 +501,24 @@ function BoardPane({
   }
 
   return (
-    <section className="flex min-h-0 min-w-0 flex-1 flex-col" data-testid="planner-board">
-      <header className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl bg-black/25 px-4 py-3 backdrop-blur">
-        <h1 className="text-lg font-semibold">{board.title}</h1>
-        <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs uppercase tracking-wide">
+    <section className={cn(paneShell, "planner-board-canvas min-h-0 min-w-0 flex-1")} data-testid="planner-board">
+      <header className={cn(paneHeader, "flex-wrap")} data-testid="planner-board-header">
+        <h1 className="text-lg font-semibold text-[var(--planner-text)]">{board.title}</h1>
+        <span className="rounded-full bg-[var(--planner-header-btn)] px-2 py-0.5 text-xs uppercase tracking-wide text-[var(--planner-muted)]">
           {board.visibility === "shared" ? plannerCopy.shared : plannerCopy.private}
         </span>
         {isCreator ? (
-          <button
-            type="button"
-            className="rounded-lg bg-white/10 px-2 py-1 text-sm hover:bg-white/15"
-            onClick={() => setShareOpen((open) => !open)}
-          >
+          <button type="button" className={headerBtn} onClick={() => setShareOpen((open) => !open)}>
             {plannerCopy.share}
           </button>
         ) : null}
-        <button
-          type="button"
-          className="rounded-lg bg-white/10 px-2 py-1 text-sm hover:bg-white/15"
-          onClick={() => setBackgroundOpen((open) => !open)}
-        >
-          {plannerCopy.background}
-        </button>
-        <button
-          type="button"
-          className="rounded-lg bg-white/10 px-2 py-1 text-sm hover:bg-white/15"
-          onClick={() => setActionsOpen((open) => !open)}
-        >
+        <button type="button" className={headerBtn} onClick={() => setActionsOpen((open) => !open)}>
           {plannerCopy.boardActions}
         </button>
       </header>
-      {shareOpen && isCreator ? (
-        <SharePanel board={board} invitees={invitees} onRun={onRun} />
-      ) : null}
-      {backgroundOpen ? (
-        <div className="mb-3 flex flex-wrap gap-2 rounded-2xl bg-black/25 p-3" data-testid="background-picker">
-          {plannerBackgrounds.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              title={preset.label}
-              aria-label={preset.label}
-              className={cn(
-                "h-10 w-16 rounded-lg border",
-                board.background === preset.id ? "border-white" : "border-white/20",
-              )}
-              style={{ background: preset.css }}
-              onClick={() => {
-                const form = new FormData();
-                form.set("boardId", board.id);
-                form.set("background", preset.id);
-                void onRun(() => updateBoardAction(form));
-              }}
-            />
-          ))}
-        </div>
-      ) : null}
-      {actionsOpen ? (
-        <RenameBoardForm board={board} onRun={onRun} />
-      ) : null}
-      <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto pb-2">
+      {shareOpen && isCreator ? <SharePanel board={board} invitees={invitees} onRun={onRun} /> : null}
+      {actionsOpen ? <RenameBoardForm board={board} onRun={onRun} /> : null}
+      <div className="flex min-h-0 flex-1 items-start gap-3 overflow-x-auto p-3 pb-2" data-testid="planner-lists">
         {board.lists.map((list, index) => (
           <ListColumn
             key={list.id}
@@ -464,33 +530,33 @@ function BoardPane({
             onRun={onRun}
           />
         ))}
-        <div className="w-72 shrink-0">
+        <div className="w-72 shrink-0 self-start">
           {addingList ? (
             <form
-              className="rounded-2xl bg-black/30 p-3"
+              className="rounded-xl bg-[var(--planner-list)] p-3"
               onSubmit={(event) => {
                 event.preventDefault();
                 const form = new FormData();
                 form.set("boardId", board.id);
-                form.set("title", listTitle);
+                form.set("title", listDraft.title);
+                form.set("projectId", listDraft.projectId);
                 void onRun(() => createListAction(form)).then(() => {
                   setAddingList(false);
-                  setListTitle("");
+                  setListDraft(emptyListDraft);
                 });
               }}
             >
-              <input
-                className={fieldClass}
-                value={listTitle}
-                onChange={(event) => setListTitle(event.target.value)}
-                placeholder="List title"
-                aria-label="List title"
+              <PlannerHeadlineFields
+                projects={projects}
+                projectId={listDraft.projectId}
+                headline={listDraft.title}
+                onChange={({ projectId, headline }) => setListDraft({ projectId, title: headline })}
               />
               <div className="mt-2 flex gap-2">
-                <button type="submit" className="rounded-lg bg-violet-500 px-3 py-1.5 text-sm">
+                <button type="submit" className={accentBtn}>
                   {plannerCopy.addListSubmit}
                 </button>
-                <button type="button" className="text-sm text-slate-300" onClick={() => setAddingList(false)}>
+                <button type="button" className="text-sm text-[var(--planner-muted)]" onClick={() => setAddingList(false)}>
                   {plannerCopy.cancel}
                 </button>
               </div>
@@ -498,8 +564,12 @@ function BoardPane({
           ) : (
             <button
               type="button"
-              className="w-full rounded-2xl bg-white/15 px-3 py-3 text-left text-sm hover:bg-white/20"
-              onClick={() => setAddingList(true)}
+              className="h-11 w-full rounded-xl bg-[var(--planner-header-btn)] px-3 text-left text-sm text-[var(--planner-text)] hover:bg-[var(--planner-header-btn-hover)]"
+              data-testid="planner-add-list"
+              onClick={() => {
+                setListDraft(emptyListDraft);
+                setAddingList(true);
+              }}
             >
               + {plannerCopy.addList}
             </button>
@@ -521,11 +591,11 @@ function SharePanel({
 }) {
   const invitedIds = new Set(board.members.map((member) => member.id));
   return (
-    <div className="mb-3 rounded-2xl bg-black/30 p-3" data-testid="share-panel">
+    <div className="mb-3 rounded-xl bg-[var(--planner-list)] p-3" data-testid="share-panel">
       <div className="mb-2 flex gap-2">
         <button
           type="button"
-          className="rounded-lg bg-white/10 px-2 py-1 text-sm"
+          className={headerBtn}
           onClick={() => {
             const form = new FormData();
             form.set("boardId", board.id);
@@ -536,13 +606,13 @@ function SharePanel({
           {board.visibility === "shared" ? plannerCopy.makePrivate : plannerCopy.makeShared}
         </button>
       </div>
-      <ul className="space-y-1 text-sm">
+      <ul className="space-y-1 text-sm text-[var(--planner-text)]">
         {board.members.map((member) => (
           <li key={member.id} className="flex items-center justify-between gap-2">
             <span>{member.name}</span>
             <button
               type="button"
-              className="text-rose-300"
+              className="text-rose-400"
               onClick={() => {
                 const form = new FormData();
                 form.set("boardId", board.id);
@@ -555,10 +625,10 @@ function SharePanel({
           </li>
         ))}
       </ul>
-      <label className="mt-2 block text-xs text-slate-400">
+      <label className="mt-2 block text-xs text-[var(--planner-muted)]">
         {plannerCopy.invite}
         <select
-          className={`${fieldClass} mt-1`}
+          className={`${selectClass} mt-1`}
           defaultValue=""
           onChange={(event) => {
             const userId = event.target.value;
@@ -594,7 +664,7 @@ function RenameBoardForm({
   const [title, setTitle] = useState(board.title);
   return (
     <form
-      className="mb-3 flex gap-2 rounded-2xl bg-black/30 p-3"
+      className="mb-3 flex gap-2 rounded-xl bg-[var(--planner-list)] p-3"
       onSubmit={(event) => {
         event.preventDefault();
         const form = new FormData();
@@ -604,7 +674,7 @@ function RenameBoardForm({
       }}
     >
       <input className={fieldClass} value={title} onChange={(event) => setTitle(event.target.value)} aria-label={plannerCopy.boardTitle} />
-      <button type="submit" className="rounded-lg bg-violet-500 px-3 py-1.5 text-sm">
+      <button type="submit" className={accentBtn}>
         {plannerCopy.save}
       </button>
     </form>
@@ -628,7 +698,11 @@ function ListColumn({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
-  const [title, setTitle] = useState(list.title);
+  const [listDraft, setListDraft] = useState<ListDraft>({
+    title: list.title,
+    projectId: list.projectId ?? "",
+  });
+  const displayTitle = plannerListDisplayTitle(list);
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState<CardDraft>(emptyDraft);
   const [editing, setEditing] = useState<PlannerCardRecord | null>(null);
@@ -643,37 +717,43 @@ function ListColumn({
 
   return (
     <section
-      className="flex w-72 shrink-0 flex-col rounded-2xl bg-[#0f172acc] p-2 shadow-lg backdrop-blur"
+      className="flex h-fit max-h-full w-72 shrink-0 flex-col self-start overflow-hidden rounded-xl bg-[var(--planner-list)] p-2 shadow-lg"
       data-testid={`planner-list-${list.id}`}
-      data-list-title={list.title}
+      data-list-title={displayTitle}
       onDragOver={(event) => event.preventDefault()}
       onDrop={onDrop}
     >
-      <div className="mb-2 flex items-center justify-between gap-2 px-1">
+      <div className="mb-2 flex shrink-0 items-center justify-between gap-2 px-1">
         {renaming ? (
           <form
-            className="flex flex-1 gap-1"
+            className="flex flex-1 flex-col gap-2"
             onSubmit={(event) => {
               event.preventDefault();
               const form = new FormData();
               form.set("listId", list.id);
-              form.set("title", title);
+              form.set("title", listDraft.title);
+              form.set("projectId", listDraft.projectId);
               void onRun(() => renameListAction(form)).then(() => setRenaming(false));
             }}
           >
-            <input className={fieldClass} value={title} onChange={(event) => setTitle(event.target.value)} aria-label="Rename list" />
-            <button type="submit" className="text-sm">
+            <PlannerHeadlineFields
+              projects={projects}
+              projectId={listDraft.projectId}
+              headline={listDraft.title}
+              onChange={({ projectId, headline }) => setListDraft({ projectId, title: headline })}
+            />
+            <button type="submit" className="self-start text-sm text-[var(--planner-text)]">
               {plannerCopy.save}
             </button>
           </form>
         ) : (
-          <h2 className="text-sm font-semibold">
-            {list.title} <span className="text-slate-400">{list.cards.length}</span>
+          <h2 className="text-sm font-semibold text-[var(--planner-text)]">
+            {displayTitle} <span className="text-[var(--planner-muted)]">{list.cards.length}</span>
           </h2>
         )}
         <button
           type="button"
-          className="rounded px-2 py-1 text-slate-300 hover:bg-white/10"
+          className="rounded px-2 py-1 text-[var(--planner-muted)] hover:bg-[var(--planner-header-btn)]"
           aria-label={plannerCopy.listMenu}
           onClick={() => setMenuOpen((open) => !open)}
         >
@@ -681,8 +761,16 @@ function ListColumn({
         </button>
       </div>
       {menuOpen ? (
-        <div className="mb-2 space-y-1 rounded-xl bg-black/30 p-2 text-sm">
-          <button type="button" className="block w-full text-left" onClick={() => { setRenaming(true); setMenuOpen(false); }}>
+        <div className="mb-2 shrink-0 space-y-1 rounded-xl bg-[var(--planner-header-btn)] p-2 text-sm text-[var(--planner-text)]">
+          <button
+            type="button"
+            className="block w-full text-left"
+            onClick={() => {
+              setListDraft({ title: list.title, projectId: list.projectId ?? "" });
+              setRenaming(true);
+              setMenuOpen(false);
+            }}
+          >
             {plannerCopy.rename}
           </button>
           <button
@@ -701,12 +789,15 @@ function ListColumn({
           >
             {plannerCopy.moveRight}
           </button>
-          <button type="button" className="block w-full text-left text-rose-300" onClick={() => void onRun(() => archiveListAction(list.id))}>
+          <button type="button" className="block w-full text-left text-rose-400" onClick={() => void onRun(() => archiveListAction(list.id))}>
             {plannerCopy.archiveList}
           </button>
         </div>
       ) : null}
-      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto">
+      <div
+        className="min-h-0 max-h-[calc(100vh-16rem)] space-y-2 overflow-y-auto"
+        data-testid={`planner-list-cards-${list.id}`}
+      >
         {list.cards.map((card, cardIndex) => (
           <article
             key={card.id}
@@ -715,23 +806,21 @@ function ListColumn({
               event.dataTransfer.setData("text/planner-card", card.id);
               event.dataTransfer.effectAllowed = "move";
             }}
-            className="cursor-pointer rounded-xl bg-[#1b2438] p-3 shadow"
+            className="cursor-pointer rounded-lg border border-[var(--planner-card-border)] bg-[var(--planner-card)] p-3 shadow-sm hover:bg-[var(--planner-card-hover)]"
             data-testid={`planner-card-${card.id}`}
             onClick={() => {
               setEditing(card);
               setDraft({
                 title: card.title,
-                headline: card.headline ?? "",
-                projectId: card.projectId ?? "",
                 shortDescription: card.shortDescription ?? "",
               });
             }}
           >
-            <CardFace headline={card.headline} title={card.title} shortDescription={card.shortDescription} />
+            <CardFace title={card.title} shortDescription={card.shortDescription} />
             <div className="mt-2 flex flex-wrap gap-1" onClick={(event) => event.stopPropagation()}>
               <button
                 type="button"
-                className="rounded bg-white/10 px-1.5 py-0.5 text-[11px]"
+                className="rounded bg-[var(--planner-header-btn)] px-1.5 py-0.5 text-[11px] text-[var(--planner-text)]"
                 disabled={cardIndex === 0}
                 onClick={() => void onRun(() => moveCardAction(card.id, list.id, cardIndex - 1))}
               >
@@ -739,7 +828,7 @@ function ListColumn({
               </button>
               <button
                 type="button"
-                className="rounded bg-white/10 px-1.5 py-0.5 text-[11px]"
+                className="rounded bg-[var(--planner-header-btn)] px-1.5 py-0.5 text-[11px] text-[var(--planner-text)]"
                 disabled={cardIndex === list.cards.length - 1}
                 onClick={() => void onRun(() => moveCardAction(card.id, list.id, cardIndex + 1))}
               >
@@ -750,10 +839,9 @@ function ListColumn({
         ))}
       </div>
       {adding ? (
-        <div className="mt-2">
+        <div className="mt-2 shrink-0">
           <CardComposer
             draft={draft}
-            projects={projects}
             submitLabel={plannerCopy.addCard}
             onDraft={setDraft}
             onCancel={() => {
@@ -772,7 +860,7 @@ function ListColumn({
       ) : (
         <button
           type="button"
-          className="mt-2 rounded-xl px-2 py-2 text-left text-sm text-slate-300 hover:bg-white/10"
+          className="mt-2 shrink-0 rounded-lg px-2 py-2 text-left text-sm text-[var(--planner-muted)] hover:bg-[var(--planner-header-btn)]"
           onClick={() => {
             setDraft(emptyDraft);
             setAdding(true);
@@ -785,7 +873,6 @@ function ListColumn({
         <CardEditModal
           title="Edit card"
           draft={draft}
-          projects={projects}
           lists={lists}
           currentListId={list.id}
           cardId={editing.id}
@@ -815,35 +902,28 @@ function ListColumn({
 }
 
 function CardFace({
-  headline,
   title,
   shortDescription,
 }: {
-  headline: string | null;
   title: string;
   shortDescription: string | null;
 }) {
   return (
     <>
-      {headline ? (
-        <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-violet-300">{headline}</p>
-      ) : null}
-      <h3 className="text-sm font-semibold text-white">{title}</h3>
-      {shortDescription ? <p className="mt-1 text-xs text-slate-300">{shortDescription}</p> : null}
+      <h3 className="text-sm font-semibold text-[var(--planner-text)]">{title}</h3>
+      {shortDescription ? <p className="mt-1 text-xs text-[var(--planner-muted)]">{shortDescription}</p> : null}
     </>
   );
 }
 
 function CardComposer({
   draft,
-  projects,
   submitLabel,
   onDraft,
   onCancel,
   onSubmit,
 }: {
   draft: CardDraft;
-  projects: PlannerProjectOption[];
   submitLabel: string;
   onDraft: (draft: CardDraft) => void;
   onCancel: () => void;
@@ -851,19 +931,13 @@ function CardComposer({
 }) {
   return (
     <form
-      className="space-y-2 rounded-xl bg-[#12182b] p-3"
+      className="space-y-2 rounded-lg bg-[var(--planner-card)] p-3"
       onSubmit={(event: FormEvent) => {
         event.preventDefault();
         void onSubmit();
       }}
     >
-      <PlannerHeadlineFields
-        projects={projects}
-        projectId={draft.projectId}
-        headline={draft.headline}
-        onChange={({ projectId, headline }) => onDraft({ ...draft, projectId, headline })}
-      />
-      <label className="block text-xs font-medium uppercase tracking-wide text-slate-400">
+      <label className="block text-xs font-medium uppercase tracking-wide text-[var(--planner-muted)]">
         {plannerCopy.title}
         <input
           className={`${fieldClass} mt-1`}
@@ -877,10 +951,10 @@ function CardComposer({
         onChange={(shortDescription) => onDraft({ ...draft, shortDescription })}
       />
       <div className="flex gap-2">
-        <button type="submit" className="rounded-lg bg-violet-500 px-3 py-1.5 text-sm">
+        <button type="submit" className={accentBtn}>
           {submitLabel}
         </button>
-        <button type="button" className="text-sm text-slate-300" onClick={onCancel}>
+        <button type="button" className="text-sm text-[var(--planner-muted)]" onClick={onCancel}>
           {plannerCopy.cancel}
         </button>
       </div>
@@ -891,7 +965,6 @@ function CardComposer({
 function CardEditModal({
   title,
   draft,
-  projects,
   lists,
   currentListId,
   cardId,
@@ -904,7 +977,6 @@ function CardEditModal({
 }: {
   title: string;
   draft: CardDraft;
-  projects: PlannerProjectOption[];
   lists: BoardView["lists"];
   currentListId: string;
   cardId?: string;
@@ -925,11 +997,16 @@ function CardEditModal({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
   return createPortal(
-    <div className="planner-canvas fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4 text-slate-100" data-testid="card-edit-modal">
-      <div role="dialog" aria-modal="true" aria-label={title} className="w-full max-w-lg rounded-2xl bg-[#10182a] p-4 text-slate-100 shadow-2xl">
+    <div className="planner-canvas fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4" data-testid="card-edit-modal">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="w-full max-w-lg rounded-2xl border border-[var(--planner-card-border)] bg-[var(--planner-modal)] p-4 text-[var(--planner-text)] shadow-2xl"
+      >
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-white">{title}</h2>
-          <button type="button" className="text-sm text-slate-200 hover:text-white" onClick={onClose}>
+          <h2 className="text-lg font-semibold text-[var(--planner-text)]">{title}</h2>
+          <button type="button" className="text-sm text-[var(--planner-muted)] hover:text-[var(--planner-text)]" onClick={onClose}>
             {plannerCopy.close}
           </button>
         </div>
@@ -940,13 +1017,7 @@ function CardEditModal({
             void onSave(listId, cardPosition);
           }}
         >
-          <PlannerHeadlineFields
-            projects={projects}
-            projectId={draft.projectId}
-            headline={draft.headline}
-            onChange={({ projectId, headline }) => onDraft({ ...draft, projectId, headline })}
-          />
-          <label className="block text-xs font-medium uppercase tracking-wide text-slate-400">
+          <label className="block text-xs font-medium uppercase tracking-wide text-[var(--planner-muted)]">
             {plannerCopy.title}
             <input
               className={`${fieldClass} mt-1`}
@@ -961,17 +1032,17 @@ function CardEditModal({
           />
           {lists.length > 0 ? (
             <div className="grid grid-cols-2 gap-2">
-              <label className="block text-xs font-medium uppercase tracking-wide text-slate-400">
+              <label className="block text-xs font-medium uppercase tracking-wide text-[var(--planner-muted)]">
                 List
-                <select className={`${fieldClass} mt-1`} value={listId} onChange={(event) => setListId(event.target.value)}>
+                <select className={`${selectClass} mt-1`} value={listId} onChange={(event) => setListId(event.target.value)}>
                   {lists.map((list) => (
                     <option key={list.id} value={list.id}>
-                      {list.title}
+                      {plannerListDisplayTitle(list)}
                     </option>
                   ))}
                 </select>
               </label>
-              <label className="block text-xs font-medium uppercase tracking-wide text-slate-400">
+              <label className="block text-xs font-medium uppercase tracking-wide text-[var(--planner-muted)]">
                 Position
                 <input
                   className={`${fieldClass} mt-1`}
@@ -984,10 +1055,10 @@ function CardEditModal({
             </div>
           ) : null}
           {onMove && lists.length > 1 ? (
-            <label className="block text-xs font-medium uppercase tracking-wide text-slate-400">
+            <label className="block text-xs font-medium uppercase tracking-wide text-[var(--planner-muted)]">
               {plannerCopy.moveToList}
               <select
-                className={`${fieldClass} mt-1`}
+                className={`${selectClass} mt-1`}
                 defaultValue=""
                 onChange={(event) => {
                   const next = event.target.value;
@@ -999,17 +1070,17 @@ function CardEditModal({
                   .filter((list) => list.id !== currentListId)
                   .map((list) => (
                     <option key={list.id} value={list.id}>
-                      {list.title}
+                      {plannerListDisplayTitle(list)}
                     </option>
                   ))}
               </select>
             </label>
           ) : null}
           <div className="flex justify-between">
-            <button type="button" className="text-sm text-rose-300" onClick={() => void onDelete()}>
+            <button type="button" className="text-sm text-rose-400" onClick={() => void onDelete()}>
               {plannerCopy.delete}
             </button>
-            <button type="submit" className="rounded-lg bg-violet-500 px-3 py-1.5 text-sm">
+            <button type="submit" className={accentBtn}>
               {plannerCopy.save}
             </button>
           </div>
@@ -1040,7 +1111,6 @@ function SwitchBoardsModal({
   const [creating, setCreating] = useState(false);
   const [title, setTitle] = useState("");
   const [visibility, setVisibility] = useState<"private" | "shared">("private");
-  const [background, setBackground] = useState("indigo-magenta");
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -1060,11 +1130,16 @@ function SwitchBoardsModal({
   }, [boards, filter, query, userId]);
 
   return createPortal(
-    <div className="planner-canvas fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4 text-slate-100" data-testid="switch-boards-modal">
-      <div role="dialog" aria-modal="true" aria-label={plannerCopy.switchBoards} className="max-h-[85vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-[#10182a] p-5 text-slate-100 shadow-2xl">
+    <div className="planner-canvas fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4" data-testid="switch-boards-modal">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={plannerCopy.switchBoards}
+        className="max-h-[85vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-[var(--planner-card-border)] bg-[var(--planner-modal)] p-5 text-[var(--planner-text)] shadow-2xl"
+      >
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-white">{plannerCopy.switchBoards}</h2>
-          <button type="button" className="text-sm text-slate-200 hover:text-white" onClick={onClose}>
+          <h2 className="text-lg font-semibold text-[var(--planner-text)]">{plannerCopy.switchBoards}</h2>
+          <button type="button" className="text-sm text-[var(--planner-muted)] hover:text-[var(--planner-text)]" onClick={onClose}>
             {plannerCopy.close}
           </button>
         </div>
@@ -1088,7 +1163,9 @@ function SwitchBoardsModal({
               type="button"
               className={cn(
                 "rounded-full px-3 py-1 text-sm",
-                filter === id ? "bg-violet-500 text-white" : "bg-white/10 text-slate-100",
+                filter === id
+                  ? "bg-[var(--planner-dock-active)] text-[var(--planner-dock-active-fg)]"
+                  : "bg-[var(--planner-header-btn)] text-[var(--planner-text)]",
               )}
               onClick={() => setFilter(id)}
             >
@@ -1098,26 +1175,25 @@ function SwitchBoardsModal({
         </div>
         {recent.length > 0 ? (
           <section className="mt-4">
-            <h3 className="mb-2 text-sm font-semibold text-slate-300">{plannerCopy.recent}</h3>
+            <h3 className="mb-2 text-sm font-semibold text-[var(--planner-muted)]">{plannerCopy.recent}</h3>
             <BoardGrid boards={recent} onOpen={onOpen} />
           </section>
         ) : null}
         <section className="mt-4">
           <div className="mb-2 flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-slate-300">{plannerCopy.allBoards}</h3>
-            <button type="button" className="rounded-lg bg-violet-500 px-3 py-1.5 text-sm" onClick={() => setCreating(true)}>
+            <h3 className="text-sm font-semibold text-[var(--planner-muted)]">{plannerCopy.allBoards}</h3>
+            <button type="button" className={accentBtn} onClick={() => setCreating(true)}>
               + {plannerCopy.newBoard}
             </button>
           </div>
           {creating ? (
             <form
-              className="mb-3 space-y-2 rounded-xl bg-white/5 p-3"
+              className="mb-3 space-y-2 rounded-xl bg-[var(--planner-header-btn)] p-3"
               onSubmit={(event) => {
                 event.preventDefault();
                 const form = new FormData();
                 form.set("title", title);
                 form.set("visibility", visibility);
-                form.set("background", background);
                 void onRun(() => createBoardAction(form));
               }}
             >
@@ -1132,32 +1208,30 @@ function SwitchBoardsModal({
               <div className="flex gap-2">
                 <button
                   type="button"
-                  className={cn("rounded-full px-3 py-1 text-sm", visibility === "private" ? "bg-violet-500" : "bg-white/10")}
+                  className={cn(
+                    "rounded-full px-3 py-1 text-sm",
+                    visibility === "private"
+                      ? "bg-[var(--planner-dock-active)] text-[var(--planner-dock-active-fg)]"
+                      : "bg-[var(--planner-card)] text-[var(--planner-text)]",
+                  )}
                   onClick={() => setVisibility("private")}
                 >
                   {plannerCopy.private}
                 </button>
                 <button
                   type="button"
-                  className={cn("rounded-full px-3 py-1 text-sm", visibility === "shared" ? "bg-violet-500" : "bg-white/10")}
+                  className={cn(
+                    "rounded-full px-3 py-1 text-sm",
+                    visibility === "shared"
+                      ? "bg-[var(--planner-dock-active)] text-[var(--planner-dock-active-fg)]"
+                      : "bg-[var(--planner-card)] text-[var(--planner-text)]",
+                  )}
                   onClick={() => setVisibility("shared")}
                 >
                   {plannerCopy.shared}
                 </button>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {plannerBackgrounds.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    aria-label={preset.label}
-                    className={cn("h-8 w-12 rounded border", background === preset.id ? "border-white" : "border-white/20")}
-                    style={{ background: preset.css }}
-                    onClick={() => setBackground(preset.id)}
-                  />
-                ))}
-              </div>
-              <button type="submit" className="rounded-lg bg-violet-500 px-3 py-1.5 text-sm">
+              <button type="submit" className={accentBtn}>
                 {plannerCopy.createBoard}
               </button>
             </form>
@@ -1171,7 +1245,7 @@ function SwitchBoardsModal({
 }
 
 function BoardGrid({ boards, onOpen }: { boards: BoardSummary[]; onOpen: (id: string) => void }) {
-  if (boards.length === 0) return <p className="text-sm text-slate-400">No boards match.</p>;
+  if (boards.length === 0) return <p className="text-sm text-[var(--planner-muted)]">No boards match.</p>;
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
       {boards.map((board) => (
@@ -1181,10 +1255,10 @@ function BoardGrid({ boards, onOpen }: { boards: BoardSummary[]; onOpen: (id: st
           className="overflow-hidden rounded-xl text-left"
           onClick={() => onOpen(board.id)}
         >
-          <span className="block h-16" style={{ background: plannerBackground(board.background).css }} />
-          <span className="block bg-white/5 px-3 py-2">
-            <span className="block text-sm font-medium text-white">{board.title}</span>
-            <span className="text-xs uppercase tracking-wide text-slate-400">
+          <span className="planner-board-thumb block h-16" />
+          <span className="block bg-[var(--planner-header-btn)] px-3 py-2">
+            <span className="block text-sm font-medium text-[var(--planner-text)]">{board.title}</span>
+            <span className="text-xs uppercase tracking-wide text-[var(--planner-muted)]">
               {board.visibility === "shared" ? plannerCopy.shared : plannerCopy.private}
             </span>
           </span>
@@ -1197,8 +1271,6 @@ function BoardGrid({ boards, onOpen }: { boards: BoardSummary[]; onOpen: (id: st
 function draftForm(draft: CardDraft) {
   const form = new FormData();
   form.set("title", draft.title);
-  form.set("headline", draft.headline);
-  form.set("projectId", draft.projectId);
   form.set("shortDescription", draft.shortDescription);
   return form;
 }

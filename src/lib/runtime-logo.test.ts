@@ -9,5 +9,12 @@ describe("standalone image serves the public logo", () => {
     expect(runner).toMatch(/COPY --from=build --chown=nextjs:nodejs \/app\/public \.\/public/);
     expect(runner).toContain("test -s /app/public/ulix-logo.svg");
     expect(readFileSync("public/ulix-logo.svg", "utf8").trimStart().startsWith("<svg")).toBe(true);
+    const onDark = readFileSync("public/ulix-logo-on-dark.svg", "utf8");
+    expect(onDark.trimStart().startsWith("<svg")).toBe(true);
+    expect(onDark).toContain("#FFFFFF");
+    expect(onDark).toContain("#DCE7F7");
+    expect(onDark).toContain("#F1F5F9");
+    expect(onDark).not.toContain("#2177FF");
+    expect(onDark).not.toContain("#1F108C");
   });
 });

@@ -37,7 +37,14 @@ test("every role sees Planner and can open the workspace", async ({ browser }) =
       await signIn(context, prisma, person.email);
       const page = await context.newPage();
       await page.goto("/clients");
-      await expect(page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Planner" })).toBeVisible();
+      const nav = page.getByRole("navigation", { name: "Primary" });
+      await expect(nav.getByRole("link", { name: "Planner" })).toBeVisible();
+      const labels = (await nav.locator("a").allTextContents()).map((label) => label.trim());
+      if (person.role === "member") {
+        expect(labels[0]).toBe("Planner");
+      } else {
+        expect(labels.slice(0, 2)).toEqual(["Overview", "Planner"]);
+      }
       await openPlanner(page);
       await context.close();
     }
@@ -73,7 +80,8 @@ test("boards, inbox, cards, and privacy work across users", async ({ browser }, 
     await switchModal.getByRole("button", { name: "+ New board" }).click();
     await switchModal.getByLabel("Board title").fill("Launch board");
     await switchModal.getByRole("button", { name: "Shared", exact: true }).click();
-    await switchModal.getByRole("button", { name: "Deep ocean" }).click();
+    await expect(switchModal.getByRole("button", { name: "Deep ocean" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Background" })).toHaveCount(0);
     await switchModal.getByRole("button", { name: "Create board" }).click();
     await expect(page.getByRole("heading", { name: "Launch board" })).toBeVisible();
     await expect(page.getByText("Shared", { exact: true }).first()).toBeVisible();
@@ -83,38 +91,51 @@ test("boards, inbox, cards, and privacy work across users", async ({ browser }, 
     await expect(page.getByTestId("share-panel").getByText("Tess Teammate")).toBeVisible();
 
     await page.getByRole("button", { name: "+ Add another list" }).click();
-    await page.getByLabel("List title").fill("To do");
+    await page.getByLabel("Headline", { exact: true }).selectOption({ label: "Ulix Website" });
     await page.getByRole("button", { name: "Add list" }).click();
-    await expect(page.getByRole("heading", { name: /To do/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Ulix Website/ })).toBeVisible();
 
     await page.getByRole("button", { name: "+ Add another list" }).click();
+    await page.getByLabel("Headline", { exact: true }).selectOption({ label: "Custom headline" });
     await page.getByLabel("List title").fill("Doing");
     await page.getByRole("button", { name: "Add list" }).click();
     await expect(page.getByRole("heading", { name: /Doing/ })).toBeVisible();
 
-    const todo = page.locator("[data-list-title='To do']");
-    await todo.getByRole("button", { name: "+ Add a card" }).click();
-    await todo.getByLabel("Headline", { exact: true }).selectOption({ label: "Ulix Website" });
-    await todo.getByLabel("Title").fill("Ship homepage");
-    await todo.locator("textarea[name=shortDescription]").fill("Visible on the card face");
-    await expect(todo.getByTestId("short-description-count")).toHaveText("24/100");
-    await todo.getByRole("button", { name: "Add a card" }).click();
+    const todo = page.locator("[data-list-title='Ulix Website']");
+    await todo.getByRole("button", { name: "List actions" }).click();
+    await todo.getByRole("button", { name: "Rename" }).click();
+    await todo.getByLabel("Headline", { exact: true }).selectOption({ label: "Custom headline" });
+    await todo.getByLabel("List title").fill("To do");
+    await todo.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("heading", { name: /To do/ })).toBeVisible();
+
+    const renamed = page.locator("[data-list-title='To do']");
+    await renamed.getByRole("button", { name: "+ Add a card" }).click();
+    await expect(renamed.getByLabel("Headline", { exact: true })).toHaveCount(0);
+    await expect(renamed.getByLabel("Project or custom headline")).toHaveCount(0);
+    await renamed.getByLabel("Title").fill("Ship homepage");
+    await renamed.locator("textarea[name=shortDescription]").fill("Visible on the card face");
+    await expect(renamed.getByTestId("short-description-count")).toHaveText("24/100");
+    await renamed.getByRole("button", { name: "Add a card" }).click();
     const shipCard = page.getByRole("heading", { name: "Ship homepage" }).locator("xpath=ancestor::article[1]");
     await expect(shipCard).toBeVisible();
     await expect(shipCard.getByText("Visible on the card face")).toBeVisible();
-    await expect(shipCard.getByText("Ulix Website")).toBeVisible();
     await shot(page, "planner-board.png");
 
     await page.getByRole("heading", { name: "Ship homepage" }).click();
     await expect(page.getByTestId("card-edit-modal")).toBeVisible();
+    await expect(page.getByTestId("card-edit-modal").getByLabel("Headline", { exact: true })).toHaveCount(0);
+    await expect(page.getByTestId("card-edit-modal").getByLabel("Project or custom headline")).toHaveCount(0);
     await shot(page, "planner-card-edit.png");
-    await page.getByTestId("card-edit-modal").getByLabel("Project or custom headline").fill("AI Shopping Companion");
+    await page.getByTestId("card-edit-modal").getByLabel("Title").fill("Ship homepage v2");
+    await page.getByTestId("card-edit-modal").locator("textarea[name=shortDescription]").fill("Edited on the card face");
     await page.getByTestId("card-edit-modal").getByRole("button", { name: "Save" }).click();
-    await expect(page.getByText("AI Shopping Companion")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Ship homepage v2" })).toBeVisible();
+    await expect(page.getByText("Edited on the card face")).toBeVisible();
 
-    await page.getByRole("heading", { name: "Ship homepage" }).click();
+    await page.getByRole("heading", { name: "Ship homepage v2" }).click();
     await page.getByTestId("card-edit-modal").getByLabel("Move to list").selectOption({ label: "Doing" });
-    await expect(page.locator("[data-list-title='Doing']").getByRole("heading", { name: "Ship homepage" })).toBeVisible();
+    await expect(page.locator("[data-list-title='Doing']").getByRole("heading", { name: "Ship homepage v2" })).toBeVisible();
 
     await page.getByRole("button", { name: "Inbox", exact: true }).click();
     await expect(page.getByTestId("planner-inbox")).toBeVisible();
@@ -122,6 +143,8 @@ test("boards, inbox, cards, and privacy work across users", async ({ browser }, 
     await shot(page, "planner-inbox-board.png");
 
     await page.getByTestId("planner-inbox").getByRole("button", { name: "+ Add a card" }).click();
+    await expect(page.getByTestId("planner-inbox").getByLabel("Headline", { exact: true })).toHaveCount(0);
+    await expect(page.getByTestId("planner-inbox").getByLabel("Project or custom headline")).toHaveCount(0);
     await page.getByTestId("planner-inbox").getByLabel("Title").fill("Inbox capture");
     await page.getByTestId("planner-inbox").locator("textarea[name=shortDescription]").fill("From inbox");
     await page.getByTestId("planner-inbox").getByRole("button", { name: "Add a card" }).click();

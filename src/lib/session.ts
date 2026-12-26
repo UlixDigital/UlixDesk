@@ -26,6 +26,7 @@ const sessionUserSelect = {
   email: true,
   name: true,
   role: true,
+  themePreference: true,
   deactivatedAt: true,
 } as const;
 
@@ -34,6 +35,7 @@ export type CurrentUser = {
   email: string;
   name: string;
   role: string;
+  themePreference: string;
 };
 
 type UserRow = {
@@ -41,6 +43,7 @@ type UserRow = {
   email: string;
   name: string;
   role: string;
+  themePreference: string;
   deactivatedAt: Date | null;
 };
 
@@ -56,7 +59,13 @@ export function readSessionSecret() {
 }
 
 function toCurrentUser(user: UserRow): CurrentUser {
-  return { id: user.id, email: user.email, name: user.name, role: user.role };
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    role: user.role,
+    themePreference: user.themePreference,
+  };
 }
 
 async function readSessionCookie() {
