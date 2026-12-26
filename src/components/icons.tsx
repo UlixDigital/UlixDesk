@@ -112,6 +112,16 @@ export function DashboardIcon(props: IconProps) {
   );
 }
 
+export function PlannerIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <rect x="3.75" y="5.25" width="5" height="13.5" rx="1.25" />
+      <rect x="9.5" y="5.25" width="5" height="9.5" rx="1.25" />
+      <rect x="15.25" y="5.25" width="5" height="11.25" rx="1.25" />
+    </svg>
+  );
+}
+
 export function ChartIcon(props: IconProps) {
   return (
     <svg {...base(props)}>

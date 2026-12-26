@@ -10,10 +10,12 @@ import {
   DocumentIcon,
   FolderIcon,
   KeyIcon,
+  PlannerIcon,
   UsersIcon,
 } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { dashboardCopy } from "@/lib/dashboard-copy";
+import { plannerCopy } from "@/lib/planner-copy";
 import { reportCopy } from "@/lib/report-copy";
 
 const items = [
@@ -28,12 +30,15 @@ export function AppNav({
   showTeam = false,
   showFinancials,
   showDashboard,
+  showPlanner = true,
   onNavigate,
 }: {
   showTeam?: boolean;
   /** Defaults to showTeam so existing owner and admin nav stays the same. */
   showFinancials?: boolean;
   showDashboard?: boolean;
+  /** Planner is available to every workspace role. */
+  showPlanner?: boolean;
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
@@ -43,7 +48,9 @@ export function AppNav({
     ...(dashboard
       ? [{ href: "/dashboard", label: dashboardCopy.navLabel, icon: DashboardIcon }]
       : []),
-    ...items.slice(0, 4),
+    ...items.slice(0, 3),
+    ...(showPlanner ? [{ href: "/planner", label: plannerCopy.navLabel, icon: PlannerIcon }] : []),
+    items[3],
     ...(financials
       ? [
           { href: "/invoices", label: "Invoices", icon: DocumentIcon },

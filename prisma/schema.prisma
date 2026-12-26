@@ -38,6 +38,11 @@ model User {
   quotationEmailsSent QuotationEmail[]
   todosCreated      Todo[]           @relation("TodoAuthor")
   todoAssignments   TodoAssignee[]
+  plannerBoardsCreated PlannerBoard[] @relation("PlannerBoardAuthor")
+  plannerBoardMembers  PlannerBoardMember[]
+  plannerBoardViews    PlannerBoardView[]
+  plannerCardsCreated  PlannerCard[] @relation("PlannerCardAuthor")
+  plannerInboxItems    PlannerInboxItem[]
 
   @@index([role])
   @@index([deactivatedAt])
@@ -127,6 +132,8 @@ model Project {
   billRates   BillRate[]
   budget      Budget?
   todos       Todo[]
+  plannerCards PlannerCard[]
+  plannerInboxItems PlannerInboxItem[]
 
   @@index([clientId])
   @@index([archivedAt])
@@ -678,3 +685,113 @@ model QuotationEmail {
 
   @@index([quotationId, createdAt])
 }
+
+/// A Planner board. `visibility` is private or shared.
+/// Private boards are visible only to the creator. Shared boards are visible
+/// only to the creator and members listed on PlannerBoardMember. Owners and
+/// admins are not granted access unless they created the board or were invited.
+/// A later Sales section can sit beside Planner without changing this table.
+model PlannerBoard {
+  id          String    @id @default(cuid())
+  title       String
+  /// private or shared.
+  visibility  String    @default("private")
+  /// Background preset id, for example indigo-magenta.
+  background  String    @default("indigo-magenta")
+  createdById String
+  createdBy   User      @relation("PlannerBoardAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+  archivedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  members     PlannerBoardMember[]
+  lists       PlannerList[]
+  views       PlannerBoardView[]
+
+  @@index([createdById])
+  @@index([visibility])
+  @@index([archivedAt])
+}
+
+/// An invited workspace member on a shared board. The creator is not stored here.
+model PlannerBoardMember {
+  boardId   String
+  userId    String
+  board     PlannerBoard @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  invitedAt DateTime     @default(now())
+
+  @@id([boardId, userId])
+  @@index([userId])
+}
+
+/// Last time a user opened a board they can access. Powers Recent in Switch boards.
+model PlannerBoardView {
+  userId       String
+  boardId      String
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  board        PlannerBoard @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  lastViewedAt DateTime     @default(now())
+
+  @@id([userId, boardId])
+  @@index([userId, lastViewedAt])
+}
+
+/// A column on a Planner board. Archive sets archivedAt; cards stay on the row.
+model PlannerList {
+  id         String    @id @default(cuid())
+  boardId    String
+  board      PlannerBoard @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  title      String
+  position   Int
+  archivedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  cards      PlannerCard[]
+
+  @@index([boardId, position])
+  @@index([archivedAt])
+}
+
+/// A card on a Planner list. `headline` is free text. `projectId` is set when
+/// the headline is linked to an UlixDesk project and is cleared if that project
+/// is deleted. `shortDescription` is shown on the card face and is at most 100 characters.
+model PlannerCard {
+  id               String    @id @default(cuid())
+  listId           String
+  list             PlannerList @relation(fields: [listId], references: [id], onDelete: Cascade)
+  title            String
+  headline         String?
+  projectId        String?
+  project          Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  shortDescription String?
+  position         Int
+  createdById      String
+  createdBy        User      @relation("PlannerCardAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+  archivedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([listId, position])
+  @@index([projectId])
+  @@index([createdById])
+}
+
+/// A personal Planner inbox card. Rows are scoped to `userId`. No other user,
+/// including owners and admins, can read or change another person's inbox.
+model PlannerInboxItem {
+  id               String   @id @default(cuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title            String
+  headline         String?
+  projectId        String?
+  project          Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  shortDescription String?
+  position         Int
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([userId, position])
+  @@index([projectId])
+}
+
