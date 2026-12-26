@@ -40,6 +40,9 @@ describe("theme toggle", () => {
     expect(light?.textContent?.trim()).toBe("");
     expect(container.textContent).not.toContain("Dark");
     expect(container.textContent).not.toContain("Light");
+    expect(container.querySelector('[role="group"]')?.className).toContain("bg-page");
+    expect(container.querySelector('[role="group"]')?.className).toContain("border-line");
+    expect(dark?.className).toContain("bg-surface-raised");
     root.unmount();
     container.remove();
   });

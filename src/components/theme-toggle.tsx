@@ -47,7 +47,7 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
       role="group"
       aria-label="Theme"
       className={cn(
-        "grid gap-1 rounded-lg bg-slate-100 p-1",
+        "grid gap-1 rounded-lg border border-line bg-page p-1",
         compact ? "w-fit grid-cols-2" : "w-full grid-cols-2",
       )}
     >
@@ -92,8 +92,8 @@ function ThemeChoice({
         "rounded-md font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
         compact ? "inline-flex h-8 w-8 items-center justify-center" : "px-2 py-1.5 text-xs",
         pressed
-          ? "bg-surface text-ink shadow-sm"
-          : "text-slate-600 hover:text-ink",
+          ? "bg-surface-raised text-ink shadow-sm"
+          : "text-slate-400 hover:text-ink",
       )}
     >
       {compact ? <Icon className="h-4 w-4" /> : label}

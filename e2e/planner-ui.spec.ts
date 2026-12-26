@@ -160,6 +160,12 @@ test("planner canvas is bluish in dark mode and white in light mode", async ({ b
     });
     expect(dark.image).toContain("gradient");
     expect(dark.image.toLowerCase()).toMatch(/31,\s*16,\s*140|#1f108c|8,\s*32,\s*71|#082047/);
+    const toggleTrack = await page.getByRole("group", { name: "Theme" }).evaluate((el) => getComputedStyle(el).backgroundColor);
+    const toggleRgb = toggleTrack.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+    expect(toggleRgb).toBeTruthy();
+    expect(Number(toggleRgb![1])).toBeLessThan(30);
+    expect(Number(toggleRgb![2])).toBeLessThan(30);
+    expect(Number(toggleRgb![3])).toBeLessThan(30);
 
     await page.getByRole("button", { name: "Light theme" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");

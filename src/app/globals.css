@@ -194,7 +194,11 @@ html[data-theme="dark"] dialog.confirm-dialog::backdrop {
  * uses a white canvas with dark readable text. Portaled Planner modals carry
  * the same class because they mount on body.
  */
-.planner-shell,
+.planner-shell {
+  --planner-shell: #09090b;
+  background: var(--planner-shell);
+}
+
 .planner-canvas,
 .planner-board-canvas {
   --planner-shell: #09090b;
@@ -236,10 +240,6 @@ html[data-theme="dark"] dialog.confirm-dialog::backdrop {
   color: var(--planner-text);
 }
 
-.planner-shell {
-  background: var(--planner-shell);
-}
-
 .planner-board-canvas {
   background: var(--planner-canvas);
 }
@@ -248,7 +248,10 @@ html[data-theme="dark"] dialog.confirm-dialog::backdrop {
   background: var(--planner-shell);
 }
 
-html[data-theme="light"] .planner-shell,
+html[data-theme="light"] .planner-shell {
+  --planner-shell: #f4f5f7;
+}
+
 html[data-theme="light"] .planner-canvas,
 html[data-theme="light"] .planner-board-canvas {
   --planner-shell: #f4f5f7;
