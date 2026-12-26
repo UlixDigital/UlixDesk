@@ -60,7 +60,7 @@ test("a manager sees projects and other people's time, and not money", async ({ 
     expect(home?.status()).toBe(200);
     await expect(page).toHaveURL(/\/dashboard$/);
     const nav = page.getByRole("navigation", { name: "Primary" });
-    await expect(nav.getByRole("link", { name: "Dashboard" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Overview" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Clients" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Projects" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Timesheets" })).toBeVisible();

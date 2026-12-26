@@ -144,8 +144,31 @@ describe("card and inbox validation", () => {
     expect(badInbox.ok).toBe(false);
   });
 
-  it("keeps a free-text headline and clears projectId when the project is deleted", async () => {
+  it("stores cards with title and short description only", async () => {
     const member = await createTestUser("member", "headline-planner@ulix.test");
+    const board = await createPlannerBoard({ actor: member, title: "Headlines" });
+    if (!board.ok) return;
+    const list = await createPlannerList({ actor: member, boardId: board.board.id, title: "Todo" });
+    if (!list.ok) return;
+    const card = await createPlannerCard({
+      actor: member,
+      listId: list.list.id,
+      title: "Plain card",
+      shortDescription: "Shown on the face",
+    });
+    expect(card.ok).toBe(true);
+    if (!card.ok) return;
+    expect(card.card.title).toBe("Plain card");
+    expect(card.card.shortDescription).toBe("Shown on the face");
+    const stored = await prisma.plannerCard.findUniqueOrThrow({ where: { id: card.card.id } });
+    expect(stored.headline).toBeNull();
+    expect(stored.projectId).toBeNull();
+  });
+});
+
+describe("list headlines", () => {
+  it("links a list to a project, keeps a custom headline, and falls back when the project is deleted", async () => {
+    const member = await createTestUser("member", "list-headline-planner@ulix.test");
     const project = await createProject({
       name: "Website",
       description: null,
@@ -154,34 +177,43 @@ describe("card and inbox validation", () => {
     });
     const board = await createPlannerBoard({ actor: member, title: "Headlines" });
     if (!board.ok) return;
-    const list = await createPlannerList({ actor: member, boardId: board.board.id, title: "Todo" });
-    if (!list.ok) return;
-    const linked = await createPlannerCard({
+
+    const linked = await createPlannerList({
       actor: member,
-      listId: list.list.id,
-      title: "Linked card",
+      boardId: board.board.id,
+      title: "",
       projectId: project.id,
     });
     expect(linked.ok).toBe(true);
     if (!linked.ok) return;
-    expect(linked.card.projectId).toBe(project.id);
-    expect(linked.card.headline).toBe("Website");
+    expect(linked.list.projectId).toBe(project.id);
+    expect(linked.list.projectName).toBe("Website");
+    expect(linked.list.title).toBe("Website");
 
-    const free = await createPlannerCard({
+    const custom = await createPlannerList({
       actor: member,
-      listId: list.list.id,
-      title: "Free card",
-      headline: "AI Shopping Companion",
+      boardId: board.board.id,
+      title: "AI Shopping Companion",
     });
-    expect(free.ok).toBe(true);
-    if (!free.ok) return;
-    expect(free.card.projectId).toBeNull();
-    expect(free.card.headline).toBe("AI Shopping Companion");
+    expect(custom.ok).toBe(true);
+    if (!custom.ok) return;
+    expect(custom.list.projectId).toBeNull();
+    expect(custom.list.title).toBe("AI Shopping Companion");
+
+    expect(
+      (await renamePlannerList({ actor: member, listId: custom.list.id, title: "Backlog", projectId: project.id })).ok,
+    ).toBe(true);
+    let detail = await getPlannerBoard(member, board.board.id);
+    expect(detail?.lists.find((list) => list.id === custom.list.id)?.projectName).toBe("Website");
 
     await prisma.project.delete({ where: { id: project.id } });
-    const after = await prisma.plannerCard.findUniqueOrThrow({ where: { id: linked.card.id } });
+    const after = await prisma.plannerList.findUniqueOrThrow({ where: { id: linked.list.id } });
     expect(after.projectId).toBeNull();
-    expect(after.headline).toBe("Website");
+    expect(after.title).toBe("Website");
+    detail = await getPlannerBoard(member, board.board.id);
+    const fallenBack = detail?.lists.find((list) => list.id === linked.list.id);
+    expect(fallenBack?.projectName).toBeNull();
+    expect(fallenBack?.title).toBe("Website");
   });
 });
 

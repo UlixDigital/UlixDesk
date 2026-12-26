@@ -191,7 +191,7 @@ test("an owner lands on the dashboard and can refresh it", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Dashboard", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Overview", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Clients", exact: true })).toBeVisible();
   await expect(page.getByText("Worked today")).toBeVisible();
   await expect(page.getByText("Projects worked")).toBeVisible();
@@ -236,7 +236,7 @@ test("an owner lands on the dashboard and can refresh it", async ({ page }) => {
   const response = page.waitForResponse((result) => result.url().includes("/api/dashboard") && result.ok());
   await page.getByRole("button", { name: "Refresh" }).click();
   await response;
-  await expect(page.getByText("Beacon Redesign")).toBeVisible();
+  await expect(page.locator("#project-activity").getByText("Beacon Redesign")).toBeVisible();
   await expect(page.getByText("Last updated")).toBeVisible();
   expectNoScores(await page.locator("#main-content").innerText());
 });
@@ -341,7 +341,7 @@ test("a member keeps the clients landing and cannot read the dashboard", async (
   await page.goto("/");
   await expect(page).toHaveURL(/\/clients$/);
   await expect(page.getByRole("heading", { name: "Clients", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Dashboard", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Overview", exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Clients", exact: true })).toBeVisible();
 
   await page.goto("/dashboard");

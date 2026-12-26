@@ -7,12 +7,11 @@ import {
   type PlannerActor,
 } from "@/lib/planner-access";
 import { PLANNER_DEFAULT_BACKGROUND } from "@/lib/planner-backgrounds";
-import { plannerCopy } from "@/lib/planner-copy";
+import { PLANNER_LIST_TITLE_MAX, plannerCopy } from "@/lib/planner-copy";
 import {
   validateBackground,
   validateBoardTitle,
   validateCardTitle,
-  validateHeadline,
   validateListTitle,
   validateShortDescription,
   validateVisibility,
@@ -40,9 +39,15 @@ export type PlannerListRecord = {
   id: string;
   boardId: string;
   title: string;
+  projectId: string | null;
+  projectName: string | null;
   position: number;
   cards: PlannerCardRecord[];
 };
+
+export function plannerListDisplayTitle(list: { title: string; projectName?: string | null }) {
+  return list.projectName?.trim() || list.title;
+}
 
 export type PlannerBoardSummary = {
   id: string;
@@ -103,15 +108,44 @@ async function requireBoardCreator(actor: PlannerActor, boardId: string) {
   return { ok: true as const, board };
 }
 
-async function resolveProjectLink(projectId: string | null | undefined, headline: string | null) {
+async function resolveListHeadline(title: string, projectId: string | null | undefined) {
   const id = projectId?.trim() || null;
-  if (!id) return { ok: true as const, projectId: null, headline };
-  const project = await prisma.project.findFirst({
-    where: { id, archivedAt: null },
-    select: { id: true, name: true },
-  });
-  if (!project) return { ok: false as const, error: plannerCopy.projectMissing };
-  return { ok: true as const, projectId: project.id, headline: headline || project.name };
+  if (id) {
+    const project = await prisma.project.findFirst({
+      where: { id, archivedAt: null },
+      select: { id: true, name: true },
+    });
+    if (project) {
+      const stored = project.name.trim().slice(0, PLANNER_LIST_TITLE_MAX) || project.name.trim();
+      const fallback = validateListTitle(stored);
+      if (!fallback.ok) return fallback;
+      return { ok: true as const, title: fallback.title, projectId: project.id };
+    }
+  }
+  const validated = validateListTitle(title);
+  if (!validated.ok) return validated;
+  return { ok: true as const, title: validated.title, projectId: null };
+}
+
+function toList(list: {
+  id: string;
+  boardId: string;
+  title: string;
+  projectId: string | null;
+  position: number;
+  project: { name: string; archivedAt: Date | null } | null;
+  cards: PlannerCardRecord[];
+}): PlannerListRecord {
+  const projectName = list.project && !list.project.archivedAt ? list.project.name : null;
+  return {
+    id: list.id,
+    boardId: list.boardId,
+    title: list.title,
+    projectId: projectName ? list.projectId : null,
+    projectName,
+    position: list.position,
+    cards: list.cards,
+  };
 }
 
 function toCard(row: {
@@ -249,6 +283,7 @@ export async function getPlannerBoard(actor: PlannerActor, boardId: string): Pro
         where: { archivedAt: null },
         orderBy: { position: "asc" },
         include: {
+          project: { select: { name: true, archivedAt: true } },
           cards: {
             where: { archivedAt: null },
             orderBy: { position: "asc" },
@@ -275,13 +310,12 @@ export async function getPlannerBoard(actor: PlannerActor, boardId: string): Pro
         email: member.user.email,
         role: member.user.role,
       })),
-    lists: row.lists.map((list) => ({
-      id: list.id,
-      boardId: list.boardId,
-      title: list.title,
-      position: list.position,
-      cards: list.cards.map(toCard),
-    })),
+    lists: row.lists.map((list) =>
+      toList({
+        ...list,
+        cards: list.cards.map(toCard),
+      }),
+    ),
   };
 }
 
@@ -413,21 +447,24 @@ export async function createPlannerList(input: {
   actor: PlannerActor;
   boardId: string;
   title: string;
+  projectId?: string | null;
 }): Promise<PlannerResult<{ list: PlannerListRecord }>> {
   const access = await requireBoardAccess(input.actor, input.boardId);
   if (!access.ok) return access;
-  const title = validateListTitle(input.title);
-  if (!title.ok) return title;
+  const headline = await resolveListHeadline(input.title, input.projectId);
+  if (!headline.ok) return headline;
   const created = await prisma.plannerList.create({
     data: {
       boardId: input.boardId,
-      title: title.title,
+      title: headline.title,
+      projectId: headline.projectId,
       position: await nextListPosition(input.boardId),
     },
+    include: { project: { select: { name: true, archivedAt: true } } },
   });
   return {
     ok: true,
-    list: { id: created.id, boardId: created.boardId, title: created.title, position: created.position, cards: [] },
+    list: toList({ ...created, cards: [] }),
   };
 }
 
@@ -435,14 +472,18 @@ export async function renamePlannerList(input: {
   actor: PlannerActor;
   listId: string;
   title: string;
+  projectId?: string | null;
 }): Promise<PlannerResult<{ listId: string }>> {
   const list = await prisma.plannerList.findUnique({ where: { id: input.listId } });
   if (!list || list.archivedAt) return { ok: false, error: plannerCopy.notFound };
   const access = await requireBoardAccess(input.actor, list.boardId);
   if (!access.ok) return access;
-  const title = validateListTitle(input.title);
-  if (!title.ok) return title;
-  await prisma.plannerList.update({ where: { id: list.id }, data: { title: title.title } });
+  const headline = await resolveListHeadline(input.title, input.projectId);
+  if (!headline.ok) return headline;
+  await prisma.plannerList.update({
+    where: { id: list.id },
+    data: { title: headline.title, projectId: headline.projectId },
+  });
   return { ok: true, listId: list.id };
 }
 
@@ -490,23 +531,15 @@ export async function movePlannerList(input: {
 
 async function parseCardFields(input: {
   title: string;
-  headline?: string | null;
-  projectId?: string | null;
   shortDescription?: string | null;
 }) {
   const title = validateCardTitle(input.title);
   if (!title.ok) return title;
-  const headline = validateHeadline(input.headline);
-  if (!headline.ok) return headline;
   const shortDescription = validateShortDescription(input.shortDescription);
   if (!shortDescription.ok) return shortDescription;
-  const project = await resolveProjectLink(input.projectId, headline.headline);
-  if (!project.ok) return project;
   return {
     ok: true as const,
     title: title.title,
-    headline: project.headline,
-    projectId: project.projectId,
     shortDescription: shortDescription.shortDescription,
   };
 }
@@ -515,8 +548,6 @@ export async function createPlannerCard(input: {
   actor: PlannerActor;
   listId: string;
   title: string;
-  headline?: string | null;
-  projectId?: string | null;
   shortDescription?: string | null;
 }): Promise<PlannerResult<{ card: PlannerCardRecord }>> {
   const list = await prisma.plannerList.findUnique({ where: { id: input.listId } });
@@ -529,8 +560,6 @@ export async function createPlannerCard(input: {
     data: {
       listId: list.id,
       title: fields.title,
-      headline: fields.headline,
-      projectId: fields.projectId,
       shortDescription: fields.shortDescription,
       position: await nextCardPosition(list.id),
       createdById: input.actor.id,
@@ -544,8 +573,6 @@ export async function updatePlannerCard(input: {
   actor: PlannerActor;
   cardId: string;
   title: string;
-  headline?: string | null;
-  projectId?: string | null;
   shortDescription?: string | null;
   listId?: string;
   position?: number;
@@ -571,8 +598,6 @@ export async function updatePlannerCard(input: {
       where: { id: card.id },
       data: {
         title: fields.title,
-        headline: fields.headline,
-        projectId: fields.projectId,
         shortDescription: fields.shortDescription,
         listId: targetListId,
       },
@@ -678,8 +703,6 @@ async function loadOwnInboxItem(actor: PlannerActor, itemId: string) {
 export async function createPlannerInboxItem(input: {
   actor: PlannerActor;
   title: string;
-  headline?: string | null;
-  projectId?: string | null;
   shortDescription?: string | null;
 }): Promise<PlannerResult<{ item: PlannerInboxRecord }>> {
   const fields = await parseCardFields(input);
@@ -688,8 +711,6 @@ export async function createPlannerInboxItem(input: {
     data: {
       userId: input.actor.id,
       title: fields.title,
-      headline: fields.headline,
-      projectId: fields.projectId,
       shortDescription: fields.shortDescription,
       position: await nextInboxPosition(input.actor.id),
     },
@@ -713,8 +734,6 @@ export async function updatePlannerInboxItem(input: {
   actor: PlannerActor;
   itemId: string;
   title: string;
-  headline?: string | null;
-  projectId?: string | null;
   shortDescription?: string | null;
 }): Promise<PlannerResult<{ item: PlannerInboxRecord }>> {
   const item = await loadOwnInboxItem(input.actor, input.itemId);
@@ -725,8 +744,6 @@ export async function updatePlannerInboxItem(input: {
     where: { id: item.id },
     data: {
       title: fields.title,
-      headline: fields.headline,
-      projectId: fields.projectId,
       shortDescription: fields.shortDescription,
     },
     include: { project: { select: { name: true } } },
@@ -775,8 +792,6 @@ export async function movePlannerInboxItemToList(input: {
       data: {
         listId: list.id,
         title: owned.title,
-        headline: owned.headline,
-        projectId: owned.projectId,
         shortDescription: owned.shortDescription,
         position: await nextCardPosition(list.id),
         createdById: input.actor.id,

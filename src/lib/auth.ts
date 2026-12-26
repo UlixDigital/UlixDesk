@@ -55,7 +55,13 @@ export async function authenticateLogin(
   clearLoginFailures(ip, email);
   return {
     ok: true,
-    user: { id: user.id, email: user.email, name: user.name, role: user.role },
+    user: {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      role: user.role,
+      themePreference: user.themePreference,
+    },
   };
 }
 
@@ -65,6 +71,16 @@ export async function loginUser(email: string, password: string) {
   if (!result.ok) return result;
   const session = await createSession(result.user.id);
   await writeSessionCookie(session.cookie, session.expiresAt);
+  if (process.env.VITEST !== "true") {
+    const { cookies } = await import("next/headers");
+    const { resolveTheme, THEME_COOKIE, THEME_MAX_AGE } = await import("@/lib/theme");
+    const jar = await cookies();
+    jar.set(THEME_COOKIE, resolveTheme(result.user.themePreference), {
+      path: "/",
+      maxAge: THEME_MAX_AGE,
+      sameSite: "lax",
+    });
+  }
   return result;
 }
 
@@ -73,6 +89,16 @@ export async function logoutUser() {
     process.env.VITEST === "true" ? testState.sessionToken : await currentCookie();
   await destroySessionCookie(cookie);
   await clearSessionCookie();
+  if (process.env.VITEST !== "true") {
+    const { cookies } = await import("next/headers");
+    const { THEME_COOKIE, THEME_MAX_AGE } = await import("@/lib/theme");
+    const jar = await cookies();
+    jar.set(THEME_COOKIE, "dark", {
+      path: "/",
+      maxAge: THEME_MAX_AGE,
+      sameSite: "lax",
+    });
+  }
 }
 
 async function currentCookie() {

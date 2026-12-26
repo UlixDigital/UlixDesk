@@ -62,7 +62,7 @@ describe("mobile menu", () => {
       root.render(createElement(AppSidebar, { name: "Ada", role: "Owner", showTeam: true }));
     });
 
-    const menu = document.querySelector("button[aria-expanded]") as HTMLButtonElement;
+    const menu = [...document.querySelectorAll("button")].find((button) => button.textContent === "Menu") as HTMLButtonElement;
     const panel = document.getElementById(menu.getAttribute("aria-controls") ?? "");
     expect(panel?.className).toContain("hidden");
 

@@ -2,7 +2,7 @@
 
 export const dashboardCopy = {
   title: "Dashboard",
-  navLabel: "Dashboard",
+  navLabel: "Overview",
   intro: "Hours tracked by the team. Days and weeks follow the workspace timezone.",
   workedToday: "Worked today",
   projectsWorked: "Projects worked",

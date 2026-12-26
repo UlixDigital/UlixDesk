@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { canAccessPlannerBoard, canManagePlannerBoard } from "@/lib/planner-access";
-import { parsePlannerPanes, plannerPaneStorageKey } from "@/lib/planner-panes";
+import {
+  clampPlannerInboxWidth,
+  parsePlannerInboxWidth,
+  parsePlannerPanes,
+  plannerInboxWidthStorageKey,
+  plannerPaneStorageKey,
+} from "@/lib/planner-panes";
 import {
   validateCardTitle,
   validateShortDescription,
@@ -64,5 +70,13 @@ describe("planner pane persistence", () => {
       inbox: false,
       board: true,
     });
+  });
+
+  it("clamps the inbox pane width and keys it by user", () => {
+    expect(plannerInboxWidthStorageKey("user-1")).toBe("ulixdesk-planner-inbox-width:user-1");
+    expect(parsePlannerInboxWidth(null)).toBe(312);
+    expect(clampPlannerInboxWidth(100)).toBe(240);
+    expect(clampPlannerInboxWidth(900)).toBe(520);
+    expect(clampPlannerInboxWidth(400, 600)).toBe(280);
   });
 });

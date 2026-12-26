@@ -231,7 +231,7 @@ function IdleTimer({
           name="projectId"
           value={projectId}
           onChange={(event) => onProjectId(event.target.value)}
-          className={`${ui.input} sm:max-w-xs`}
+          className={`${ui.select} sm:max-w-xs`}
         >
           <option value="">Project</option>
           {projects.map((project) => (

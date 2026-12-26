@@ -1,15 +1,35 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { createAccessToken, parseTokenName, revokeAccessToken } from "@/lib/access-tokens";
 import { authCopy } from "@/lib/auth-copy";
 import { gateMutation } from "@/lib/auth";
+import { prisma } from "@/lib/db";
 import { revokeExtensionSession } from "@/lib/extension-session";
 import { currentSessionTokenHash } from "@/lib/session";
+import { resolveTheme, THEME_COOKIE, THEME_MAX_AGE, type Theme } from "@/lib/theme";
 import { tokenCopy } from "@/lib/token-copy";
 import type { CreateTokenState } from "@/lib/token-form-state";
 import { changeOwnPassword } from "@/lib/users";
 import { validateNewPassword } from "@/lib/users-validation";
+
+export async function saveThemePreferenceAction(themeRaw: string): Promise<{ ok: boolean; theme: Theme }> {
+  const gate = await gateMutation();
+  if (!gate.ok) return { ok: false, theme: "dark" };
+  const theme = resolveTheme(themeRaw);
+  await prisma.user.update({
+    where: { id: gate.user.id },
+    data: { themePreference: theme },
+  });
+  const jar = await cookies();
+  jar.set(THEME_COOKIE, theme, {
+    path: "/",
+    maxAge: THEME_MAX_AGE,
+    sameSite: "lax",
+  });
+  return { ok: true, theme };
+}
 
 export type PasswordState = { error: string | null; notice: string | null };
 

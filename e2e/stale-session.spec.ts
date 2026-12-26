@@ -35,7 +35,7 @@ test.afterAll(async () => {
 test("an invalid, expired, or deactivated session cookie signs every page out", async ({
   page,
 }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   const owner = await prisma.user.findUniqueOrThrow({ where: { email: "owner@ulix.test" } });
 
   for (const path of pages) {

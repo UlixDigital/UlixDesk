@@ -130,6 +130,56 @@ export function ChartIcon(props: IconProps) {
   );
 }
 
+export function InboxIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M4.5 13.25 6.4 6.7A1.75 1.75 0 0 1 8.08 5.5h7.84a1.75 1.75 0 0 1 1.68 1.2l1.9 6.55"
+      />
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M4.5 13.25h4.1l1.15 2.1h4.5l1.15-2.1h4.1v4.5A1.75 1.75 0 0 1 17.75 19.5H6.25A1.75 1.75 0 0 1 4.5 17.75v-4.5Z"
+      />
+    </svg>
+  );
+}
+
+export function SwitchBoardsIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <rect x="3.75" y="5.25" width="10.5" height="8.25" rx="1.4" />
+      <rect x="9.75" y="10.5" width="10.5" height="8.25" rx="1.4" />
+    </svg>
+  );
+}
+
+export function SunIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="12" cy="12" r="3.75" />
+      <path
+        strokeLinecap="round"
+        d="M12 3.5v1.75M12 18.75V20.5M4.75 12H3M21 12h-1.75M6.1 6.1l1.24 1.24M16.66 16.66l1.24 1.24M17.9 6.1l-1.24 1.24M7.34 16.66 6.1 17.9"
+      />
+    </svg>
+  );
+}
+
+export function MoonIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M16.4 14.6A6.4 6.4 0 0 1 9.4 5.7 6.75 6.75 0 1 0 18.3 14a6.3 6.3 0 0 1-1.9.6Z"
+      />
+    </svg>
+  );
+}
+
 export function HistoryIcon(props: IconProps) {
   return (
     <svg {...base(props)}>

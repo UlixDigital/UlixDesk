@@ -7,8 +7,10 @@
   --color-ink: var(--ink);
   --color-accent: var(--accent);
   --color-page: var(--page);
+  --color-sidebar: var(--sidebar);
   --color-surface: var(--surface);
   --color-surface-raised: var(--surface-raised);
+  --color-input: var(--input);
   --color-line: var(--line);
   --color-slate-50: var(--slate-50);
   --color-slate-100: var(--slate-100);
@@ -72,6 +74,38 @@ body {
   color: var(--ink);
 }
 
+html[data-theme="dark"] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea, select) {
+  background-color: var(--input);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+html[data-theme="dark"] :is(input, textarea, select)::placeholder {
+  color: #94a3b8;
+}
+
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 2.25rem;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%235e7086' stroke-width='1.75'><path stroke-linecap='round' stroke-linejoin='round' d='M6.75 9.75 12 15l5.25-5.25'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 1rem 1rem;
+}
+
+html[data-theme="dark"] select {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%239fadbc' stroke-width='1.75'><path stroke-linecap='round' stroke-linejoin='round' d='M6.75 9.75 12 15l5.25-5.25'/></svg>");
+}
+
+.planner-canvas select {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%239fadbc' stroke-width='1.75'><path stroke-linecap='round' stroke-linejoin='round' d='M6.75 9.75 12 15l5.25-5.25'/></svg>");
+}
+
+html[data-theme="light"] .planner-canvas select {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2344546f' stroke-width='1.75'><path stroke-linecap='round' stroke-linejoin='round' d='M6.75 9.75 12 15l5.25-5.25'/></svg>");
+}
+
 .brand-rule {
   height: 4px;
   background: linear-gradient(90deg, #1f108c 0%, #1f2dac 32%, #2053d7 58%, #2067ed 78%, #2177ff 100%);
@@ -119,6 +153,24 @@ html[data-theme="dark"] .logo-on-dark {
   display: block;
 }
 
+.sidebar-expand {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  html[data-sidebar-collapsed="true"] .app-sidebar {
+    display: none !important;
+  }
+
+  html[data-sidebar-collapsed="true"] .app-shell-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  html[data-sidebar-collapsed="true"] .sidebar-expand {
+    display: inline-flex;
+  }
+}
+
 dialog.confirm-dialog {
   margin: auto;
   border: 0;
@@ -137,11 +189,95 @@ html[data-theme="dark"] dialog.confirm-dialog::backdrop {
 }
 
 /*
- * Planner boards stay dark in both platform themes. Restore the light-on-dark
- * slate scale here so Dark Mode's inverted slate tokens do not dim the board.
- * Portaled Planner modals carry the same class because they mount on body.
+ * Planner canvas follows the platform theme. Dark mode keeps a light-on-dark
+ * slate scale so inverted Dark Mode tokens do not dim the board. Light mode
+ * uses a white canvas with dark readable text. Portaled Planner modals carry
+ * the same class because they mount on body.
  */
-.planner-canvas {
+.planner-shell,
+.planner-canvas,
+.planner-board-canvas {
+  --planner-shell: #09090b;
+  --planner-canvas: linear-gradient(145deg, #04101f 0%, #082047 30%, #1f108c 68%, #2053d7 100%);
+  --planner-pane-border: rgba(255, 255, 255, 0.1);
+  --planner-pane-header: rgba(0, 0, 0, 0.25);
+  --planner-pane-header-line: rgba(255, 255, 255, 0.1);
+  --planner-resize: rgba(255, 255, 255, 0.35);
+  --planner-resize-hover: rgba(255, 255, 255, 0.7);
+  --planner-list: #0d0f12;
+  --planner-card: #161920;
+  --planner-card-hover: #1c1f26;
+  --planner-card-border: rgba(255, 255, 255, 0.08);
+  --planner-text: #f1f5f9;
+  --planner-muted: #9fadbc;
+  --planner-header: rgba(9, 9, 11, 0.62);
+  --planner-header-btn: rgba(255, 255, 255, 0.08);
+  --planner-header-btn-hover: rgba(255, 255, 255, 0.14);
+  --planner-dock: #12141a;
+  --planner-dock-border: #22252e;
+  --planner-dock-active: #1c2b41;
+  --planner-dock-active-fg: #579dff;
+  --planner-dock-idle: #9fadbc;
+  --planner-dock-hover: rgba(255, 255, 255, 0.05);
+  --planner-modal: #12141a;
+  --planner-field: #0e1015;
+  --planner-field-border: rgba(255, 255, 255, 0.1);
+  --planner-accent: #579dff;
+  --planner-inbox: #121a2b;
+  --slate-50: #f8fafc;
+  --slate-100: #f1f5f9;
+  --slate-200: #e2e8f0;
+  --slate-300: #cbd5e1;
+  --slate-400: #9fadbc;
+  --slate-500: #b6c2cf;
+  --slate-600: #c7d1db;
+  --slate-700: #dce3ec;
+  --slate-800: #e8eef4;
+  color: var(--planner-text);
+}
+
+.planner-shell {
+  background: var(--planner-shell);
+}
+
+.planner-board-canvas {
+  background: var(--planner-canvas);
+}
+
+.planner-workspace-shell {
+  background: var(--planner-shell);
+}
+
+html[data-theme="light"] .planner-shell,
+html[data-theme="light"] .planner-canvas,
+html[data-theme="light"] .planner-board-canvas {
+  --planner-shell: #f4f5f7;
+  --planner-canvas: #ffffff;
+  --planner-pane-border: #dcdfe4;
+  --planner-pane-header: #ffffff;
+  --planner-pane-header-line: #e2e8f0;
+  --planner-resize: #94a3b8;
+  --planner-resize-hover: #475569;
+  --planner-list: #f1f2f4;
+  --planner-card: #ffffff;
+  --planner-card-hover: #f4f5f7;
+  --planner-card-border: #dcdfe4;
+  --planner-text: #172b4d;
+  --planner-muted: #44546f;
+  --planner-header: rgba(255, 255, 255, 0.92);
+  --planner-header-btn: #f1f2f4;
+  --planner-header-btn-hover: #e4e6ea;
+  --planner-dock: #ffffff;
+  --planner-dock-border: #dcdfe4;
+  --planner-dock-active: #e9f2ff;
+  --planner-dock-active-fg: #0c66e4;
+  --planner-dock-idle: #44546f;
+  --planner-dock-hover: #f1f2f4;
+  --planner-modal: #ffffff;
+  --planner-field: #ffffff;
+  --planner-field-border: #dcdfe4;
+  --planner-accent: #0c66e4;
+  --planner-inbox: #ffffff;
   --slate-50: #f8fafc;
   --slate-100: #f1f5f9;
   --slate-200: #e2e8f0;
@@ -151,7 +287,16 @@ html[data-theme="dark"] dialog.confirm-dialog::backdrop {
   --slate-600: #475569;
   --slate-700: #334155;
   --slate-800: #1e293b;
-  color: #f1f5f9;
+  color: var(--planner-text);
+}
+
+.planner-board-thumb {
+  background: linear-gradient(145deg, #04101f 0%, #082047 30%, #1f108c 68%, #2053d7 100%);
+}
+
+html[data-theme="light"] .planner-board-thumb {
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1px #dcdfe4;
 }
 
 /* Status copy stays light on dark tinted alerts. Fills such as rose-700 stay saturated. */

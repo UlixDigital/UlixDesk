@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { logoutAction } from "@/app/login/actions";
 import { AppNav } from "@/components/app-nav";
+import { CollapseSidebarButton } from "@/components/sidebar-collapse";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { UlixLogo } from "@/components/ulix-logo";
 import { authCopy } from "@/lib/auth-copy";
@@ -62,14 +63,15 @@ export function AppSidebar({
     // Desktop pins this column to the viewport. self-start stops the grid
     // item stretching with the page, and the max height lets a tall nav
     // scroll inside the column. Below md the header stays in normal flow.
-    <aside className="border-b border-slate-200 bg-surface text-ink md:sticky md:top-0 md:flex md:h-screen md:max-h-screen md:min-h-0 md:flex-col md:self-start md:overflow-x-hidden md:overflow-y-auto md:overscroll-y-contain md:border-r md:border-b-0">
-      <div className="flex items-center justify-between gap-3 px-4 py-4 md:block md:px-5 md:py-5">
+    <aside className="app-sidebar border-b border-slate-200 bg-sidebar text-ink md:relative md:sticky md:top-0 md:flex md:h-screen md:max-h-screen md:min-h-0 md:flex-col md:self-start md:overflow-x-hidden md:overflow-y-auto md:overscroll-y-contain md:border-r md:border-b-0">
+      <div className="flex items-center justify-between gap-3 px-4 py-4 md:block md:px-5 md:py-5 md:pr-10">
         <Link
           href={homeHref}
           className="block rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           <UlixLogo height={44} />
         </Link>
+        <CollapseSidebarButton />
         <button
           ref={buttonRef}
           type="button"
@@ -95,7 +97,7 @@ export function AppSidebar({
         />
         <div className="mt-2 border-t border-slate-200 px-3 py-4 md:mt-auto">
           <div className="px-3 pb-3">
-            <ThemeToggle />
+            <ThemeToggle compact />
           </div>
           <p className="px-3 text-sm font-medium text-ink">{name}</p>
           <p className="px-3 text-xs text-slate-500">{role}</p>

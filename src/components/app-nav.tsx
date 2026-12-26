@@ -48,8 +48,8 @@ export function AppNav({
     ...(dashboard
       ? [{ href: "/dashboard", label: dashboardCopy.navLabel, icon: DashboardIcon }]
       : []),
-    ...items.slice(0, 3),
     ...(showPlanner ? [{ href: "/planner", label: plannerCopy.navLabel, icon: PlannerIcon }] : []),
+    ...items.slice(0, 3),
     items[3],
     ...(financials
       ? [
