@@ -10,29 +10,44 @@ import { roleLabel } from "@/lib/users-validation";
 export async function AppShell({
   children,
   wide = false,
+  planner = false,
 }: {
   children: ReactNode;
   wide?: boolean;
+  planner?: boolean;
 }) {
   const user = await requireUser();
   const frame = wide ? "mx-auto w-full max-w-6xl" : "mx-auto w-full max-w-5xl";
   return (
-    <div className="min-h-screen bg-[#f4f6f8] text-ink">
+    <div className={cn("min-h-screen text-ink", planner ? "bg-[#0b1020]" : "bg-[#f4f6f8]")}>
       <a href="#main-content" className="skip-link">
         Skip to content
       </a>
-      <div className="md:grid md:min-h-screen md:grid-cols-[248px_minmax(0,1fr)]">
+      <div
+        className={cn(
+          "md:grid md:grid-cols-[248px_minmax(0,1fr)]",
+          planner ? "md:h-screen md:min-h-0" : "md:min-h-screen",
+        )}
+      >
         <AppSidebar
           name={user.name}
           role={roleLabel(user.role)}
           showTeam={can(user, "manageTeam")}
           showFinancials={can(user, "viewFinancials")}
           showDashboard={can(user, "viewDashboard")}
+          showPlanner={can(user, "usePlanner")}
           homeHref={dashboardLandingPath(user.role)}
         />
-        <div className="min-w-0 max-w-full">
-          <TimerBar frameClass={frame} />
-          <main id="main-content" className={cn(frame, "min-w-0 overflow-x-clip px-4 py-6 sm:px-6 sm:py-8")}>
+        <div className={cn("min-w-0 max-w-full", planner && "flex min-h-0 flex-col md:h-screen")}>
+          <TimerBar frameClass={planner ? "w-full" : frame} />
+          <main
+            id="main-content"
+            className={
+              planner
+                ? "min-h-0 min-w-0 flex-1 overflow-hidden"
+                : cn(frame, "min-w-0 overflow-x-clip px-4 py-6 sm:px-6 sm:py-8")
+            }
+          >
             {children}
           </main>
         </div>
