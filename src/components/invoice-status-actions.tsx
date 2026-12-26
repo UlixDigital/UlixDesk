@@ -24,7 +24,7 @@ export function InvoiceStatusActions({
   const canReopen = status === "open" || status === "void" || zeroPaid;
   if (!canVoid && !canReopen) return null;
   return (
-    <section id="invoice-status-actions" className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <section id="invoice-status-actions" className="rounded-xl border border-slate-200 bg-surface p-4 shadow-sm">
       <h2 className="text-sm font-semibold text-ink">{invoiceCopy.status}</h2>
       {canVoid ? <p className="mt-1 text-xs leading-5 text-slate-500">{invoiceCopy.voidRules}</p> : null}
       {canReopen ? <p className="mt-1 text-xs leading-5 text-slate-500">{invoiceCopy.reopenRules}</p> : null}

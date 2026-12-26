@@ -80,7 +80,7 @@ export default async function PublicQuotationPage({ params }: { params: Promise<
           <dd>{formatInvoiceDate(utcDateKey(quotation.validUntil))}</dd>
         </div>
       </dl>
-      <div className="mt-6 overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <div className="mt-6 overflow-x-auto rounded-xl border border-slate-200 bg-surface">
         <table className="min-w-full text-sm">
           <thead className="bg-slate-50 text-left text-slate-600">
             <tr>

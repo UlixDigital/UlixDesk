@@ -16,7 +16,7 @@ export function WorkspaceCurrencyForm({ currency }: { currency: string }) {
   } satisfies CurrencyFormState);
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(16,27,45,0.05)] sm:p-6">
+    <section className="rounded-xl border border-slate-200 bg-surface p-4 shadow-[0_1px_2px_rgba(16,27,45,0.05)] sm:p-6">
       <h2 className="text-lg font-semibold text-ink">{rateCopy.workspaceTitle}</h2>
       <p className="mt-1 text-sm text-slate-600">{rateCopy.workspaceBody}</p>
       <form action={formAction} className="mt-4 space-y-4">

@@ -17,7 +17,7 @@ export async function AppShell({
   const user = await requireUser();
   const frame = wide ? "mx-auto w-full max-w-6xl" : "mx-auto w-full max-w-5xl";
   return (
-    <div className="min-h-screen bg-[#f4f6f8] text-ink">
+    <div className="min-h-screen bg-page text-ink">
       <a href="#main-content" className="skip-link">
         Skip to content
       </a>

@@ -30,12 +30,12 @@ export function ExtensionSignIns({
       </h2>
       <p className="mt-2 max-w-2xl text-sm text-slate-600">{extensionSessionCopy.sessionsIntro}</p>
       {sessions.length === 0 ? (
-        <div className="mt-4 rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
+        <div className="mt-4 rounded-xl border border-dashed border-slate-300 bg-surface px-6 py-12 text-center">
           <h3 className="text-lg font-semibold text-ink">{extensionSessionCopy.emptyTitle}</h3>
           <p className="mx-auto mt-2 max-w-md text-sm text-slate-600">{extensionSessionCopy.emptyBody}</p>
         </div>
       ) : (
-        <div className="mt-4 w-full max-w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(16,27,45,0.05)]">
+        <div className="mt-4 w-full max-w-full overflow-hidden rounded-xl border border-slate-200 bg-surface shadow-[0_1px_2px_rgba(16,27,45,0.05)]">
           <table className="w-full table-fixed text-left text-sm">
             <colgroup>
               <col style={{ width: "32%" }} />
@@ -122,7 +122,7 @@ function RevokeButton({ id, label }: { id: string; label: string }) {
         }}
       >
         <div
-          className="w-[min(28rem,calc(100vw-2rem))] rounded-xl bg-white p-6 text-left shadow-xl"
+          className="w-[min(28rem,calc(100vw-2rem))] rounded-xl bg-surface p-6 text-left shadow-xl"
           onClick={(event) => event.stopPropagation()}
         >
           <h2 id={titleId} className="text-lg font-semibold break-words text-ink">

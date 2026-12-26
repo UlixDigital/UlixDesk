@@ -40,7 +40,7 @@ export function InvoiceSendDialog({
           id="invoice-send-dialog"
           role="dialog"
           aria-labelledby="invoice-send-title"
-          className="mt-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+          className="mt-4 rounded-xl border border-slate-200 bg-surface p-4 shadow-sm"
         >
           <div className="flex items-start justify-between gap-3">
             <h2 id="invoice-send-title" className="text-sm font-semibold text-ink">

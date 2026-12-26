@@ -9,7 +9,7 @@ export default function DashboardError({
   reset: () => void;
 }) {
   return (
-    <div className="mx-auto max-w-lg rounded-xl border border-slate-200 bg-white px-6 py-12 text-center shadow-sm">
+    <div className="mx-auto max-w-lg rounded-xl border border-slate-200 bg-surface px-6 py-12 text-center shadow-sm">
       <h1 className="text-lg font-semibold text-ink">We could not load the dashboard</h1>
       <p className="mt-2 text-sm text-slate-600">
         Something went wrong while reading this week&apos;s time. Nothing was changed.

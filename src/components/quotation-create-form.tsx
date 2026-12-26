@@ -14,7 +14,7 @@ export function QuotationCreateForm({
 }) {
   const [state, action, pending] = useActionState(createQuotationAction, idle);
   return (
-    <form action={action} className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <form action={action} className="space-y-4 rounded-xl border border-slate-200 bg-surface p-5 shadow-sm">
       {state.error ? (
         <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
           {state.error}

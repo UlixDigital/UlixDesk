@@ -21,14 +21,14 @@ export function ClientProjects({
         ) : null}
       </div>
       {projects.length === 0 ? (
-        <div className="mt-4 rounded-xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center">
+        <div className="mt-4 rounded-xl border border-dashed border-slate-300 bg-surface px-6 py-10 text-center">
           <h3 className="text-base font-semibold text-ink">{empty.title}</h3>
           <p className="mx-auto mt-2 max-w-md text-sm text-slate-600">
             {empty.body}
           </p>
         </div>
       ) : (
-        <ul className="mt-4 divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(16,27,45,0.05)]">
+        <ul className="mt-4 divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-surface shadow-[0_1px_2px_rgba(16,27,45,0.05)]">
           {projects.map((project) => (
             <li
               key={project.id}

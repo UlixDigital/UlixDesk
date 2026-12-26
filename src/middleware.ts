@@ -51,5 +51,5 @@ export const config = {
   // Known Next static files and the current public files only. Do not skip
   // `/_next/image` or every image extension: the optimizer and a later route
   // with that extension must stay behind login.
-  matcher: ["/((?!_next/static|favicon\\.ico|icon\\.svg|ulix-logo\\.svg).*)"],
+  matcher: ["/((?!_next/static|favicon\\.ico|icon\\.svg|ulix-logo\\.svg|ulix-logo-on-dark\\.svg).*)"],
 };

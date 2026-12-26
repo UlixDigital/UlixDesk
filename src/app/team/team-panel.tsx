@@ -65,14 +65,14 @@ export function TeamPanel({
         </div>
       ) : null}
 
-      <form action={createAction} className="mt-6 grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-[1fr_1fr_10rem_auto] sm:items-end">
+      <form action={createAction} className="mt-6 grid gap-3 rounded-xl border border-slate-200 bg-surface p-4 shadow-sm sm:grid-cols-[1fr_1fr_10rem_auto] sm:items-end">
         <Field label={authCopy.nameLabel} name="name" defaultValue={created.name} autoComplete="name" />
         <Field label={authCopy.emailLabel} name="email" type="email" defaultValue={created.email} autoComplete="off" />
         <RoleSelect roles={roles} defaultValue={created.role} />
         <AddButton />
       </form>
 
-      <ul className="mt-6 divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <ul className="mt-6 divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-surface shadow-sm">
         {people.map((person) => (
           <li key={person.id} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
@@ -215,7 +215,7 @@ function DeactivateButton({ id, name }: { id: string; name: string }) {
         <span className="sr-only"> {name}</span>
       </button>
       <dialog ref={dialogRef} className="confirm-dialog" aria-labelledby={titleId}>
-        <form action={action} className="w-[min(100%,28rem)] rounded-xl bg-white p-6 shadow-xl">
+        <form action={action} className="w-[min(100%,28rem)] rounded-xl bg-surface p-6 shadow-xl">
           <input type="hidden" name="userId" value={id} readOnly />
           <input type="hidden" name="active" value="0" readOnly />
           <h2 id={titleId} className="text-lg font-semibold text-ink">

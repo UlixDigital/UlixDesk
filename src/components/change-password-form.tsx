@@ -37,7 +37,7 @@ export function ChangePasswordForm() {
           confirm: String(formData.get("confirm") ?? ""),
         });
       }}
-      className="mt-8 space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(16,27,45,0.05)] sm:p-6"
+      className="mt-8 space-y-4 rounded-xl border border-slate-200 bg-surface p-4 shadow-[0_1px_2px_rgba(16,27,45,0.05)] sm:p-6"
     >
       <h2 className="text-lg font-semibold text-ink">{authCopy.changePasswordTitle}</h2>
       <p className="text-sm text-slate-600">{authCopy.changePasswordIntro}</p>

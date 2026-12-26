@@ -1,21 +1,23 @@
 @import "../../src/styles/tokens.css";
 
 :root {
-  color-scheme: light;
-  --bg: var(--page);
-  --ink: var(--ink);
-  --muted: var(--slate-600);
-  --faint: var(--slate-500);
-  --line: var(--slate-200);
-  --primary: #1151b4;
-  --primary-hover: #1f108c;
-  --accent: #1f108c;
-  --focus: #1f108c;
-  --amber: #92400e;
-  --amber-bg: #fffbeb;
-  --rose: #be123c;
-  --rose-dark: #9f1239;
-  --card: #ffffff;
+  color-scheme: dark;
+  --bg: #1d2125;
+  --ink: #dee4ea;
+  --muted: #b6c2cf;
+  --faint: #9fadbc;
+  --line: #3d474f;
+  --primary: #1d6fe8;
+  --primary-hover: #1864d4;
+  --accent: #85b8ff;
+  --focus: #85b8ff;
+  --amber: #fcd34d;
+  --amber-bg: #3b2f1a;
+  --rose: #fb7185;
+  --rose-dark: #e11d48;
+  --card: #22272b;
+  --input: #1d2125;
+  --selected: #1c2b4a;
   font-family: "Segoe UI", system-ui, sans-serif;
 }
 
@@ -43,7 +45,7 @@ body {
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 12px;
-  box-shadow: 0 1px 2px rgba(16, 27, 45, 0.05);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 .shell {
@@ -142,7 +144,7 @@ textarea {
   width: 100%;
   border: 1px solid var(--slate-300);
   border-radius: 8px;
-  background: white;
+  background: var(--input);
   color: var(--ink);
   font: inherit;
   font-size: 14px;
@@ -197,18 +199,18 @@ button:focus-visible {
 }
 
 .secondary {
-  background: white;
+  background: var(--card);
   color: var(--ink);
   box-shadow: inset 0 0 0 1px var(--slate-300);
 }
 
 .danger {
-  background: var(--rose);
+  background: #be123c;
   color: white;
 }
 
 .danger:hover:not(:disabled) {
-  background: var(--rose-dark);
+  background: #9f1239;
 }
 
 .status,
@@ -305,7 +307,7 @@ button:focus-visible {
 }
 
 .todo-option[aria-selected="true"] {
-  background: #eef3ff;
+  background: var(--selected);
   font-weight: 600;
 }
 

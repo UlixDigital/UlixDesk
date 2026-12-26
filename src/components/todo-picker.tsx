@@ -94,7 +94,7 @@ export function TodoPicker({
         id={listId}
         role="listbox"
         aria-label={todoCopy.pickerMine}
-        className="mt-1 max-h-40 overflow-auto rounded-lg border border-slate-200 bg-white"
+        className="mt-1 max-h-40 overflow-auto rounded-lg border border-slate-200 bg-surface"
       >
         <li>
           <PickerButton selected={todoId === ""} onClick={() => onTodoId("")}>

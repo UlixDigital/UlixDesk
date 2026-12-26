@@ -107,14 +107,14 @@ export default async function QuotationsPage({ searchParams }: { searchParams: P
       </form>
 
       {quotations.length === 0 ? (
-        <div className="mt-8 rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
+        <div className="mt-8 rounded-xl border border-dashed border-slate-300 bg-surface px-6 py-12 text-center">
           <h2 className="text-lg font-semibold text-ink">
             {filtered ? quotationCopy.filterEmpty : quotationCopy.emptyTitle}
           </h2>
           <p className="mt-2 text-sm text-slate-600">{filtered ? "" : quotationCopy.emptyBody}</p>
         </div>
       ) : (
-        <div className="mt-6 overflow-x-auto rounded-xl border border-slate-200 bg-white">
+        <div className="mt-6 overflow-x-auto rounded-xl border border-slate-200 bg-surface">
           <table className="min-w-full text-sm">
             <thead className="bg-slate-50 text-left text-slate-600">
               <tr>

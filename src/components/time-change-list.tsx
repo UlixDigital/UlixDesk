@@ -30,7 +30,7 @@ export function TimeChangeList({
 }) {
   if (items.length === 0) {
     return (
-      <div className="mt-4 rounded-xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
+      <div className="mt-4 rounded-xl border border-dashed border-slate-300 bg-surface px-6 py-16 text-center">
         <h2 className="text-lg font-semibold text-ink">
           {filtered ? timeChangeCopy.emptyFiltered : timeChangeCopy.empty}
         </h2>
@@ -54,7 +54,7 @@ export function TimeChangeList({
   return (
     <div className="mt-4">
       <p className="text-sm text-slate-600">{showingChangesLabel(start, end, total)}</p>
-      <ol className="mt-3 divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(16,27,45,0.05)]">
+      <ol className="mt-3 divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-surface shadow-[0_1px_2px_rgba(16,27,45,0.05)]">
         {items.map((item) => (
           <li
             key={item.id}

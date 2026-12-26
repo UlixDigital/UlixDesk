@@ -16,7 +16,7 @@ export function ExtensionDownloadCard({
     <section
       id="chrome-extension"
       aria-labelledby="chrome-extension-heading"
-      className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(16,27,45,0.05)] sm:p-6"
+      className="space-y-4 rounded-xl border border-slate-200 bg-surface p-4 shadow-[0_1px_2px_rgba(16,27,45,0.05)] sm:p-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 space-y-2">

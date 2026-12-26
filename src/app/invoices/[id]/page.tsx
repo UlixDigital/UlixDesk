@@ -133,7 +133,7 @@ export default async function InvoiceDetailPage({ params, searchParams }: PagePr
       </div>
 
       {showPayments ? (
-        <dl id="invoice-balance" className="mt-4 grid gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm sm:grid-cols-2">
+        <dl id="invoice-balance" className="mt-4 grid gap-3 rounded-xl border border-slate-200 bg-surface p-4 text-sm sm:grid-cols-2">
           <div>
             <dt className="text-slate-500">{invoiceCopy.paid}</dt>
             <dd id="invoice-paid" className="text-base font-semibold text-ink">
@@ -216,7 +216,7 @@ export default async function InvoiceDetailPage({ params, searchParams }: PagePr
 
       {invoice.status === "draft" ? (
         <div className="mt-6 space-y-6">
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+          <div className="rounded-xl border border-slate-200 bg-surface p-4 shadow-sm sm:p-6">
             <InvoiceDraftForm
               invoiceId={invoice.id}
               currency={invoice.currency}
@@ -471,7 +471,7 @@ function IssuedInvoice({
               : invoiceCopy.readOnly}
       </p>
       {poNumber ? <p className="text-sm text-slate-700">PO {poNumber}</p> : null}
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-surface">
         <table className="min-w-full text-sm">
           <thead className="bg-slate-50 text-left text-slate-600">
             <tr>

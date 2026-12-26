@@ -74,7 +74,7 @@ export function AccessTokenSettings({
 
       <form
         action={formAction}
-        className="mt-6 space-y-5 rounded-xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(16,27,45,0.05)] sm:p-6"
+        className="mt-6 space-y-5 rounded-xl border border-slate-200 bg-surface p-4 shadow-[0_1px_2px_rgba(16,27,45,0.05)] sm:p-6"
         noValidate
         onSubmit={(event) => submitWithoutFormReset(event, formAction)}
       >
@@ -137,7 +137,7 @@ export function AccessTokenSettings({
           {tokenCopy.listTitle}
         </h2>
         {tokens.length === 0 ? (
-          <div className="mt-4 rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
+          <div className="mt-4 rounded-xl border border-dashed border-slate-300 bg-surface px-6 py-12 text-center">
             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-50 text-accent">
               <KeyIcon className="h-6 w-6" />
             </span>
@@ -149,7 +149,7 @@ export function AccessTokenSettings({
             </p>
           </div>
         ) : (
-          <div className="mt-4 w-full max-w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(16,27,45,0.05)]">
+          <div className="mt-4 w-full max-w-full overflow-hidden rounded-xl border border-slate-200 bg-surface shadow-[0_1px_2px_rgba(16,27,45,0.05)]">
             <table className="w-full table-fixed text-left text-sm">
               <colgroup>
                 <col style={{ width: "30%" }} />
@@ -304,7 +304,7 @@ function RevokeButton({ id, name }: { id: string; name: string }) {
         }}
       >
         <div
-          className="w-[min(28rem,calc(100vw-2rem))] rounded-xl bg-white p-6 text-left shadow-xl"
+          className="w-[min(28rem,calc(100vw-2rem))] rounded-xl bg-surface p-6 text-left shadow-xl"
           onClick={(event) => event.stopPropagation()}
         >
           <h2 id={titleId} className="text-lg font-semibold break-words text-ink">

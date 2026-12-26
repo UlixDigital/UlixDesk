@@ -27,7 +27,7 @@ export function BudgetProgressView({ progress }: { progress: BudgetProgress }) {
         </p>
         <p className="text-sm font-semibold tabular-nums text-ink">{figures.percentLabel}</p>
       </div>
-      <div className="mt-2 h-2 overflow-hidden rounded-full bg-white" aria-hidden="true">
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface" aria-hidden="true">
         <div className={`h-full rounded-full ${tone}`} style={{ width: `${width}%` }} />
       </div>
       <p className="mt-2 text-sm text-slate-600">

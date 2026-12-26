@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function ExtensionHelpPage() {
   return (
-    <div className="min-h-screen bg-[#f4f6f8] text-ink">
+    <div className="min-h-screen bg-page text-ink">
       <a href="#extension-guide" className="skip-link">
         Skip to content
       </a>

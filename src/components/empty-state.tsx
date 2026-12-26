@@ -94,7 +94,7 @@ function Shell({
   children: ReactNode;
 }) {
   return (
-    <div className="mt-4 rounded-xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
+    <div className="mt-4 rounded-xl border border-dashed border-slate-300 bg-surface px-6 py-16 text-center">
       <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-50 text-accent">
         {icon}
       </div>

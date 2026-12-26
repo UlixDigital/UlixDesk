@@ -122,7 +122,7 @@ export default async function BudgetsReportPage({
       {report.rows.length === 0 ? (
         <p className="mt-6 text-sm text-slate-600">{filtered ? budgetCopy.emptyFiltered : budgetCopy.empty}</p>
       ) : (
-        <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-white">
+        <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-surface">
           <table className="min-w-full text-left text-sm">
             <thead className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
               <tr>

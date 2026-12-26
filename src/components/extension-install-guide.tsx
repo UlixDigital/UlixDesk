@@ -15,7 +15,7 @@ export function ExtensionInstallGuide() {
               {index + 1}. {step.title}
             </h2>
             <p className="leading-7 text-slate-600">{step.body}</p>
-            <figure className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <figure className="overflow-hidden rounded-xl border border-slate-200 bg-surface">
               <ExtensionGuideFigure name={step.figure} />
             </figure>
           </li>
@@ -24,7 +24,7 @@ export function ExtensionInstallGuide() {
       <section className="space-y-3">
         <h2 className="text-xl font-semibold text-ink">{extensionInstallGuide.update.title}</h2>
         <p className="leading-7 text-slate-600">{extensionInstallGuide.update.body}</p>
-        <figure className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <figure className="overflow-hidden rounded-xl border border-slate-200 bg-surface">
           <ExtensionGuideFigure name={extensionInstallGuide.update.figure} />
         </figure>
       </section>
@@ -34,7 +34,7 @@ export function ExtensionInstallGuide() {
           <div key={item.id} className="space-y-3">
             <h3 className="text-lg font-semibold text-ink">{item.title}</h3>
             <p className="leading-7 text-slate-600">{item.body}</p>
-            <figure className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <figure className="overflow-hidden rounded-xl border border-slate-200 bg-surface">
               <ExtensionGuideFigure name={item.figure} />
             </figure>
           </div>

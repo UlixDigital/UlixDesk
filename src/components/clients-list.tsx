@@ -23,7 +23,7 @@ export function ClientsList({
 }) {
   return (
     <section aria-label={archived ? "Archived clients" : "Active clients"}>
-      <ul className="mt-4 divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(16,27,45,0.05)]">
+      <ul className="mt-4 divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-surface shadow-[0_1px_2px_rgba(16,27,45,0.05)]">
         {clients.map((client) => (
           <li
             key={client.id}

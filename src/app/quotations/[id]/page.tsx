@@ -195,7 +195,7 @@ function QuotationReadOnly({
           <dd>{formatInvoiceDate(quotationDateKey(quotation.validUntil))}</dd>
         </div>
       </dl>
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-surface">
         <table className="min-w-full text-sm">
           <thead className="bg-slate-50 text-left text-slate-600">
             <tr>
