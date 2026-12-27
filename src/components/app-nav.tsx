@@ -47,7 +47,6 @@ function NavLink({
     <Link
       href={item.href}
       aria-current={current ? "page" : undefined}
-      aria-label={item.label}
       title={item.label}
       onClick={onNavigate}
       className={cn(
