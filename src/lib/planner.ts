@@ -8,6 +8,8 @@ import {
 } from "@/lib/planner-access";
 import { PLANNER_DEFAULT_BACKGROUND } from "@/lib/planner-backgrounds";
 import { PLANNER_LIST_TITLE_MAX, plannerCopy } from "@/lib/planner-copy";
+import { GMAIL_SOURCE } from "@/lib/planner-gmail-config";
+import { gmailAccountDomain } from "@/lib/planner-gmail-query";
 import {
   validateBackground,
   validateBoardTitle,
@@ -71,6 +73,13 @@ export type PlannerInboxRecord = {
   projectName: string | null;
   shortDescription: string | null;
   position: number;
+  source: string | null;
+  externalId: string | null;
+  sender: string | null;
+  receivedAt: Date | null;
+  externalUrl: string | null;
+  accountEmail: string | null;
+  accountDomain: string | null;
 };
 
 const boardAccessInclude = {
@@ -683,7 +692,25 @@ export async function listPlannerInbox(actor: PlannerActor): Promise<PlannerInbo
     orderBy: { position: "asc" },
     include: { project: { select: { name: true } } },
   });
-  return rows.map((row) => ({
+  return rows.map((row) => toInbox(row));
+}
+
+function toInbox(row: {
+  id: string;
+  title: string;
+  headline: string | null;
+  projectId: string | null;
+  shortDescription: string | null;
+  position: number;
+  source: string | null;
+  externalId: string | null;
+  sender: string | null;
+  receivedAt: Date | null;
+  externalUrl: string | null;
+  accountEmail: string | null;
+  project: { name: string } | null;
+}): PlannerInboxRecord {
+  return {
     id: row.id,
     title: row.title,
     headline: displayHeadline(row.headline, row.project?.name ?? null),
@@ -691,7 +718,14 @@ export async function listPlannerInbox(actor: PlannerActor): Promise<PlannerInbo
     projectName: row.project?.name ?? null,
     shortDescription: row.shortDescription,
     position: row.position,
-  }));
+    source: row.source,
+    externalId: row.externalId,
+    sender: row.sender,
+    receivedAt: row.receivedAt,
+    externalUrl: row.externalUrl,
+    accountEmail: row.accountEmail,
+    accountDomain: row.accountEmail ? gmailAccountDomain(row.accountEmail) : null,
+  };
 }
 
 async function loadOwnInboxItem(actor: PlannerActor, itemId: string) {
@@ -726,6 +760,13 @@ export async function createPlannerInboxItem(input: {
       projectName: created.project?.name ?? null,
       shortDescription: created.shortDescription,
       position: created.position,
+      source: created.source,
+      externalId: created.externalId,
+      sender: created.sender,
+      receivedAt: created.receivedAt,
+      externalUrl: created.externalUrl,
+      accountEmail: created.accountEmail,
+      accountDomain: created.accountEmail ? gmailAccountDomain(created.accountEmail) : null,
     },
   };
 }
@@ -758,6 +799,13 @@ export async function updatePlannerInboxItem(input: {
       projectName: updated.project?.name ?? null,
       shortDescription: updated.shortDescription,
       position: updated.position,
+      source: updated.source,
+      externalId: updated.externalId,
+      sender: updated.sender,
+      receivedAt: updated.receivedAt,
+      externalUrl: updated.externalUrl,
+      accountEmail: updated.accountEmail,
+      accountDomain: updated.accountEmail ? gmailAccountDomain(updated.accountEmail) : null,
     },
   };
 }
@@ -768,6 +816,23 @@ export async function deletePlannerInboxItem(input: {
 }): Promise<PlannerResult<{ itemId: string }>> {
   const item = await loadOwnInboxItem(input.actor, input.itemId);
   if (!item) return { ok: false, error: plannerCopy.inboxDenied };
+  if (item.source === GMAIL_SOURCE && item.externalId) {
+    await prisma.plannerInboxDismissed.upsert({
+      where: {
+        userId_source_externalId: {
+          userId: input.actor.id,
+          source: item.source,
+          externalId: item.externalId,
+        },
+      },
+      update: {},
+      create: {
+        userId: input.actor.id,
+        source: item.source,
+        externalId: item.externalId,
+      },
+    });
+  }
   await prisma.plannerInboxItem.delete({ where: { id: item.id } });
   return { ok: true, itemId: item.id };
 }
@@ -799,6 +864,23 @@ export async function movePlannerInboxItemToList(input: {
       include: { project: { select: { name: true } } },
     });
     await tx.plannerInboxItem.delete({ where: { id: owned.id } });
+    if (owned.source === GMAIL_SOURCE && owned.externalId) {
+      await tx.plannerInboxDismissed.upsert({
+        where: {
+          userId_source_externalId: {
+            userId: input.actor.id,
+            source: owned.source,
+            externalId: owned.externalId,
+          },
+        },
+        update: {},
+        create: {
+          userId: input.actor.id,
+          source: owned.source,
+          externalId: owned.externalId,
+        },
+      });
+    }
     return card;
   });
   if (!created) return { ok: false, error: plannerCopy.inboxDenied };

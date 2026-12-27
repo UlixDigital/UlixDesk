@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { PlannerWorkspace } from "@/components/planner/planner-workspace";
-import { serializeBoard } from "@/app/planner/load";
+import { loadPlannerGmailState, serializeBoard, serializeInbox } from "@/app/planner/load";
 import { requireUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import {
@@ -14,17 +14,29 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export default async function PlannerPage() {
+export default async function PlannerPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ gmail?: string; gmailSetup?: string }>;
+}) {
   const user = await requireUser();
   if (!can(user, "usePlanner")) redirect("/clients");
+  const params = await searchParams;
   const boardId = await defaultPlannerBoardId(user);
-  if (boardId) redirect(`/planner/${boardId}`);
-  const [boards, recent, inbox, projects, invitees] = await Promise.all([
+  if (boardId) {
+    const next = new URLSearchParams();
+    if (params.gmail) next.set("gmail", params.gmail);
+    if (params.gmailSetup) next.set("gmailSetup", params.gmailSetup);
+    const query = next.toString();
+    redirect(query ? `/planner/${boardId}?${query}` : `/planner/${boardId}`);
+  }
+  const [boards, recent, inbox, projects, invitees, gmail] = await Promise.all([
     listPlannerBoards(user),
     listRecentPlannerBoards(user),
     listPlannerInbox(user),
     listPlannerProjects(),
     listPlannerInvitees(user),
+    loadPlannerGmailState(user, params.gmailSetup),
   ]);
   return (
     <PlannerWorkspace
@@ -32,9 +44,12 @@ export default async function PlannerPage() {
       board={null}
       boards={boards.map(serializeBoard)}
       recent={recent.map(serializeBoard)}
-      inbox={inbox}
+      inbox={inbox.map(serializeInbox)}
       projects={projects}
       invitees={invitees}
+      gmailConfigured={gmail.gmailConfigured}
+      gmailAccounts={gmail.gmailAccounts}
+      gmailNotice={params.gmail ?? null}
     />
   );
 }

@@ -45,6 +45,8 @@ model User {
   plannerBoardViews    PlannerBoardView[]
   plannerCardsCreated  PlannerCard[] @relation("PlannerCardAuthor")
   plannerInboxItems    PlannerInboxItem[]
+  plannerGmailAccounts PlannerGmailAccount[]
+  plannerInboxDismissed PlannerInboxDismissed[]
 
   @@index([role])
   @@index([deactivatedAt])
@@ -788,6 +790,8 @@ model PlannerCard {
 
 /// A personal Planner inbox card. Rows are scoped to `userId`. No other user,
 /// including owners and admins, can read or change another person's inbox.
+/// Manual cards leave Gmail fields null. Synced Gmail rows set `source` to
+/// GMAIL and `externalId` to the Gmail message id.
 model PlannerInboxItem {
   id               String   @id @default(cuid())
   userId           String
@@ -798,10 +802,62 @@ model PlannerInboxItem {
   project          Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
   shortDescription String?
   position         Int
+  /// Null for a manual card. `GMAIL` for a synced message.
+  source           String?
+  externalId       String?
+  gmailAccountId   String?
+  gmailAccount     PlannerGmailAccount? @relation(fields: [gmailAccountId], references: [id], onDelete: SetNull)
+  sender           String?
+  receivedAt       DateTime?
+  externalUrl      String?
+  accountEmail     String?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
+  @@unique([userId, source, externalId])
   @@index([userId, position])
   @@index([projectId])
+  @@index([gmailAccountId])
+}
+
+/// A Gmail account connected by one workspace member. Tokens are AES-256-GCM
+/// ciphertext. Owners and admins cannot read another member's row.
+model PlannerGmailAccount {
+  id                  String    @id @default(cuid())
+  userId              String
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email               String
+  accessTokenCipher   String
+  accessTokenNonce    String
+  refreshTokenCipher  String
+  refreshTokenNonce   String
+  tokenExpiresAt      DateTime?
+  /// PRIMARY, STARRED, or LABEL.
+  filterMode          String    @default("PRIMARY")
+  filterLabel         String?
+  /// CONNECTED or NEEDS_RECONNECT.
+  status              String    @default("CONNECTED")
+  lastSyncedAt        DateTime?
+  lastError           String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  inboxItems          PlannerInboxItem[]
+
+  @@unique([userId, email])
+  @@index([userId])
+}
+
+/// A Gmail message the member dismissed or moved onto a board. Future syncs
+/// skip the same `(userId, source, externalId)`.
+model PlannerInboxDismissed {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  source     String
+  externalId String
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, source, externalId])
+  @@index([userId])
 }
 
