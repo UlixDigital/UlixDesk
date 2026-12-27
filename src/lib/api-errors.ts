@@ -32,6 +32,7 @@ export const apiCodes = {
   FORBIDDEN: "FORBIDDEN",
   DESK_INVALID: "DESK_INVALID",
   DESK_NOT_FOUND: "DESK_NOT_FOUND",
+  PLANNER_NOT_FOUND: "PLANNER_NOT_FOUND",
 } as const;
 
 export type ApiErrorCode = (typeof apiCodes)[keyof typeof apiCodes];

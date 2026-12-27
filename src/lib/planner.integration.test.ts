@@ -20,6 +20,7 @@ import {
   removePlannerBoardMember,
   renamePlannerList,
   updatePlannerBoard,
+  setPlannerCardCompleted,
   updatePlannerCard,
   updatePlannerInboxItem,
 } from "@/lib/planner";
@@ -285,5 +286,56 @@ describe("lists and cards", () => {
       shortDescription: "Shown on the card",
     });
     expect(updated.ok).toBe(true);
+  });
+
+  it("toggles card completion for board members and rejects outsiders", async () => {
+    const { owner, admin, member, other } = await roles();
+    const board = await createPlannerBoard({ actor: member, title: "Done board" });
+    expect(board.ok).toBe(true);
+    if (!board.ok) return;
+    const list = await createPlannerList({ actor: member, boardId: board.board.id, title: "Doing" });
+    expect(list.ok).toBe(true);
+    if (!list.ok) return;
+    const created = await createPlannerCard({ actor: member, listId: list.list.id, title: "Ship it" });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    expect(created.card.completed).toBe(false);
+
+    const completed = await setPlannerCardCompleted({
+      actor: member,
+      cardId: created.card.id,
+      completed: true,
+    });
+    expect(completed.ok).toBe(true);
+    if (!completed.ok) return;
+    expect(completed.card.completed).toBe(true);
+    const stored = await prisma.plannerCard.findUniqueOrThrow({ where: { id: created.card.id } });
+    expect(stored.completed).toBe(true);
+    expect(stored.completedAt).toBeInstanceOf(Date);
+
+    const detail = await getPlannerBoard(member, board.board.id);
+    expect(detail?.lists[0]?.cards[0]?.completed).toBe(true);
+
+    for (const actor of [other, admin, owner]) {
+      const denied = await setPlannerCardCompleted({
+        actor,
+        cardId: created.card.id,
+        completed: false,
+      });
+      expect(denied.ok).toBe(false);
+    }
+    expect((await prisma.plannerCard.findUniqueOrThrow({ where: { id: created.card.id } })).completed).toBe(true);
+
+    const unmarked = await setPlannerCardCompleted({
+      actor: member,
+      cardId: created.card.id,
+      completed: false,
+    });
+    expect(unmarked.ok).toBe(true);
+    if (!unmarked.ok) return;
+    expect(unmarked.card.completed).toBe(false);
+    const cleared = await prisma.plannerCard.findUniqueOrThrow({ where: { id: created.card.id } });
+    expect(cleared.completed).toBe(false);
+    expect(cleared.completedAt).toBeNull();
   });
 });
