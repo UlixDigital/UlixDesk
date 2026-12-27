@@ -180,6 +180,31 @@ export function MoonIcon(props: IconProps) {
   );
 }
 
+export function DeskIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M5.25 6.75h13.5A1.5 1.5 0 0 1 20.25 8.25v8.25a1.5 1.5 0 0 1-1.5 1.5H9.3L5.25 21v-3H5.25a1.5 1.5 0 0 1-1.5-1.5V8.25a1.5 1.5 0 0 1 1.5-1.5Z"
+      />
+      <path strokeLinecap="round" d="M8.25 11.25h7.5M8.25 14.25h4.5" />
+    </svg>
+  );
+}
+
+export function PaperclipIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="m15.75 8.25-6.22 6.22a2.25 2.25 0 0 0 3.18 3.18l7.06-7.06a3.75 3.75 0 0 0-5.3-5.3L7.1 12.66a5.25 5.25 0 0 0 7.42 7.42l5.48-5.48"
+      />
+    </svg>
+  );
+}
+
 export function HistoryIcon(props: IconProps) {
   return (
     <svg {...base(props)}>

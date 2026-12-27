@@ -17,6 +17,7 @@ export function AppSidebar({
   showFinancials,
   showDashboard,
   showPlanner = true,
+  roleKey,
   homeHref = "/clients",
 }: {
   name: string;
@@ -25,6 +26,7 @@ export function AppSidebar({
   showFinancials?: boolean;
   showDashboard?: boolean;
   showPlanner?: boolean;
+  roleKey?: string;
   homeHref?: string;
 }) {
   const pathname = usePathname();
@@ -89,6 +91,7 @@ export function AppSidebar({
         className={open ? "flex flex-col md:flex-1" : "hidden md:flex md:flex-1 md:flex-col"}
       >
         <AppNav
+          role={roleKey}
           showTeam={showTeam}
           showFinancials={showFinancials}
           showDashboard={showDashboard}
