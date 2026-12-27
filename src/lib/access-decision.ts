@@ -92,7 +92,8 @@ export function isTokenApiPath(pathname: string) {
     pathname === "/api/timer/heartbeat" ||
     pathname === "/api/extension/session" ||
     pathname === "/api/extension/session/refresh" ||
-    pathname === "/api/extension/session/revoke"
+    pathname === "/api/extension/session/revoke" ||
+    /^\/api\/planner\/cards\/[^/]+\/complete$/.test(pathname)
   );
 }
 

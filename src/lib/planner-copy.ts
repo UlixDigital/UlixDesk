@@ -98,4 +98,6 @@ export const plannerCopy = {
   listMenu: "List actions",
   cardMenu: "Card actions",
   close: "Close",
+  markComplete: "Mark card complete",
+  markIncomplete: "Mark card incomplete",
 } as const;

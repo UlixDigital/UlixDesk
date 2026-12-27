@@ -30,6 +30,7 @@ export const apiCodes = {
   TODO_UNAVAILABLE: "TODO_UNAVAILABLE",
   TODO_INVALID: "TODO_INVALID",
   FORBIDDEN: "FORBIDDEN",
+  PLANNER_NOT_FOUND: "PLANNER_NOT_FOUND",
 } as const;
 
 export type ApiErrorCode = (typeof apiCodes)[keyof typeof apiCodes];

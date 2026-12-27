@@ -35,6 +35,7 @@ export type PlannerCardRecord = {
   projectName: string | null;
   shortDescription: string | null;
   position: number;
+  completed: boolean;
 };
 
 export type PlannerListRecord = {
@@ -165,6 +166,7 @@ function toCard(row: {
   projectId: string | null;
   shortDescription: string | null;
   position: number;
+  completed: boolean;
   project: { name: string } | null;
 }): PlannerCardRecord {
   return {
@@ -176,6 +178,7 @@ function toCard(row: {
     projectName: row.project?.name ?? null,
     shortDescription: row.shortDescription,
     position: row.position,
+    completed: row.completed,
   };
 }
 
@@ -628,6 +631,29 @@ export async function updatePlannerCard(input: {
       where: { id: card.id },
       include: { project: { select: { name: true } } },
     });
+  });
+  return { ok: true, card: toCard(updated) };
+}
+
+export async function setPlannerCardCompleted(input: {
+  actor: PlannerActor;
+  cardId: string;
+  completed: boolean;
+}): Promise<PlannerResult<{ card: PlannerCardRecord }>> {
+  const card = await prisma.plannerCard.findUnique({
+    where: { id: input.cardId },
+    include: { list: true },
+  });
+  if (!card || card.archivedAt || card.list.archivedAt) return { ok: false, error: plannerCopy.notFound };
+  const access = await requireBoardAccess(input.actor, card.list.boardId);
+  if (!access.ok) return access;
+  const updated = await prisma.plannerCard.update({
+    where: { id: card.id },
+    data: {
+      completed: input.completed,
+      completedAt: input.completed ? new Date() : null,
+    },
+    include: { project: { select: { name: true } } },
   });
   return { ok: true, card: toCard(updated) };
 }
