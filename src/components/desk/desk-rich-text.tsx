@@ -28,17 +28,19 @@ export function DeskRichTextEditor({
 
   useEffect(() => {
     if (!ref.current) return;
+    if (document.activeElement === ref.current) return;
     if (ref.current.innerHTML !== value) ref.current.innerHTML = value;
   }, [value]);
 
-  function emit() {
-    onChange(sanitizeDeskHtml(ref.current?.innerHTML ?? ""));
+  function emit(sanitize: boolean) {
+    const html = ref.current?.innerHTML ?? "";
+    onChange(sanitize ? sanitizeDeskHtml(html) : html);
   }
 
   function run(command: string, arg?: string) {
     ref.current?.focus();
     document.execCommand(command, false, arg);
-    emit();
+    emit(true);
   }
 
   function addLink() {
@@ -55,6 +57,7 @@ export function DeskRichTextEditor({
             key={tool.label}
             type="button"
             className="rounded-md px-2 py-1 text-xs font-medium text-slate-600 hover:bg-primary-50 hover:text-accent"
+            onMouseDown={(event) => event.preventDefault()}
             onClick={() => run(tool.command, "value" in tool ? tool.value : undefined)}
           >
             {tool.label}
@@ -63,6 +66,7 @@ export function DeskRichTextEditor({
         <button
           type="button"
           className="rounded-md px-2 py-1 text-xs font-medium text-slate-600 hover:bg-primary-50 hover:text-accent"
+          onMouseDown={(event) => event.preventDefault()}
           onClick={addLink}
         >
           Link
@@ -74,9 +78,9 @@ export function DeskRichTextEditor({
         aria-label={deskCopy.detailsLabel}
         aria-multiline="true"
         contentEditable
-        className="min-h-36 px-3 py-2 text-sm text-ink outline-none"
-        onInput={emit}
-        onBlur={emit}
+        className="min-h-20 px-3 py-2 text-sm text-ink outline-none"
+        onInput={() => emit(false)}
+        onBlur={() => emit(true)}
       />
     </div>
   );

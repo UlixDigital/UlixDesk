@@ -66,7 +66,7 @@ export function DeskCreateForm({ defaultEmail }: { defaultEmail: string }) {
   }
 
   return (
-    <form onSubmit={onSubmit} className="mt-6 space-y-5 rounded-xl border border-slate-200 bg-surface p-5">
+    <form onSubmit={onSubmit} className="mt-4 space-y-2.5 rounded-xl border border-slate-200 bg-surface p-4">
       {error ? (
         <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">
           {error}
@@ -106,30 +106,32 @@ export function DeskCreateForm({ defaultEmail }: { defaultEmail: string }) {
           <DeskRichTextEditor value={detailsHtml} onChange={setDetailsHtml} />
         </div>
       </div>
-      <label className="block text-sm font-medium text-ink">
-        {deskCopy.dueDateLabel}
-        <input
-          type="date"
-          className={`${ui.input} mt-1`}
-          value={dueDate}
-          onChange={(event) => setDueDate(event.target.value)}
-        />
-      </label>
-      <label className="block text-sm font-medium text-ink">
-        {deskCopy.urgencyLabel}
-        <select
-          className={`${ui.select} mt-1`}
-          value={urgency}
-          onChange={(event) => setUrgency(event.target.value)}
-        >
-          <option value="">None</option>
-          {DESK_TICKET_URGENCIES.map((value) => (
-            <option key={value} value={value}>
-              {deskUrgencyMeta[value].label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block text-sm font-medium text-ink">
+          {deskCopy.dueDateLabel}
+          <input
+            type="date"
+            className={`${ui.input} mt-1`}
+            value={dueDate}
+            onChange={(event) => setDueDate(event.target.value)}
+          />
+        </label>
+        <label className="block text-sm font-medium text-ink">
+          {deskCopy.urgencyLabel}
+          <select
+            className={`${ui.select} mt-1`}
+            value={urgency}
+            onChange={(event) => setUrgency(event.target.value)}
+          >
+            <option value="">None</option>
+            {DESK_TICKET_URGENCIES.map((value) => (
+              <option key={value} value={value}>
+                {deskUrgencyMeta[value].label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
       <div>
         <p className="text-sm font-medium text-ink">{deskCopy.attachmentLabel}</p>
         <div className="mt-1">

@@ -34,7 +34,7 @@ export function DeskDropzone({
   return (
     <div>
       <div
-        className={`rounded-xl border border-dashed px-4 py-6 text-center ${
+        className={`rounded-xl border border-dashed px-4 py-4 text-center ${
           dragOver ? "border-accent bg-primary-50" : "border-slate-300 bg-surface"
         }`}
         onDragOver={(event) => {
