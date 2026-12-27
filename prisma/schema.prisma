@@ -780,6 +780,8 @@ model PlannerCard {
   createdById      String
   createdBy        User      @relation("PlannerCardAuthor", fields: [createdById], references: [id], onDelete: Restrict)
   archivedAt       DateTime?
+  completed        Boolean   @default(false)
+  completedAt      DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 

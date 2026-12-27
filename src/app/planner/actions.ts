@@ -19,6 +19,7 @@ import {
   removePlannerBoardMember,
   renamePlannerList,
   updatePlannerBoard,
+  setPlannerCardCompleted,
   updatePlannerCard,
   updatePlannerInboxItem,
 } from "@/lib/planner";
@@ -188,6 +189,18 @@ export async function moveCardAction(
   if (!gate.ok) return { error: gate.error, notice: null };
   const moved = await movePlannerCard({ actor: gate.user, cardId, toListId, toIndex });
   if (!moved.ok) return { error: moved.error, notice: null };
+  refreshPlanner();
+  return { error: null, notice: null };
+}
+
+export async function setCardCompleteAction(
+  cardId: string,
+  completed: boolean,
+): Promise<PlannerActionState> {
+  const gate = await actor();
+  if (!gate.ok) return { error: gate.error, notice: null };
+  const updated = await setPlannerCardCompleted({ actor: gate.user, cardId, completed });
+  if (!updated.ok) return { error: updated.error, notice: null };
   refreshPlanner();
   return { error: null, notice: null };
 }

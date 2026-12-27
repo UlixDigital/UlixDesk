@@ -18,6 +18,7 @@ import {
   removeMemberAction,
   renameListAction,
   updateBoardAction,
+  setCardCompleteAction,
   updateCardAction,
   updateInboxItemAction,
   disconnectGmailAccountAction,
@@ -188,6 +189,7 @@ export function PlannerWorkspace({
             invitees={invitees}
             projects={projects}
             onRun={run}
+            onError={setError}
             onCreateBoard={() => setSwitchOpen(true)}
           />
         ) : null}
@@ -401,7 +403,7 @@ function InboxPane({
         </div>
       </div>
       {gmailNotice === "connected" ? (
-        <p className="mx-4 mb-2 text-sm text-[var(--planner-muted)]">{plannerCopy.gmailConnected}</p>
+        <p className="mx-4 mt-2 mb-2 text-sm text-[var(--planner-muted)]">{plannerCopy.gmailConnected}</p>
       ) : null}
       {gmailNotice === "error" ? (
         <p className="mx-4 mb-2 text-sm text-rose-400" role="alert">
@@ -742,6 +744,7 @@ function BoardPane({
   invitees,
   projects,
   onRun,
+  onError,
   onCreateBoard,
 }: {
   board: BoardView | null;
@@ -749,13 +752,36 @@ function BoardPane({
   invitees: PlannerMemberOption[];
   projects: PlannerProjectOption[];
   onRun: (action: () => Promise<{ error: string | null; boardId?: string }>) => Promise<unknown>;
+  onError: (error: string | null) => void;
   onCreateBoard: () => void;
 }) {
   const [addingList, setAddingList] = useState(false);
   const [listDraft, setListDraft] = useState<ListDraft>(emptyListDraft);
   const [shareOpen, setShareOpen] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
+  const [lists, setLists] = useState(board?.lists ?? []);
   const isCreator = board?.createdById === userId;
+
+  useEffect(() => {
+    setLists(board?.lists ?? []);
+  }, [board]);
+
+  async function toggleCardComplete(cardId: string, completed: boolean) {
+    const previous = lists;
+    setLists((current) =>
+      current.map((list) => ({
+        ...list,
+        cards: list.cards.map((card) => (card.id === cardId ? { ...card, completed } : card)),
+      })),
+    );
+    const result = await setCardCompleteAction(cardId, completed);
+    if (result.error) {
+      setLists(previous);
+      onError(result.error);
+      return;
+    }
+    onError(null);
+  }
 
   if (!board) {
     return (
@@ -789,15 +815,16 @@ function BoardPane({
       {shareOpen && isCreator ? <SharePanel board={board} invitees={invitees} onRun={onRun} /> : null}
       {actionsOpen ? <RenameBoardForm board={board} onRun={onRun} /> : null}
       <div className="flex min-h-0 flex-1 items-start gap-3 overflow-x-auto p-3 pb-2" data-testid="planner-lists">
-        {board.lists.map((list, index) => (
+        {lists.map((list, index) => (
           <ListColumn
             key={list.id}
             list={list}
             index={index}
-            listCount={board.lists.length}
-            lists={board.lists}
+            listCount={lists.length}
+            lists={lists}
             projects={projects}
             onRun={onRun}
+            onToggleComplete={toggleCardComplete}
           />
         ))}
         <div className="w-72 shrink-0 self-start">
@@ -958,6 +985,7 @@ function ListColumn({
   lists,
   projects,
   onRun,
+  onToggleComplete,
 }: {
   list: BoardView["lists"][number];
   index: number;
@@ -965,6 +993,7 @@ function ListColumn({
   lists: BoardView["lists"];
   projects: PlannerProjectOption[];
   onRun: (action: () => Promise<{ error: string | null }>) => Promise<unknown>;
+  onToggleComplete: (cardId: string, completed: boolean) => Promise<void>;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -1076,8 +1105,12 @@ function ListColumn({
               event.dataTransfer.setData("text/planner-card", card.id);
               event.dataTransfer.effectAllowed = "move";
             }}
-            className="cursor-pointer rounded-lg border border-[var(--planner-card-border)] bg-[var(--planner-card)] p-3 shadow-sm hover:bg-[var(--planner-card-hover)]"
+            className={cn(
+              "cursor-pointer rounded-lg border border-[var(--planner-card-border)] bg-[var(--planner-card)] p-3 shadow-sm hover:bg-[var(--planner-card-hover)]",
+              card.completed && "opacity-90",
+            )}
             data-testid={`planner-card-${card.id}`}
+            data-completed={card.completed ? "true" : "false"}
             onClick={() => {
               setEditing(card);
               setDraft({
@@ -1086,7 +1119,12 @@ function ListColumn({
               });
             }}
           >
-            <CardFace title={card.title} shortDescription={card.shortDescription} />
+            <CardFace
+              title={card.title}
+              shortDescription={card.shortDescription}
+              completed={card.completed}
+              onToggleComplete={() => void onToggleComplete(card.id, !card.completed)}
+            />
             <div className="mt-2 flex flex-wrap gap-1" onClick={(event) => event.stopPropagation()}>
               <button
                 type="button"
@@ -1174,15 +1212,67 @@ function ListColumn({
 function CardFace({
   title,
   shortDescription,
+  completed,
+  onToggleComplete,
 }: {
   title: string;
   shortDescription: string | null;
+  completed?: boolean;
+  onToggleComplete?: () => void;
 }) {
+  const done = Boolean(completed);
   return (
-    <>
-      <h3 className="text-sm font-semibold text-[var(--planner-text)]">{title}</h3>
-      {shortDescription ? <p className="mt-1 text-xs text-[var(--planner-muted)]">{shortDescription}</p> : null}
-    </>
+    <div className="flex items-start gap-2">
+      {onToggleComplete ? (
+        <button
+          type="button"
+          draggable={false}
+          aria-label={done ? plannerCopy.markIncomplete : plannerCopy.markComplete}
+          aria-pressed={done}
+          className={cn(
+            "mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border transition-colors",
+            done
+              ? "border-emerald-500 bg-emerald-500 text-white"
+              : "border-[var(--planner-muted)] bg-transparent hover:border-emerald-500 hover:bg-emerald-500/15",
+          )}
+          onPointerDown={(event) => event.stopPropagation()}
+          onMouseDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            onToggleComplete();
+          }}
+        >
+          {done ? (
+            <svg viewBox="0 0 16 16" className="h-3 w-3" aria-hidden="true">
+              <path
+                d="M3.4 8.3 6.4 11.2 12.6 4.6"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          ) : null}
+        </button>
+      ) : null}
+      <div className="min-w-0 flex-1">
+        <h3
+          className={cn(
+            "text-sm font-semibold",
+            done ? "text-[var(--planner-muted)] line-through" : "text-[var(--planner-text)]",
+          )}
+        >
+          {title}
+        </h3>
+        {shortDescription ? (
+          <p className={cn("mt-1 text-xs", done ? "text-[var(--planner-muted)]/80" : "text-[var(--planner-muted)]")}>
+            {shortDescription}
+          </p>
+        ) : null}
+      </div>
+    </div>
   );
 }
 
