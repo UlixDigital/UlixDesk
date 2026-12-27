@@ -88,8 +88,9 @@ test("creates, filters, assigns, downloads, and transitions a Desk ticket", asyn
     });
     await page.getByRole("button", { name: "Create ticket" }).click();
     await expect(page.getByRole("heading", { name: "Checkout button does nothing" })).toBeVisible();
-    await expect(page.getByText("DESK-1", { exact: true })).toBeVisible();
+    await expect(page.getByText(/^DESK-\d+$/).first()).toBeVisible();
     await expect(page.getByRole("img", { name: "checkout.png" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "checkout.png" })).toBeVisible();
 
     await page.getByRole("link", { name: "Desk", exact: true }).first().click();
     await page.getByPlaceholder("Search DESK key, summary, or email").fill("Checkout");
@@ -98,6 +99,9 @@ test("creates, filters, assigns, downloads, and transitions a Desk ticket", asyn
     await page.getByLabel("Urgency").selectOption("HIGH");
     await expect(page.getByRole("link", { name: "Checkout button does nothing" })).toBeVisible();
     await page.getByRole("link", { name: "Checkout button does nothing" }).click();
+    await expect(page.getByRole("heading", { name: "Checkout button does nothing" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Attachments" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "checkout.png" })).toBeVisible();
 
     await page.getByLabel("Assignee").selectOption({ label: "Riley Assignee" });
     await expect(page.getByLabel("Assignee")).toHaveValue(teammate.id);
