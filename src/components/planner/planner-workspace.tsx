@@ -20,6 +20,9 @@ import {
   updateBoardAction,
   updateCardAction,
   updateInboxItemAction,
+  disconnectGmailAccountAction,
+  syncGmailInboxAction,
+  updateGmailFilterAction,
 } from "@/app/planner/actions";
 import { InboxIcon, PlannerIcon, SwitchBoardsIcon } from "@/components/icons";
 import { PlannerHeadlineFields, PlannerShortDescriptionField, fieldClass, selectClass } from "@/components/planner/planner-fields";
@@ -55,6 +58,19 @@ type BoardSummary = {
 
 type BoardView = Omit<PlannerBoardDetail, "lastViewedAt"> & { lastViewedAt: string | null };
 
+type InboxView = Omit<PlannerInboxRecord, "receivedAt"> & { receivedAt: string | null };
+
+type GmailAccountView = {
+  id: string;
+  email: string;
+  domain: string;
+  filterMode: "PRIMARY" | "STARRED" | "LABEL";
+  filterLabel: string | null;
+  status: "CONNECTED" | "NEEDS_RECONNECT";
+  lastSyncedAt: string | null;
+  lastError: string | null;
+};
+
 type CardDraft = {
   title: string;
   shortDescription: string;
@@ -84,14 +100,20 @@ export function PlannerWorkspace({
   inbox,
   projects,
   invitees,
+  gmailConfigured,
+  gmailAccounts,
+  gmailNotice,
 }: {
   userId: string;
   board: BoardView | null;
   boards: BoardSummary[];
   recent: BoardSummary[];
-  inbox: PlannerInboxRecord[];
+  inbox: InboxView[];
   projects: PlannerProjectOption[];
   invitees: PlannerMemberOption[];
+  gmailConfigured: boolean;
+  gmailAccounts: GmailAccountView[];
+  gmailNotice: string | null;
 }) {
   const router = useRouter();
   const [panes, setPanes] = useState<PlannerPaneState>(defaultPlannerPanes);
@@ -147,6 +169,9 @@ export function PlannerWorkspace({
             lists={board?.lists ?? []}
             boardOpen={panes.board}
             width={inboxWidth}
+            gmailConfigured={gmailConfigured}
+            gmailAccounts={gmailAccounts}
+            gmailNotice={gmailNotice}
             onRun={run}
           />
         ) : null}
@@ -324,18 +349,25 @@ function InboxPane({
   lists,
   boardOpen,
   width,
+  gmailConfigured,
+  gmailAccounts,
+  gmailNotice,
   onRun,
 }: {
-  inbox: PlannerInboxRecord[];
+  inbox: InboxView[];
   lists: BoardView["lists"];
   boardOpen: boolean;
   width: number;
+  gmailConfigured: boolean;
+  gmailAccounts: GmailAccountView[];
+  gmailNotice: string | null;
   onRun: (action: () => Promise<{ error: string | null }>) => Promise<unknown>;
 }) {
   const [composing, setComposing] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [editing, setEditing] = useState<PlannerInboxRecord | null>(null);
+  const [editing, setEditing] = useState<InboxView | null>(null);
   const [draft, setDraft] = useState<CardDraft>(emptyDraft);
+  const connected = gmailAccounts.length > 0;
 
   return (
     <aside
@@ -349,67 +381,116 @@ function InboxPane({
     >
       <div className={cn(paneHeader, "justify-between")} data-testid="planner-inbox-header">
         <h1 className="text-lg font-semibold text-[var(--planner-text)]">{plannerCopy.inbox}</h1>
-        <button
-          type="button"
-          className="rounded-lg px-2 py-1 text-sm text-[var(--planner-muted)] hover:bg-[var(--planner-header-btn)]"
-          onClick={() => setSettingsOpen((open) => !open)}
-        >
-          {plannerCopy.inboxSettings}
-        </button>
+        <div className="flex items-center gap-1">
+          {connected ? (
+            <button
+              type="button"
+              className="rounded-lg px-2 py-1 text-sm text-[var(--planner-muted)] hover:bg-[var(--planner-header-btn)]"
+              onClick={() => void onRun(() => syncGmailInboxAction())}
+            >
+              {plannerCopy.syncNow}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="rounded-lg px-2 py-1 text-sm text-[var(--planner-muted)] hover:bg-[var(--planner-header-btn)]"
+            onClick={() => setSettingsOpen(true)}
+          >
+            {plannerCopy.inboxSettings}
+          </button>
+        </div>
       </div>
-      {settingsOpen ? (
-        <p
-          className="mx-4 mb-3 rounded-xl bg-[var(--planner-header-btn)] px-3 py-2 text-sm text-[var(--planner-muted)]"
-          data-testid="inbox-settings"
-        >
-          {plannerCopy.connectedSources}
+      {gmailNotice === "connected" ? (
+        <p className="mx-4 mb-2 text-sm text-[var(--planner-muted)]">{plannerCopy.gmailConnected}</p>
+      ) : null}
+      {gmailNotice === "error" ? (
+        <p className="mx-4 mb-2 text-sm text-rose-400" role="alert">
+          {plannerCopy.gmailConnectError}
         </p>
       ) : null}
       <div className="min-h-0 max-h-[min(70vh,calc(100vh-16rem))] space-y-2 overflow-y-auto px-3">
         {inbox.length === 0 && !composing ? (
           <p className="px-1 py-4 text-sm text-[var(--planner-muted)]">{plannerCopy.emptyInbox}</p>
         ) : null}
-        {inbox.map((item) => (
-          <article
-            key={item.id}
-            draggable
-            onDragStart={(event) => {
-              event.dataTransfer.setData("text/planner-inbox", item.id);
-              event.dataTransfer.effectAllowed = "move";
-            }}
-            className="cursor-pointer rounded-lg border border-[var(--planner-card-border)] bg-[var(--planner-card)] p-3 shadow-sm hover:bg-[var(--planner-card-hover)]"
-            data-testid={`inbox-card-${item.id}`}
-            onClick={() => {
-              setEditing(item);
-              setDraft({
-                title: item.title,
-                shortDescription: item.shortDescription ?? "",
-              });
-            }}
-          >
-            <CardFace title={item.title} shortDescription={item.shortDescription} />
-            {lists.length > 0 ? (
-              <label className="mt-2 block text-xs text-[var(--planner-muted)]" onClick={(event) => event.stopPropagation()}>
-                {plannerCopy.moveToBoard}
-                <select
-                  className={`${selectClass} mt-1`}
-                  defaultValue=""
-                  onChange={(event) => {
-                    const listId = event.target.value;
-                    if (listId) void onRun(() => moveInboxItemAction(item.id, listId));
+        {inbox.map((item) => {
+          const gmail = item.source === "GMAIL";
+          return (
+            <article
+              key={item.id}
+              draggable
+              onDragStart={(event) => {
+                event.dataTransfer.setData("text/planner-inbox", item.id);
+                event.dataTransfer.effectAllowed = "move";
+              }}
+              className="cursor-pointer rounded-lg border border-[var(--planner-card-border)] bg-[var(--planner-card)] p-3 shadow-sm hover:bg-[var(--planner-card-hover)]"
+              data-testid={`inbox-card-${item.id}`}
+              onClick={() => {
+                if (gmail) return;
+                setEditing(item);
+                setDraft({
+                  title: item.title,
+                  shortDescription: item.shortDescription ?? "",
+                });
+              }}
+            >
+              {gmail ? (
+                <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px] text-[var(--planner-muted)]">
+                  {item.accountDomain ? (
+                    <span className="rounded-full bg-[var(--planner-header-btn)] px-2 py-0.5" data-testid="gmail-domain-badge">
+                      {item.accountDomain}
+                    </span>
+                  ) : null}
+                  {item.sender ? <span>{item.sender}</span> : null}
+                  {item.receivedAt ? <span>{formatInboxTime(item.receivedAt)}</span> : null}
+                </div>
+              ) : null}
+              <CardFace title={item.title} shortDescription={item.shortDescription} />
+              {gmail && item.externalUrl ? (
+                <a
+                  className="mt-2 inline-block text-xs text-[var(--planner-accent)] hover:underline"
+                  href={item.externalUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  {plannerCopy.openInGmail}
+                </a>
+              ) : null}
+              {lists.length > 0 ? (
+                <label className="mt-2 block text-xs text-[var(--planner-muted)]" onClick={(event) => event.stopPropagation()}>
+                  {plannerCopy.moveToBoard}
+                  <select
+                    className={`${selectClass} mt-1`}
+                    defaultValue=""
+                    onChange={(event) => {
+                      const listId = event.target.value;
+                      if (listId) void onRun(() => moveInboxItemAction(item.id, listId));
+                    }}
+                  >
+                    <option value="">Choose a list</option>
+                    {lists.map((list) => (
+                      <option key={list.id} value={list.id}>
+                        {plannerListDisplayTitle(list)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+              {gmail ? (
+                <button
+                  type="button"
+                  className="mt-2 text-xs text-[var(--planner-muted)] hover:text-[var(--planner-text)]"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    void onRun(() => deleteInboxItemAction(item.id));
                   }}
                 >
-                  <option value="">Choose a list</option>
-                  {lists.map((list) => (
-                    <option key={list.id} value={list.id}>
-                      {plannerListDisplayTitle(list)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : null}
-          </article>
-        ))}
+                  {plannerCopy.dismiss}
+                </button>
+              ) : null}
+            </article>
+          );
+        })}
       </div>
       <div className="p-3">
         {composing ? (
@@ -462,7 +543,196 @@ function InboxPane({
           }}
         />
       ) : null}
+      {settingsOpen ? (
+        <InboxSettingsModal
+          gmailConfigured={gmailConfigured}
+          accounts={gmailAccounts}
+          onClose={() => setSettingsOpen(false)}
+          onRun={onRun}
+        />
+      ) : null}
     </aside>
+  );
+}
+
+function GmailAccountSettings({
+  account,
+  gmailConfigured,
+  onRun,
+}: {
+  account: GmailAccountView;
+  gmailConfigured: boolean;
+  onRun: (action: () => Promise<{ error: string | null }>) => Promise<unknown>;
+}) {
+  const [filterMode, setFilterMode] = useState(account.filterMode);
+  const [filterLabel, setFilterLabel] = useState(account.filterLabel ?? "");
+  useEffect(() => {
+    setFilterMode(account.filterMode);
+    setFilterLabel(account.filterLabel ?? "");
+  }, [account.filterLabel, account.filterMode]);
+
+  return (
+    <li
+      className="rounded-xl border border-[var(--planner-card-border)] bg-[var(--planner-card)] p-3"
+      data-testid={`gmail-account-${account.email}`}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="text-sm font-semibold text-[var(--planner-text)]">{account.email}</p>
+          <p className="text-xs text-[var(--planner-muted)]">
+            {account.lastSyncedAt
+              ? `${plannerCopy.lastSynced} ${formatInboxTime(account.lastSyncedAt)}`
+              : plannerCopy.neverSynced}
+          </p>
+        </div>
+        <span
+          className={cn(
+            "rounded-full px-2 py-0.5 text-[11px] font-medium",
+            account.status === "NEEDS_RECONNECT"
+              ? "bg-rose-700 text-white"
+              : "bg-[var(--planner-header-btn)] text-[var(--planner-text)]",
+          )}
+        >
+          {account.status === "NEEDS_RECONNECT" ? plannerCopy.reconnectNeeded : plannerCopy.connected}
+        </span>
+      </div>
+      <label className="mt-2 block text-xs text-[var(--planner-muted)]">
+        Filter
+        <select
+          className={`${selectClass} mt-1`}
+          value={filterMode}
+          aria-label={`Filter for ${account.email}`}
+          onChange={(event) => {
+            const next = event.target.value as GmailAccountView["filterMode"];
+            setFilterMode(next);
+            if (next === "LABEL") return;
+            const form = new FormData();
+            form.set("accountId", account.id);
+            form.set("filterMode", next);
+            void onRun(() => updateGmailFilterAction(form));
+          }}
+        >
+          <option value="PRIMARY">{plannerCopy.filterPrimary}</option>
+          <option value="STARRED">{plannerCopy.filterStarred}</option>
+          <option value="LABEL">{plannerCopy.filterLabel}</option>
+        </select>
+      </label>
+      {filterMode === "LABEL" ? (
+        <form
+          className="mt-2 flex gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const form = new FormData();
+            form.set("accountId", account.id);
+            form.set("filterMode", "LABEL");
+            form.set("filterLabel", filterLabel);
+            void onRun(() => updateGmailFilterAction(form));
+          }}
+        >
+          <input
+            className={fieldClass}
+            name="filterLabel"
+            value={filterLabel}
+            onChange={(event) => setFilterLabel(event.target.value)}
+            aria-label={plannerCopy.gmailLabel}
+            placeholder="To-Do"
+          />
+          <button type="submit" className={accentBtn}>
+            {plannerCopy.save}
+          </button>
+        </form>
+      ) : null}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" className={headerBtn} onClick={() => void onRun(() => syncGmailInboxAction(account.id))}>
+          {plannerCopy.syncNow}
+        </button>
+        {account.status === "NEEDS_RECONNECT" && gmailConfigured ? (
+          <a className={accentBtn} href="/api/planner/gmail/connect">
+            {plannerCopy.reconnect}
+          </a>
+        ) : null}
+        <button
+          type="button"
+          className="rounded-lg px-2 py-1 text-sm text-rose-400 hover:bg-[var(--planner-header-btn)]"
+          onClick={() => void onRun(() => disconnectGmailAccountAction(account.id))}
+        >
+          {plannerCopy.disconnect}
+        </button>
+      </div>
+    </li>
+  );
+}
+
+function formatInboxTime(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+function InboxSettingsModal({
+  gmailConfigured,
+  accounts,
+  onClose,
+  onRun,
+}: {
+  gmailConfigured: boolean;
+  accounts: GmailAccountView[];
+  onClose: () => void;
+  onRun: (action: () => Promise<{ error: string | null }>) => Promise<unknown>;
+}) {
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
+  return createPortal(
+    <div className="planner-canvas fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4" data-testid="inbox-settings">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={plannerCopy.inboxSettings}
+        className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[var(--planner-card-border)] bg-[var(--planner-modal)] p-5 text-[var(--planner-text)] shadow-2xl"
+      >
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-lg font-semibold text-[var(--planner-text)]">{plannerCopy.inboxSettings}</h2>
+          <button type="button" className="text-sm text-[var(--planner-muted)] hover:text-[var(--planner-text)]" onClick={onClose}>
+            {plannerCopy.close}
+          </button>
+        </div>
+        <p className="mb-3 text-sm text-[var(--planner-muted)]">{plannerCopy.connectedSources}</p>
+        {accounts.length > 0 ? (
+          <div className="mb-3 flex justify-end">
+            <button type="button" className={accentBtn} onClick={() => void onRun(() => syncGmailInboxAction())}>
+              {plannerCopy.syncNow}
+            </button>
+          </div>
+        ) : null}
+        <ul className="space-y-3">
+          {accounts.map((account) => (
+            <GmailAccountSettings key={account.id} account={account} gmailConfigured={gmailConfigured} onRun={onRun} />
+          ))}
+        </ul>
+        <div className="mt-4">
+          {gmailConfigured ? (
+            <a className={accentBtn} href="/api/planner/gmail/connect">
+              {plannerCopy.connectGmail}
+            </a>
+          ) : (
+            <p
+              className="rounded-xl bg-[var(--planner-header-btn)] px-3 py-2 text-sm text-[var(--planner-muted)]"
+              data-testid="gmail-unconfigured"
+            >
+              {plannerCopy.gmailNotConfigured}
+            </p>
+          )}
+        </div>
+        <p className="mt-4 text-sm text-[var(--planner-muted)]">{plannerCopy.whatsappComing}</p>
+      </div>
+    </div>,
+    document.body,
   );
 }
 

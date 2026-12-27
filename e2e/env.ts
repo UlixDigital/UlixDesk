@@ -9,5 +9,7 @@ export const e2ePassword = "e2e-password-10";
 export const e2eSessionSecret = "e2e-session-secret-at-least-32-characters";
 /** Fixed 32-byte test key. Not a production secret. */
 export const e2eInvoiceLinkKey = "ASNFZ4mrze8BI0VniavN7wEjRWeJq83vASNFZ4mrze8=";
+/** Fixed 32-byte test key. Not a production secret. */
+export const e2ePlannerTokenKey = "ERERERERERERERERERERERERERERERERERERERERERE=";
 
 process.env.DATABASE_URL = e2eDatabaseUrl;

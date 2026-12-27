@@ -183,8 +183,10 @@ test("boards, inbox, cards, and privacy work across users", async ({ browser }, 
     const privateUrl = page.url();
 
     await page.getByTestId("planner-inbox").getByRole("button", { name: "Inbox settings" }).click();
-    await expect(page.getByText("Connected sources — Gmail & WhatsApp coming in next update")).toBeVisible();
+    await expect(page.getByTestId("inbox-settings")).toBeVisible();
+    await expect(page.getByText("WhatsApp is coming in a future update.")).toBeVisible();
     await expect(page.getByText("Inbox is only visible to you")).toBeVisible();
+    await page.getByTestId("inbox-settings").getByRole("button", { name: "Close" }).click();
 
     await signIn(teammateContext, prisma, teammate.email);
     const teammatePage = await teammateContext.newPage();

@@ -22,6 +22,12 @@ import {
   updatePlannerCard,
   updatePlannerInboxItem,
 } from "@/lib/planner";
+import {
+  disconnectPlannerGmailAccount,
+  syncPlannerGmailAccount,
+  syncPlannerGmailAccounts,
+  updatePlannerGmailFilter,
+} from "@/lib/planner-gmail";
 
 export type PlannerActionState = { error: string | null; notice: string | null; boardId?: string };
 
@@ -242,4 +248,38 @@ export async function moveInboxItemAction(itemId: string, listId: string): Promi
 
 export async function plannerActionError() {
   return plannerCopy.saveFailed;
+}
+
+export async function syncGmailInboxAction(accountId?: string): Promise<PlannerActionState> {
+  const gate = await actor();
+  if (!gate.ok) return { error: gate.error, notice: null };
+  const synced = accountId
+    ? await syncPlannerGmailAccount({ actor: gate.user, accountId })
+    : await syncPlannerGmailAccounts(gate.user);
+  if (!synced.ok) return { error: synced.error, notice: null };
+  refreshPlanner();
+  return { error: null, notice: "Inbox synced." };
+}
+
+export async function updateGmailFilterAction(formData: FormData): Promise<PlannerActionState> {
+  const gate = await actor();
+  if (!gate.ok) return { error: gate.error, notice: null };
+  const updated = await updatePlannerGmailFilter({
+    actor: gate.user,
+    accountId: String(formData.get("accountId") ?? ""),
+    filterMode: String(formData.get("filterMode") ?? ""),
+    filterLabel: String(formData.get("filterLabel") ?? ""),
+  });
+  if (!updated.ok) return { error: updated.error, notice: null };
+  refreshPlanner();
+  return { error: null, notice: "Filter saved." };
+}
+
+export async function disconnectGmailAccountAction(accountId: string): Promise<PlannerActionState> {
+  const gate = await actor();
+  if (!gate.ok) return { error: gate.error, notice: null };
+  const disconnected = await disconnectPlannerGmailAccount({ actor: gate.user, accountId });
+  if (!disconnected.ok) return { error: disconnected.error, notice: null };
+  refreshPlanner();
+  return { error: null, notice: "Gmail account disconnected." };
 }
