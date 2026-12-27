@@ -4,7 +4,7 @@ export const deskCopy = {
   navLabel: "Desk",
   title: "Desk",
   intro: "Internal support tickets for the Ulix team.",
-  newTicket: "+ New ticket",
+  newTicket: "New ticket",
   createTitle: "New ticket",
   createIntro: "Raise a support request for the team.",
   emailLabel: "Email confirmation to",

@@ -50,7 +50,7 @@ export const deskStatusMeta: Record<DeskTicketStatus, DeskStatusMeta> = {
     label: "Task in Progress",
     category: "in_progress",
     badgeClass:
-      "bg-primary-50 text-primary-800 ring-1 ring-primary-200 dark:bg-primary-50 dark:text-primary-300 dark:ring-primary-200",
+      "bg-primary-50 text-primary-800 ring-1 ring-primary-200 dark:bg-primary-50 dark:text-sky-200 dark:ring-primary-200",
   },
   ON_HOLD: {
     status: "ON_HOLD",
@@ -78,7 +78,7 @@ export const deskStatusMeta: Record<DeskTicketStatus, DeskStatusMeta> = {
     label: "Under Review",
     category: "in_progress",
     badgeClass:
-      "bg-primary-50 text-primary-800 ring-1 ring-primary-200 dark:bg-primary-50 dark:text-primary-300 dark:ring-primary-200",
+      "bg-primary-50 text-primary-800 ring-1 ring-primary-200 dark:bg-primary-50 dark:text-sky-200 dark:ring-primary-200",
   },
   COMPLETED_BY_DEV_TEAM: {
     status: "COMPLETED_BY_DEV_TEAM",
@@ -92,7 +92,7 @@ export const deskStatusMeta: Record<DeskTicketStatus, DeskStatusMeta> = {
     label: "AI Review",
     category: "in_progress",
     badgeClass:
-      "bg-primary-50 text-primary-800 ring-1 ring-primary-200 dark:bg-primary-50 dark:text-primary-300 dark:ring-primary-200",
+      "bg-primary-50 text-primary-800 ring-1 ring-primary-200 dark:bg-primary-50 dark:text-sky-200 dark:ring-primary-200",
   },
   WAITING_FOR_CUSTOMER: {
     status: "WAITING_FOR_CUSTOMER",
@@ -106,7 +106,7 @@ export const deskStatusMeta: Record<DeskTicketStatus, DeskStatusMeta> = {
     label: "Customer Responded",
     category: "in_progress",
     badgeClass:
-      "bg-primary-50 text-primary-800 ring-1 ring-primary-200 dark:bg-primary-50 dark:text-primary-300 dark:ring-primary-200",
+      "bg-primary-50 text-primary-800 ring-1 ring-primary-200 dark:bg-primary-50 dark:text-sky-200 dark:ring-primary-200",
   },
   CANCELLED: {
     status: "CANCELLED",
@@ -141,7 +141,7 @@ export const deskUrgencyMeta: Record<
   MEDIUM: {
     label: "Medium",
     badgeClass:
-      "bg-primary-50 text-primary-800 ring-1 ring-primary-200 dark:bg-primary-50 dark:text-primary-300 dark:ring-primary-200",
+      "bg-primary-50 text-primary-800 ring-1 ring-primary-200 dark:bg-primary-50 dark:text-sky-200 dark:ring-primary-200",
   },
   LOW: {
     label: "Low",

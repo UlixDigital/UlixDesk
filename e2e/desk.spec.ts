@@ -70,7 +70,7 @@ test("creates, filters, assigns, downloads, and transitions a Desk ticket", asyn
     const page = await context.newPage();
     await page.goto("/desk");
     await expect(page.getByRole("heading", { name: "Desk", exact: true })).toBeVisible();
-    await page.getByRole("link", { name: "+ New ticket" }).click();
+    await page.getByRole("link", { name: "New ticket" }).click();
     await expect(page.getByRole("heading", { name: "New ticket" })).toBeVisible();
 
     await page.getByLabel("Email confirmation to").fill("reporter@ulix.test");
