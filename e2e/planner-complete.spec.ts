@@ -92,6 +92,7 @@ test("a non-member cannot toggle a planner card they cannot access", async ({ br
     const anonymous = await anonymousContext.request.post(`${e2eOrigin}/api/planner/cards/${cardId}/complete`, {
       headers: { "content-type": "application/json", origin: e2eOrigin },
       data: { completed: true },
+      maxRedirects: 0,
     });
     expect(anonymous.status()).toBe(401);
 
@@ -99,12 +100,14 @@ test("a non-member cannot toggle a planner card they cannot access", async ({ br
     const forbidden = await outsiderContext.request.post(`${e2eOrigin}/api/planner/cards/${cardId}/complete`, {
       headers: { "content-type": "application/json", origin: e2eOrigin },
       data: { completed: true },
+      maxRedirects: 0,
     });
     expect(forbidden.status()).toBe(403);
 
     const missing = await memberContext.request.post(`${e2eOrigin}/api/planner/cards/missing-card-id/complete`, {
       headers: { "content-type": "application/json", origin: e2eOrigin },
       data: { completed: true },
+      maxRedirects: 0,
     });
     expect(missing.status()).toBe(404);
 
