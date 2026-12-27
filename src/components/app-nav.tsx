@@ -2,37 +2,76 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { ComponentType, SVGProps } from "react";
 import {
   BuildingIcon,
   ChartIcon,
   ClockIcon,
   DashboardIcon,
+  DeskIcon,
   DocumentIcon,
   FolderIcon,
   KeyIcon,
   PlannerIcon,
   UsersIcon,
 } from "@/components/icons";
+import { buildAppNav, type AppNavLink } from "@/lib/app-nav";
 import { cn } from "@/lib/cn";
-import { dashboardCopy } from "@/lib/dashboard-copy";
-import { plannerCopy } from "@/lib/planner-copy";
-import { reportCopy } from "@/lib/report-copy";
 
-const items = [
-  { href: "/clients", label: "Clients", icon: BuildingIcon },
-  { href: "/projects", label: "Projects", icon: FolderIcon },
-  { href: "/timesheets", label: "Timesheets", icon: ClockIcon },
-  { href: "/reports", label: reportCopy.navLabel, icon: ChartIcon },
-  { href: "/settings", label: "Settings", icon: KeyIcon },
-];
+const icons: Record<string, ComponentType<SVGProps<SVGSVGElement>>> = {
+  "/dashboard": DashboardIcon,
+  "/planner": PlannerIcon,
+  "/desk": DeskIcon,
+  "/clients": BuildingIcon,
+  "/projects": FolderIcon,
+  "/timesheets": ClockIcon,
+  "/reports": ChartIcon,
+  "/invoices": DocumentIcon,
+  "/quotations": DocumentIcon,
+  "/team": UsersIcon,
+  "/settings": KeyIcon,
+};
+
+function NavLink({
+  item,
+  pathname,
+  onNavigate,
+}: {
+  item: AppNavLink;
+  pathname: string;
+  onNavigate?: () => void;
+}) {
+  const current = pathname === item.href || pathname.startsWith(`${item.href}/`);
+  const Icon = icons[item.href] ?? DocumentIcon;
+  return (
+    <Link
+      href={item.href}
+      aria-current={current ? "page" : undefined}
+      aria-label={item.label}
+      title={item.label}
+      onClick={onNavigate}
+      className={cn(
+        "flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+        current
+          ? "bg-primary-50 text-accent"
+          : "text-slate-600 hover:bg-primary-50 hover:text-accent",
+      )}
+    >
+      <Icon className="h-4 w-4 shrink-0" />
+      {item.label}
+    </Link>
+  );
+}
 
 export function AppNav({
+  role,
   showTeam = false,
   showFinancials,
   showDashboard,
   showPlanner = true,
   onNavigate,
 }: {
+  role?: string;
   showTeam?: boolean;
   /** Defaults to showTeam so existing owner and admin nav stays the same. */
   showFinancials?: boolean;
@@ -42,49 +81,44 @@ export function AppNav({
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
-  const financials = showFinancials ?? showTeam;
-  const dashboard = showDashboard ?? showTeam;
-  const links = [
-    ...(dashboard
-      ? [{ href: "/dashboard", label: dashboardCopy.navLabel, icon: DashboardIcon }]
-      : []),
-    ...(showPlanner ? [{ href: "/planner", label: plannerCopy.navLabel, icon: PlannerIcon }] : []),
-    ...items.slice(0, 3),
-    items[3],
-    ...(financials
-      ? [
-          { href: "/invoices", label: "Invoices", icon: DocumentIcon },
-          { href: "/quotations", label: "Quotations", icon: DocumentIcon },
-        ]
-      : []),
-    ...(showTeam ? [{ href: "/team", label: "Team", icon: UsersIcon }] : []),
-    items[4],
-  ];
+  const inferredRole =
+    role ??
+    (showTeam
+      ? "owner"
+      : (showFinancials ?? showTeam)
+        ? "admin"
+        : (showDashboard ?? showTeam)
+          ? "manager"
+          : "member");
+  const model = buildAppNav({ role: inferredRole });
+  const top = model.top.filter((item) => {
+    if (item.href === "/planner") return showPlanner;
+    if (item.href === "/dashboard") return showDashboard ?? inferredRole !== "member";
+    return true;
+  });
 
   return (
     <nav aria-label="Primary" className="flex flex-col gap-1 px-3 pb-4">
-      {links.map((item) => {
-        const current =
-          pathname === item.href || pathname.startsWith(`${item.href}/`);
-        const Icon = item.icon;
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            aria-current={current ? "page" : undefined}
-            onClick={onNavigate}
-            className={cn(
-              "flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
-              current
-                ? "bg-primary-50 text-accent"
-                : "text-slate-600 hover:bg-primary-50 hover:text-accent",
-            )}
-          >
-            <Icon className="h-4 w-4" />
-            {item.label}
-          </Link>
-        );
-      })}
+      {top.map((item) => (
+        <NavLink key={item.href} item={item} pathname={pathname} onNavigate={onNavigate} />
+      ))}
+      {model.groups.map((group) => (
+        <div key={group.id} className="mt-3" role="group" aria-label={group.label}>
+          <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            {group.label}
+          </p>
+          <div className="flex flex-col gap-1">
+            {group.items.map((item) => (
+              <NavLink key={item.href} item={item} pathname={pathname} onNavigate={onNavigate} />
+            ))}
+          </div>
+        </div>
+      ))}
+      <div className="mt-3 flex flex-col gap-1">
+        {model.bottom.map((item) => (
+          <NavLink key={item.href} item={item} pathname={pathname} onNavigate={onNavigate} />
+        ))}
+      </div>
     </nav>
   );
 }

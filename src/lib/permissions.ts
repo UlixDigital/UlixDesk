@@ -15,6 +15,7 @@ export const permissions = [
   "manageClients",
   "viewDashboard",
   "usePlanner",
+  "useDesk",
 ] as const;
 
 export type Permission = (typeof permissions)[number];
@@ -30,6 +31,7 @@ const grantedTo: Record<Permission, readonly string[]> = {
   manageClients: ["owner", "admin"],
   viewDashboard: ["owner", "admin", "manager"],
   usePlanner: ["owner", "admin", "manager", "member"],
+  useDesk: ["owner", "admin", "manager", "member"],
 };
 
 export function can(user: { role: string } | null | undefined, permission: Permission) {

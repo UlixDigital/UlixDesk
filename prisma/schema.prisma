@@ -47,6 +47,9 @@ model User {
   plannerInboxItems    PlannerInboxItem[]
   plannerGmailAccounts PlannerGmailAccount[]
   plannerInboxDismissed PlannerInboxDismissed[]
+  deskTicketsAssigned DeskTicket[] @relation("DeskTicketAssignee")
+  deskTicketsCreated  DeskTicket[] @relation("DeskTicketAuthor")
+  deskTicketAttachments DeskTicketAttachment[]
 
   @@index([role])
   @@index([deactivatedAt])
@@ -859,5 +862,80 @@ model PlannerInboxDismissed {
 
   @@unique([userId, source, externalId])
   @@index([userId])
+}
+
+enum DeskTicketUrgency {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum DeskTicketSource {
+  INTERNAL
+  PORTAL
+}
+
+/// Jira Service Management workflow statuses for Desk tickets.
+/// Slice 1 wires a subset of transitions; Slice 2 can add the rest
+/// without changing these stored values.
+enum DeskTicketStatus {
+  WAITING_TO_START
+  TASK_IN_PROGRESS
+  ON_HOLD
+  CHANGES_REQUIRED
+  SUPPORT_NEEDED_FROM_TEAM_LEAD
+  UNDER_REVIEW
+  COMPLETED_BY_DEV_TEAM
+  AI_REVIEW
+  WAITING_FOR_CUSTOMER
+  CUSTOMER_RESPONDED
+  CANCELLED
+  DONE
+}
+
+/// Internal staff support ticket. Display key is DESK-{ticketNumber}.
+model DeskTicket {
+  id            String             @id @default(cuid())
+  ticketNumber  Int                @unique @default(autoincrement())
+  reporterEmail String
+  summary       String
+  websiteUrl    String?
+  detailsHtml   String?
+  detailsText   String?
+  dueDate       DateTime?
+  urgency       DeskTicketUrgency?
+  status        DeskTicketStatus   @default(WAITING_TO_START)
+  assigneeId    String?
+  assignee      User?              @relation("DeskTicketAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  createdById   String?
+  createdBy     User?              @relation("DeskTicketAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+  source        DeskTicketSource   @default(INTERNAL)
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  attachments   DeskTicketAttachment[]
+
+  @@index([status])
+  @@index([urgency])
+  @@index([assigneeId])
+  @@index([createdAt])
+}
+
+/// File stored on the ticket row. Bytes live in Postgres so standalone
+/// Docker, staging, and production need no extra volume mounts.
+model DeskTicketAttachment {
+  id           String     @id @default(cuid())
+  ticketId     String
+  ticket       DeskTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  uploadedById String?
+  uploadedBy   User?      @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  fileName     String
+  mimeType     String
+  sizeBytes    Int
+  content      Bytes
+  createdAt    DateTime   @default(now())
+
+  @@index([ticketId])
+  @@index([uploadedById])
 }
 

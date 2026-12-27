@@ -1,0 +1,280 @@
+import type { DeskTicketStatus as PrismaDeskTicketStatus, Prisma } from "@prisma/client";
+import { prisma } from "@/lib/db";
+import { deskHtmlToText, sanitizeDeskHtml } from "@/lib/desk-html";
+import {
+  canTransitionDeskTicket,
+  deskTicketKey,
+  isDeskTicketStatus,
+  isDeskTicketUrgency,
+  parseDeskTicketKey,
+  type DeskTicketStatus,
+  type DeskTicketUrgency,
+} from "@/lib/desk-workflow";
+import {
+  validateDeskAttachment,
+  type DeskAttachmentCheck,
+} from "@/lib/desk-attachments";
+import { validateDeskCreate, validateDeskPatch, type DeskFieldInput } from "@/lib/desk-validation";
+import { can } from "@/lib/permissions";
+
+const personSelect = { id: true, name: true, email: true, role: true } as const;
+
+export type DeskActor = { id: string; role: string; deactivatedAt?: Date | null };
+
+export function canUseDesk(user: DeskActor | null | undefined) {
+  if (!user || user.deactivatedAt) return false;
+  return can(user, "useDesk");
+}
+
+async function requireActiveAssignee(assigneeId: string | null) {
+  if (!assigneeId) return { ok: true as const, assigneeId: null };
+  const user = await prisma.user.findUnique({
+    where: { id: assigneeId },
+    select: { id: true, deactivatedAt: true },
+  });
+  if (!user || user.deactivatedAt) {
+    return { ok: false as const, error: "Choose an active team member." };
+  }
+  return { ok: true as const, assigneeId: user.id };
+}
+
+export function serializeDeskTicketListItem(ticket: {
+  id: string;
+  ticketNumber: number;
+  reporterEmail: string;
+  summary: string;
+  websiteUrl: string | null;
+  dueDate: Date | null;
+  urgency: DeskTicketUrgency | null;
+  status: DeskTicketStatus;
+  source: string;
+  createdAt: Date;
+  updatedAt: Date;
+  assignee: { id: string; name: string; email: string } | null;
+  createdBy: { id: string; name: string; email: string } | null;
+  _count: { attachments: number };
+}) {
+  return {
+    id: ticket.id,
+    key: deskTicketKey(ticket.ticketNumber),
+    ticketNumber: ticket.ticketNumber,
+    reporterEmail: ticket.reporterEmail,
+    summary: ticket.summary,
+    websiteUrl: ticket.websiteUrl,
+    dueDate: ticket.dueDate?.toISOString() ?? null,
+    urgency: ticket.urgency,
+    status: ticket.status,
+    source: ticket.source,
+    createdAt: ticket.createdAt.toISOString(),
+    updatedAt: ticket.updatedAt.toISOString(),
+    assignee: ticket.assignee,
+    createdBy: ticket.createdBy,
+    attachmentCount: ticket._count.attachments,
+  };
+}
+
+export async function listDeskAssignees() {
+  return prisma.user.findMany({
+    where: { deactivatedAt: null },
+    orderBy: { name: "asc" },
+    select: personSelect,
+  });
+}
+
+export async function listDeskTickets(filters: {
+  status?: string | null;
+  urgency?: string | null;
+  assigneeId?: string | null;
+  search?: string | null;
+}) {
+  const where: Prisma.DeskTicketWhereInput = {};
+  if (filters.status && isDeskTicketStatus(filters.status)) where.status = filters.status;
+  if (filters.urgency && isDeskTicketUrgency(filters.urgency)) where.urgency = filters.urgency;
+  if (filters.assigneeId === "unassigned") where.assigneeId = null;
+  else if (filters.assigneeId) where.assigneeId = filters.assigneeId;
+
+  const search = filters.search?.trim() ?? "";
+  if (search) {
+    const ticketNumber = parseDeskTicketKey(search);
+    const deskPrefix = /^DESK-?(\d*)$/i.exec(search);
+    if (ticketNumber) {
+      where.ticketNumber = ticketNumber;
+    } else if (deskPrefix) {
+      if (deskPrefix[1]) where.ticketNumber = Number(deskPrefix[1]);
+    } else {
+      where.OR = [
+        { summary: { contains: search, mode: "insensitive" } },
+        { reporterEmail: { contains: search, mode: "insensitive" } },
+        { detailsText: { contains: search, mode: "insensitive" } },
+      ];
+    }
+  }
+
+  const tickets = await prisma.deskTicket.findMany({
+    where,
+    orderBy: [{ createdAt: "desc" }, { ticketNumber: "desc" }],
+    include: {
+      assignee: { select: personSelect },
+      createdBy: { select: personSelect },
+      _count: { select: { attachments: true } },
+    },
+  });
+  return tickets.map(serializeDeskTicketListItem);
+}
+
+export async function findDeskTicket(idOrKey: string) {
+  const ticketNumber = parseDeskTicketKey(idOrKey);
+  const ticket = await prisma.deskTicket.findFirst({
+    where: ticketNumber ? { ticketNumber } : { id: idOrKey },
+    include: {
+      assignee: { select: personSelect },
+      createdBy: { select: personSelect },
+      attachments: {
+        orderBy: { createdAt: "asc" },
+        select: {
+          id: true,
+          fileName: true,
+          mimeType: true,
+          sizeBytes: true,
+          createdAt: true,
+          uploadedBy: { select: personSelect },
+        },
+      },
+    },
+  });
+  return ticket;
+}
+
+export async function createDeskTicket(actor: DeskActor, input: DeskFieldInput) {
+  const parsed = validateDeskCreate(input);
+  if (!parsed.ok) return parsed;
+  const assignee = await requireActiveAssignee(parsed.fields.assigneeId);
+  if (!assignee.ok) return assignee;
+  const detailsHtml = parsed.fields.detailsHtml ? sanitizeDeskHtml(parsed.fields.detailsHtml) : null;
+  const detailsText = detailsHtml ? deskHtmlToText(detailsHtml) : null;
+  const ticket = await prisma.deskTicket.create({
+    data: {
+      reporterEmail: parsed.fields.reporterEmail,
+      summary: parsed.fields.summary,
+      websiteUrl: parsed.fields.websiteUrl,
+      detailsHtml,
+      detailsText,
+      dueDate: parsed.fields.dueDate,
+      urgency: parsed.fields.urgency,
+      assigneeId: assignee.assigneeId,
+      createdById: actor.id,
+      source: "INTERNAL",
+      status: "WAITING_TO_START",
+    },
+  });
+  return { ok: true as const, ticket };
+}
+
+export async function updateDeskTicket(
+  idOrKey: string,
+  input: DeskFieldInput & { status?: unknown },
+) {
+  const existing = await findDeskTicket(idOrKey);
+  if (!existing) return { ok: false as const, error: "Ticket not found.", status: 404 as const };
+
+  const parsed = validateDeskPatch(input);
+  if (!parsed.ok) return { ok: false as const, error: parsed.error, status: 400 as const };
+
+  const data: Prisma.DeskTicketUpdateInput = {};
+  if (parsed.fields.reporterEmail !== undefined) data.reporterEmail = parsed.fields.reporterEmail;
+  if (parsed.fields.summary !== undefined) data.summary = parsed.fields.summary;
+  if (parsed.fields.websiteUrl !== undefined) data.websiteUrl = parsed.fields.websiteUrl;
+  if (parsed.fields.dueDate !== undefined) data.dueDate = parsed.fields.dueDate;
+  if (parsed.fields.urgency !== undefined) data.urgency = parsed.fields.urgency;
+  if (parsed.fields.detailsHtml !== undefined) {
+    const detailsHtml = parsed.fields.detailsHtml ? sanitizeDeskHtml(parsed.fields.detailsHtml) : null;
+    data.detailsHtml = detailsHtml;
+    data.detailsText = detailsHtml ? deskHtmlToText(detailsHtml) : null;
+  }
+  if (parsed.fields.assigneeId !== undefined) {
+    const assignee = await requireActiveAssignee(parsed.fields.assigneeId);
+    if (!assignee.ok) return { ok: false as const, error: assignee.error, status: 400 as const };
+    data.assignee = assignee.assigneeId
+      ? { connect: { id: assignee.assigneeId } }
+      : { disconnect: true };
+  }
+
+  if ("status" in input && input.status != null && input.status !== "") {
+    if (typeof input.status !== "string" || !isDeskTicketStatus(input.status)) {
+      return { ok: false as const, error: "Choose a valid status.", status: 400 as const };
+    }
+    if (input.status !== existing.status) {
+      if (!canTransitionDeskTicket(existing.status, input.status)) {
+        return { ok: false as const, error: "That status change is not allowed.", status: 400 as const };
+      }
+      data.status = input.status as PrismaDeskTicketStatus;
+    }
+  }
+
+  const ticket = await prisma.deskTicket.update({
+    where: { id: existing.id },
+    data,
+  });
+  return { ok: true as const, ticket };
+}
+
+export async function addDeskAttachments(
+  actor: DeskActor,
+  idOrKey: string,
+  files: Array<{ fileName: string; mimeType: string; sizeBytes: number; content: Buffer }>,
+) {
+  const ticket = await findDeskTicket(idOrKey);
+  if (!ticket) return { ok: false as const, error: "Ticket not found.", status: 404 as const };
+  if (!files.length) return { ok: false as const, error: "Choose a file to upload.", status: 400 as const };
+
+  const existingCount = ticket.attachments.length;
+  const created = [];
+  for (const [index, file] of files.entries()) {
+    const checked: DeskAttachmentCheck = validateDeskAttachment({
+      fileName: file.fileName,
+      mimeType: file.mimeType,
+      sizeBytes: file.sizeBytes,
+      existingCount,
+      incomingCount: files.length,
+    });
+    if (!checked.ok) return { ok: false as const, error: checked.error, status: 400 as const };
+    const row = await prisma.deskTicketAttachment.create({
+      data: {
+        ticketId: ticket.id,
+        uploadedById: actor.id,
+        fileName: checked.fileName,
+        mimeType: checked.mimeType,
+        sizeBytes: checked.sizeBytes,
+        content: Uint8Array.from(file.content),
+      },
+      select: {
+        id: true,
+        fileName: true,
+        mimeType: true,
+        sizeBytes: true,
+        createdAt: true,
+      },
+    });
+    created.push(row);
+    void index;
+  }
+  return { ok: true as const, attachments: created };
+}
+
+export async function getDeskAttachment(idOrKey: string, attachmentId: string) {
+  const ticket = await findDeskTicket(idOrKey);
+  if (!ticket) return null;
+  return prisma.deskTicketAttachment.findFirst({
+    where: { id: attachmentId, ticketId: ticket.id },
+  });
+}
+
+export async function deskTicketCounts() {
+  const [total, open] = await Promise.all([
+    prisma.deskTicket.count(),
+    prisma.deskTicket.count({
+      where: { status: { notIn: ["DONE", "CANCELLED"] } },
+    }),
+  ]);
+  return { total, open };
+}

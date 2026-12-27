@@ -38,6 +38,7 @@ export async function AppShell({
           showFinancials={can(user, "viewFinancials")}
           showDashboard={can(user, "viewDashboard")}
           showPlanner={can(user, "usePlanner")}
+          roleKey={user.role}
           homeHref={dashboardLandingPath(user.role)}
         />
         <div className={cn("min-w-0 max-w-full", planner && "flex min-h-0 flex-col md:h-screen")}>

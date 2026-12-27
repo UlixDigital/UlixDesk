@@ -302,6 +302,14 @@ html[data-theme="light"] .planner-board-thumb {
   box-shadow: inset 0 0 0 1px #dcdfe4;
 }
 
+.desk-rich-text p + p,
+.desk-rich-text ul,
+.desk-rich-text ol,
+.desk-rich-text blockquote,
+.desk-rich-text pre {
+  margin-top: 0.5rem;
+}
+
 /* Status copy stays light on dark tinted alerts. Fills such as rose-700 stay saturated. */
 html[data-theme="dark"] .text-rose-700 { color: #fb7185; }
 html[data-theme="dark"] .text-rose-800 { color: #fda4af; }

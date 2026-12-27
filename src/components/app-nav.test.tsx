@@ -20,28 +20,45 @@ function labels(container: HTMLElement) {
   return [...container.querySelectorAll("nav a")].map((link) => link.textContent?.trim() ?? "");
 }
 
+function groupLabels(container: HTMLElement) {
+  return [...container.querySelectorAll("[role='group']")].map((group) => group.getAttribute("aria-label"));
+}
+
 describe("primary nav order", () => {
-  it("puts Planner second under Overview for owners and admins", async () => {
+  it("puts Desk under Planner and groups Billing and Admin for owners", async () => {
     const container = document.createElement("div");
     document.body.append(container);
     const root: Root = createRoot(container);
     await act(async () => {
-      root.render(createElement(AppNav, { showTeam: true, showFinancials: true, showDashboard: true }));
+      root.render(createElement(AppNav, { role: "owner", showTeam: true, showFinancials: true, showDashboard: true }));
     });
-    expect(labels(container).slice(0, 3)).toEqual(["Overview", "Planner", "Clients"]);
-    expect(labels(container)).toContain("Invoices");
-    expect(labels(container)).toContain("Team");
+    expect(labels(container).slice(0, 3)).toEqual(["Overview", "Planner", "Desk"]);
+    expect(groupLabels(container)).toEqual(["Billing", "Admin"]);
+    expect(labels(container)).toEqual([
+      "Overview",
+      "Planner",
+      "Desk",
+      "Invoices",
+      "Quotations",
+      "Reports",
+      "Clients",
+      "Projects",
+      "Timesheets",
+      "Team",
+      "Settings",
+    ]);
     root.unmount();
     container.remove();
   });
 
-  it("puts Planner first for members who do not see Overview", async () => {
+  it("puts Planner first for members and keeps Reports under Billing", async () => {
     const container = document.createElement("div");
     document.body.append(container);
     const root: Root = createRoot(container);
     await act(async () => {
       root.render(
         createElement(AppNav, {
+          role: "member",
           showTeam: false,
           showFinancials: false,
           showDashboard: false,
@@ -49,30 +66,35 @@ describe("primary nav order", () => {
       );
     });
     expect(labels(container)[0]).toBe("Planner");
+    expect(labels(container)).toContain("Desk");
     expect(labels(container)).not.toContain("Overview");
     expect(labels(container)).not.toContain("Dashboard");
     expect(labels(container)).not.toContain("Invoices");
     expect(labels(container)).not.toContain("Quotations");
+    expect(labels(container)).toContain("Reports");
+    expect(groupLabels(container)).toEqual(["Billing", "Admin"]);
     root.unmount();
     container.remove();
   });
 
-  it("keeps Planner second for managers and hides financial links", async () => {
+  it("keeps Planner second for managers and hides invoice links", async () => {
     const container = document.createElement("div");
     document.body.append(container);
     const root: Root = createRoot(container);
     await act(async () => {
       root.render(
         createElement(AppNav, {
+          role: "manager",
           showTeam: false,
           showFinancials: false,
           showDashboard: true,
         }),
       );
     });
-    expect(labels(container).slice(0, 3)).toEqual(["Overview", "Planner", "Clients"]);
+    expect(labels(container).slice(0, 3)).toEqual(["Overview", "Planner", "Desk"]);
     expect(labels(container)).not.toContain("Invoices");
     expect(labels(container)).not.toContain("Quotations");
+    expect(labels(container)).toContain("Reports");
     expect(labels(container)).not.toContain("Team");
     root.unmount();
     container.remove();
