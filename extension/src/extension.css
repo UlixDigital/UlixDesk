@@ -242,6 +242,62 @@ button:focus-visible {
   padding: 8px 10px;
 }
 
+.update-banner,
+.update-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-bottom: 12px;
+  border: 1px solid var(--amber);
+  border-radius: 8px;
+  background: var(--amber-bg);
+  padding: 10px 12px;
+}
+
+.update-card {
+  align-items: stretch;
+  gap: 10px;
+  border-width: 2px;
+  padding: 14px;
+  text-align: center;
+}
+
+.update-message {
+  margin: 0;
+  color: var(--amber);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.update-card .update-message {
+  font-size: 16px;
+}
+
+.update-card .button {
+  text-decoration: none;
+}
+
+.update-link {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.update-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.version-footer {
+  margin: 16px 0 0;
+  color: var(--faint);
+  font-size: 12px;
+  text-align: center;
+}
+
 .elapsed {
   margin: 4px 0;
   font-family: ui-monospace, "Cascadia Mono", monospace;

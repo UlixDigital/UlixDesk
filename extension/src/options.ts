@@ -1,6 +1,7 @@
 import { testConnection } from "./api";
 import { optionsCopy } from "./copy";
 import { hostAccessRequest } from "./host-permission";
+import { showInstalledVersion } from "./installed-version";
 import { describeGrant, describeSave, describeTestConnection } from "./options-state";
 import { loadBakedServerUrl } from "./default-server";
 import { readSettings, writeSettings } from "./storage";
@@ -23,6 +24,9 @@ const statusLine = status;
 const saveControl = saveButton;
 const grantControl = grantButton;
 const testControl = testButton;
+
+const versionLine = document.querySelector<HTMLElement>("#version");
+if (versionLine) showInstalledVersion(versionLine);
 
 function show(tone: "success" | "error", message: string) {
   statusLine.textContent = message;

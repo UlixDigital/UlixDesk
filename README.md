@@ -92,9 +92,9 @@ A timer can still cross midnight. Editing an entry whose end is on another date 
 
 The extension is Manifest V3 and lives in `extension/`. It talks to whatever server URL you save (http or https), so the same build can point at localhost today and at dev, staging, or prod later. It is not published to the Chrome Web Store.
 
-Signed-in staff download the current build from Settings. The Docker image runs `npm run build:extension` and stores the zip, so there is no separate upload. `GET /api/extension/download` sends that zip to any signed-in role. The download writes `default-server.json` from `ULIXDESK_PUBLIC_ORIGIN`, so a staging download opens on staging and a production download opens on production. Without a session it redirects to sign-in. `GET /api/extension/version` is public and returns the version and build date as JSON. The install guide is public at `/help/extension`, and the same words are `INSTALL.txt` inside the zip.
+Signed-in staff download the current build from Settings. The Docker image runs `npm run build:extension` and stores the zip, so there is no separate upload. `GET /api/extension/download` sends that zip to any signed-in role. The download writes `default-server.json` from `ULIXDESK_PUBLIC_ORIGIN`, so a staging download opens on staging and a production download opens on production. Without a session it redirects to sign-in. `GET /api/extension/version` is public and returns the built version and date plus the release metadata described under [Extension version and updates](#extension-version-and-updates). The install guide is public at `/help/extension`, and the same words are `INSTALL.txt` inside the zip.
 
-The Chrome `version` is the package version plus a build number, four integers from 0 to 65535. Package `0.1.0` and build `42` become `0.1.0.42`. The build number is `ULIXDESK_BUILD_NUMBER`, then `GITHUB_RUN_NUMBER`, then `git rev-list --count HEAD`, then `0`. `version_name` adds the short commit SHA when `ULIXDESK_COMMIT`, `GITHUB_SHA`, or git can provide one. A number above 65535 is clamped.
+The Chrome `version` is the extension release version from `extension/release.json` plus a build number, four integers from 0 to 65535. Release `0.2.0` and build `42` become `0.2.0.42`. The build number is `ULIXDESK_BUILD_NUMBER`, then `GITHUB_RUN_NUMBER`, then `git rev-list --count HEAD`, then `0`. `version_name` adds the short commit SHA when `ULIXDESK_COMMIT`, `GITHUB_SHA`, or git can provide one. A number above 65535 is clamped. To release a new version, follow [extension/README.md](extension/README.md#release-a-new-version).
 
 Build the unpacked folder and the zip locally:
 
@@ -140,7 +140,34 @@ The host is trusted only when it is loopback (`localhost`, `127.0.0.1`, `::1`) o
 
 On OVH, set `ULIXDESK_APP_HOSTS` to each environment's public hostname before the process starts. Production might be `desk.example.com` and staging `staging.example.com`. Without that variable, the site answers only on loopback.
 
-`GET /api/projects`, `GET /api/timer`, `POST /api/timer/start`, `POST /api/timer/stop`, `POST /api/timer/heartbeat`, `GET /api/extension/session`, `POST /api/extension/session`, `POST /api/extension/session/refresh`, and `POST /api/extension/session/revoke` answer CORS for chrome-extension origins whose id is in `ULIXDESK_EXTENSION_IDS`. Only these routes do. `OPTIONS` returns `204` with `Access-Control-Allow-Origin` set to that exact origin, `Access-Control-Allow-Methods: GET, POST, OPTIONS`, and `Access-Control-Allow-Headers: Authorization, Content-Type`. Other origins, including other `chrome-extension://` ids and `https://` websites, get `403` and no CORS headers. Actual responses echo an allowlisted extension origin the same way, including on `401` and `403`, so the extension can read the error. CORS is not opened to arbitrary web origins. Error JSON keeps the human `error` string and adds a `code`.
+`GET /api/projects`, `GET /api/timer`, `POST /api/timer/start`, `POST /api/timer/stop`, `POST /api/timer/heartbeat`, `GET /api/extension/session`, `POST /api/extension/session`, `POST /api/extension/session/refresh`, and `POST /api/extension/session/revoke` answer CORS for chrome-extension origins whose id is in `ULIXDESK_EXTENSION_IDS`. Only these routes do. `OPTIONS` returns `204` with `Access-Control-Allow-Origin` set to that exact origin, `Access-Control-Allow-Methods: GET, POST, OPTIONS`, and `Access-Control-Allow-Headers: Authorization, Content-Type, X-UlixDesk-Extension-Version`. `GET /api/extension/version` answers the same preflight. Other origins, including other `chrome-extension://` ids and `https://` websites, get `403` and no CORS headers. Actual responses echo an allowlisted extension origin the same way, including on `401` and `403`, so the extension can read the error. CORS is not opened to arbitrary web origins. Error JSON keeps the human `error` string and adds a `code`.
+
+### Extension version and updates
+
+The extension sends its version as `X-UlixDesk-Extension-Version`. `GET /api/extension/version` takes that header, or `?version=0.1.0`:
+
+```json
+{
+  "available": true,
+  "version": "0.2.0.42",
+  "latestVersion": "0.2.0",
+  "releasedAt": "2026-12-28T15:00:00.000Z",
+  "graceDays": 3,
+  "downloadUrl": "/api/extension/download",
+  "serverTime": "2026-12-29T15:00:00.000Z",
+  "clientVersion": "0.1.0",
+  "status": "update_available",
+  "expiresAt": "2026-12-31T15:00:00.000Z",
+  "remainingHours": 48,
+  "remainingDays": 2
+}
+```
+
+The example leaves out `versionName`, `builtAt`, and `commit`. `status`, `expiresAt`, and `clientVersion` appear only when a readable version was sent. `status` is `up_to_date`, `update_available` (older, and before `expiresAt`), or `update_required` (older, from `expiresAt` on). Versions compare as `major.minor.patch`; a leading `v`, the Chrome build number, and a `-` or `+` suffix are ignored. When the zip has not been built the response is `404` with `available: false` and the same release fields.
+
+Other API responses to a request that sends the header add `X-UlixDesk-Extension-Latest-Version` and `X-UlixDesk-Extension-Status`.
+
+Once a version is `update_required`, `POST /api/timer/start` and `POST /api/todos` answer `426` with the fields above and `{ "error": "Update required — your extension (v0.1.0) is out of date. Install v0.2.0 to continue.", "code": "EXTENSION_UPDATE_REQUIRED" }`. `POST /api/timer/stop`, `POST /api/timer/heartbeat`, reads, and sign-in keep working, so a running timer is kept and can be saved. Requests without the header, including the web app's, are not affected. Builds from before `0.2.0` send no header, so the server never refuses them.
 
 ### `GET /api/projects`
 

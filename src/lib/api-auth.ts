@@ -2,6 +2,7 @@ import { findUsableAccessToken, markAccessTokenUsed, parseBearerToken } from "@/
 import { apiCodes, apiError } from "@/lib/api-errors";
 import { authCopy } from "@/lib/auth-copy";
 import { extensionCorsHeaders, withExtensionCors } from "@/lib/extension-cors";
+import { extensionStatusHeaders } from "@/lib/extension-release";
 import { findUsableExtensionAccess, markExtensionSessionUsed } from "@/lib/extension-session";
 import { userFromCookieHeader } from "@/lib/session";
 import type { ChangeSource } from "@/lib/time-change-copy";
@@ -11,6 +12,7 @@ import { jsonContentTypeRefusal, originForbiddenMessage, unauthenticatedApiRefus
 export function jsonApi(request: Request, body: unknown, status = 200) {
   const headers = extensionCorsHeaders(request);
   headers.set("cache-control", "no-store");
+  for (const [name, value] of Object.entries(extensionStatusHeaders(request))) headers.set(name, value);
   return Response.json(body, { status, headers });
 }
 

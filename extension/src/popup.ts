@@ -1,6 +1,5 @@
 import {
   createTodo,
-  fetchExtensionVersion,
   fetchProjects,
   fetchSession,
   fetchTimer,
@@ -16,7 +15,7 @@ import {
 import { popupCopy } from "./copy";
 import { signOutOfExtension, type EnsureResult } from "./credentials";
 import { hostAccessRequest } from "./host-permission";
-import { extensionUpdateNotice } from "./extension-version";
+import { installedVersion, showInstalledVersion } from "./installed-version";
 import {
   derivePopup,
   failureAfterRefresh,
@@ -29,7 +28,17 @@ import { describeSignIn, presentSignInError, serverUrlForSignIn } from "./sign-i
 import { applyServerSelection, loadBakedServerUrl } from "./default-server";
 import { readSettings, writeSettings } from "./storage";
 import { hostPermissionPattern, normalizeServerUrl } from "./server-url";
+import { updateAvailableMessage, updateRequiredMessage } from "./release-version";
 import { formatElapsed } from "./time";
+import {
+  cacheRelease,
+  evaluateUpdate,
+  parseRelease,
+  readCachedRelease,
+  refreshRelease,
+  type CachedRelease,
+  type UpdateState,
+} from "./update-status";
 
 const app = document.querySelector("#app");
 if (!app) throw new Error("Missing popup root");
@@ -63,8 +72,8 @@ let accountEmail = "";
 let email = "";
 let password = "";
 let formError: string | null = null;
-let updateNotice: string | null = null;
-let noticeGeneration = 0;
+let release: CachedRelease | null = null;
+let releaseGeneration = 0;
 
 function requestBadgeRefresh() {
   void chrome.runtime.sendMessage({ type: "refresh-badge" });
@@ -91,27 +100,38 @@ function requestEnsureAccess(force = false): Promise<EnsureResult> {
   });
 }
 
-function localExtensionVersion() {
-  try {
-    return chrome.runtime.getManifest().version;
-  } catch {
-    return "";
-  }
+function updateState() {
+  return evaluateUpdate(release, installedVersion(), serverUrl);
 }
 
-async function refreshUpdateNotice() {
-  const generation = ++noticeGeneration;
-  const parsed = normalizeServerUrl(serverUrl);
-  let next: string | null = null;
-  if (parsed.ok) {
-    const published = await fetchExtensionVersion(parsed.origin);
-    if (generation !== noticeGeneration) return;
-    next = extensionUpdateNotice(published?.version ?? null, localExtensionVersion());
-  }
-  if (generation !== noticeGeneration) return;
-  if (updateNotice === next) return;
-  updateNotice = next;
-  render();
+function updateRequired() {
+  return updateState()?.status === "update_required";
+}
+
+/** Changes when the banner or lockout would look different. */
+function updateFingerprint() {
+  const state = updateState();
+  if (!state) return "";
+  const window = state.status === "update_available" ? updateAvailableMessage(state.latestVersion, state.remainingMs) : "";
+  return [state.status, state.latestVersion, state.downloadUrl, window].join("|");
+}
+
+/** Shows the cached release at once, then asks the server. */
+async function checkRelease() {
+  const generation = ++releaseGeneration;
+  const server = serverUrl;
+  const cached = await readCachedRelease();
+  if (generation !== releaseGeneration) return;
+  applyRelease(cached);
+  const fresh = await refreshRelease(server);
+  if (generation !== releaseGeneration) return;
+  applyRelease(fresh);
+}
+
+function applyRelease(next: CachedRelease | null) {
+  const before = updateFingerprint();
+  release = next;
+  if (updateFingerprint() !== before) render();
 }
 
 async function load() {
@@ -129,7 +149,7 @@ async function load() {
   serverUrl = hasSession
     ? applyServerSelection(settings.serverUrl, baked).serverUrl
     : serverUrlForSignIn(settings.serverUrl, baked);
-  void refreshUpdateNotice();
+  void checkRelease();
   projectId = settings.lastProjectId;
   accountName = settings.userName;
   accountEmail = settings.userEmail;
@@ -189,7 +209,7 @@ async function load() {
   token = ready.settings.token;
   const previousServer = serverUrl;
   serverUrl = ready.settings.serverUrl || serverUrl;
-  if (serverUrl !== previousServer) void refreshUpdateNotice();
+  if (serverUrl !== previousServer) void checkRelease();
   accountName = ready.settings.userName;
   accountEmail = ready.settings.userEmail;
 
@@ -311,18 +331,63 @@ function view() {
   shell.append(header());
   const chrome = popupChrome({ authResolved, signedIn });
   if (chrome === "pending") {
-    shell.append(el("p", "state-body", popupCopy.opening));
+    shell.append(el("p", "state-body", popupCopy.opening), versionFooter());
     return shell;
   }
+  const update = updateState();
   if (chrome === "sign-in") {
-    shell.append(signInForm());
-    if (updateNotice) shell.append(noteLine(updateNotice, "notice"));
+    if (update) shell.append(updateCallout(update));
+    shell.append(signInForm(), versionFooter());
     return shell;
   }
   shell.append(accountStrip());
-  if (updateNotice) shell.append(noteLine(updateNotice, "notice"));
-  shell.append(bodyFor(currentModel()));
+  if (update) shell.append(updateCallout(update));
+  const model = currentModel();
+  shell.append(update?.status === "update_required" ? lockedBody(model) : bodyFor(model), versionFooter());
   return shell;
+}
+
+function updateCallout(update: UpdateState) {
+  const required = update.status === "update_required";
+  const box = el("div", required ? "update-card" : "update-banner");
+  box.id = required ? "update-required" : "update-available";
+  box.setAttribute("role", required ? "alert" : "status");
+  const message = required
+    ? updateRequiredMessage(update.installedVersion, update.latestVersion)
+    : updateAvailableMessage(update.latestVersion, update.remainingMs);
+  box.append(el("p", "update-message", message));
+
+  const link = document.createElement("a");
+  link.className = required ? "button primary" : "update-link";
+  link.href = update.downloadUrl;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.textContent = required ? popupCopy.downloadLatest : popupCopy.downloadUpdate;
+  box.append(link);
+  if (required) box.append(el("p", "update-hint", popupCopy.reloadHint));
+  return box;
+}
+
+/**
+ * Past the grace window nothing can be started. A running timer still shows
+ * with its Stop button, and a failed check keeps its retry, so no time is lost.
+ */
+function lockedBody(model: PopupModel) {
+  if (model.kind === "idle" || model.kind === "no-projects") {
+    const panel = el("div", "panel");
+    if (alertMessage) panel.append(noteLine(alertMessage, "alert"));
+    return panel;
+  }
+  const panel = bodyFor(model);
+  if (model.kind === "running") panel.prepend(el("p", "state-body", popupCopy.runningTimerSafe));
+  return panel;
+}
+
+function versionFooter() {
+  const footer = el("p", "version-footer");
+  footer.id = "version";
+  showInstalledVersion(footer);
+  return footer;
 }
 
 function header() {
@@ -482,7 +547,7 @@ function signInAgainstBakedServer() {
   const next = serverUrlForSignIn("", bakedServerUrl);
   if (next === serverUrl) return;
   serverUrl = next;
-  void refreshUpdateNotice();
+  void checkRelease();
 }
 
 function grantPermission() {
@@ -734,6 +799,7 @@ async function addTodo(currentProjectId: string, title: string) {
   if (!created.ok) {
     todoError = created.reason === "http" ? created.message : popupCopy.todoFailed;
     render();
+    if (created.reason === "http" && created.status === 426) void checkRelease();
     return;
   }
   todos = [...todos.filter((todo) => todo.id !== created.todo.id), created.todo].sort((a, b) =>
@@ -765,6 +831,10 @@ function ensureTodos(currentProjectId: string) {
 
 async function onStart() {
   if (busy || !projectId) return;
+  if (updateRequired()) {
+    render();
+    return;
+  }
   busy = true;
   alertMessage = null;
   render();
@@ -779,6 +849,7 @@ async function onStart() {
         busy = false;
         todoError = created.reason === "http" ? created.message : popupCopy.todoFailed;
         render();
+        if (created.reason === "http" && created.status === 426) void checkRelease();
         return;
       }
       selectedTodo = created.todo.id;
@@ -818,6 +889,14 @@ async function onStart() {
   } else if (result.reason === "budget") {
     alertMessage = result.message;
     failure = null;
+  } else if (result.reason === "update-required") {
+    const published = parseRelease(result.release, serverUrl);
+    if (published) {
+      release = published;
+      await cacheRelease(published);
+    }
+    alertMessage = published ? null : result.message;
+    failure = null;
   } else if (result.reason === "unauthorized" || result.reason === "unreachable" || result.reason === "invalid-response") {
     failure = result;
     projects = null;
@@ -840,7 +919,7 @@ async function onStop() {
   busy = false;
   if (result.ok) {
     timer = null;
-    alertMessage = result.warnings[0] ?? null;
+    alertMessage = result.warnings[0] ?? (updateRequired() ? popupCopy.timerSaved : null);
     failure = null;
   } else if (result.reason === "too-short") {
     alertMessage = result.message;

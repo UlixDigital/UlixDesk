@@ -32,7 +32,9 @@ describe("extension CORS", () => {
     const allowed = extensionCorsHeaders(headers(origin));
     expect(allowed.get("access-control-allow-origin")).toBe(origin);
     expect(allowed.get("access-control-allow-methods")).toBe("GET, POST, OPTIONS");
-    expect(allowed.get("access-control-allow-headers")).toBe("Authorization, Content-Type");
+    expect(allowed.get("access-control-allow-headers")).toBe(
+      "Authorization, Content-Type, X-UlixDesk-Extension-Version",
+    );
     expect(allowed.get("vary")).toBe("Origin");
 
     expect(extensionCorsHeaders(headers("https://evil.test")).get("access-control-allow-origin")).toBeNull();

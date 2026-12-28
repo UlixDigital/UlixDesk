@@ -12,6 +12,7 @@ import { clearExtensionDownloadCache } from "@/lib/extension-download-zip";
 import { resetTestDatabase } from "@/lib/reset-test-db";
 import { SESSION_COOKIE, signSessionCookie } from "@/lib/session-cookie";
 import { signInAs } from "@/lib/test-actor";
+import release from "../../../extension/release.json";
 
 const EXTENSION_ID = "abcdefghijklmnopabcdefghijklmnop";
 const STAGING_ORIGIN = "https://staging.desk.ulixdigital.com";
@@ -149,7 +150,11 @@ describe("extension download", () => {
   it("publishes the version and build date without a session", async () => {
     const absent = await extensionVersion(new Request("http://127.0.0.1:3000/api/extension/version"));
     expect(absent.status).toBe(404);
-    expect(await absent.json()).toEqual({ available: false });
+    expect(await absent.json()).toMatchObject({
+      available: false,
+      latestVersion: release.latestVersion,
+      releasedAt: release.releasedAt,
+    });
 
     const dir = await mkdtemp(path.join(os.tmpdir(), "ulixdesk-version-"));
     dirs.push(dir);
@@ -170,7 +175,12 @@ describe("extension download", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("access-control-allow-origin")).toBe(origin);
     expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(await response.json()).toEqual({ available: true, ...build });
+    expect(await response.json()).toMatchObject({
+      available: true,
+      ...build,
+      latestVersion: release.latestVersion,
+      downloadUrl: "/api/extension/download",
+    });
 
     const options = await extensionVersionOptions(
       new Request("http://127.0.0.1:3000/api/extension/version", { method: "OPTIONS", headers: { origin } }),

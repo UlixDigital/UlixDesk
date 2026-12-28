@@ -15,9 +15,14 @@ export async function buildExtension(options = {}) {
   const metaPath = options.metaPath ?? path.join(root, "extension", "extension-build.json");
   const builtAt = options.builtAt ?? new Date();
   const identity = options.identity ?? readBuildIdentity(options.env);
-  const packageVersion =
-    options.packageVersion ??
-    JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).version;
+  const readJson = (file) => JSON.parse(readFileSync(path.join(root, "extension", file), "utf8"));
+  const manifest = readJson("manifest.json");
+  const release = readJson("release.json");
+  if (manifest.version !== release.latestVersion) {
+    throw new Error(
+      `extension/manifest.json is ${manifest.version} but extension/release.json is ${release.latestVersion}. Run node extension/bump-version.mjs.`,
+    );
+  }
 
   if (!options.skipTypecheck) {
     execSync("npx tsc -p extension/tsconfig.json --noEmit", { stdio: "inherit", cwd: root });
@@ -52,9 +57,8 @@ export async function buildExtension(options = {}) {
     cpSync(path.join(root, "extension", "src", file), path.join(dist, file));
   }
 
-  const manifest = JSON.parse(readFileSync(path.join(root, "extension", "manifest.json"), "utf8"));
   const stamped = stampManifest(manifest, {
-    packageVersion,
+    releaseVersion: release.latestVersion,
     buildNumber: identity.buildNumber,
     commit: identity.commit,
   });

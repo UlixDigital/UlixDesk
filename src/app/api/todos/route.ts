@@ -1,6 +1,7 @@
 import { authorizeApiRequest, jsonApi, optionsResponse } from "@/lib/api-auth";
 import { apiCodes, apiError } from "@/lib/api-errors";
 import { prisma } from "@/lib/db";
+import { extensionUpdateRefusal } from "@/lib/extension-update-guard";
 import { timeCopy } from "@/lib/time-copy";
 import { todoCopy } from "@/lib/todo-copy";
 import { createTodo, listPickerTodos } from "@/lib/todos";
@@ -28,6 +29,8 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const actor = await authorizeApiRequest(request, { requireJson: true });
   if (actor instanceof Response) return actor;
+  const outdated = extensionUpdateRefusal(request);
+  if (outdated) return outdated;
   let body: unknown;
   try {
     body = await request.json();

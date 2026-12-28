@@ -17,6 +17,7 @@ const harness = vi.hoisted(() => {
   const chromeMock = {
     alarms: {
       create: vi.fn(async () => undefined),
+      get: vi.fn(async () => undefined),
       onAlarm: {
         addListener(fn: AlarmListener) {
           alarmListeners.push(fn);
@@ -76,19 +77,22 @@ const harness = vi.hoisted(() => {
 vi.mock("./api", () => ({
   fetchTimer: vi.fn(),
   heartbeatTimer: vi.fn(),
+  fetchExtensionVersion: vi.fn(async () => null),
 }));
 
 vi.mock("./credentials", () => ({
   ensureAccess: vi.fn(),
 }));
 
-import { fetchTimer, heartbeatTimer } from "./api";
+import { fetchExtensionVersion, fetchTimer, heartbeatTimer } from "./api";
 import {
   ALARM_NAME,
   ALARM_PERIOD_MINUTES,
   HEARTBEAT_ALARM_NAME,
   HEARTBEAT_PERIOD_MINUTES,
   TIMER_LIVE_KEY,
+  VERSION_ALARM_NAME,
+  VERSION_PERIOD_MINUTES,
 } from "./background";
 import { ensureAccess } from "./credentials";
 
@@ -140,6 +144,26 @@ describe("extension heartbeat scheduling", () => {
         { name: ALARM_NAME, periodInMinutes: 1 },
       ]),
     );
+  });
+
+  it("checks the published version on startup and on its own alarm", async () => {
+    expect(alarmPeriods()).toContainEqual({ name: VERSION_ALARM_NAME, periodInMinutes: VERSION_PERIOD_MINUTES });
+    vi.mocked(fetchTimer).mockResolvedValue({ ok: true, timer: null });
+    harness.store.serverUrl = settings.serverUrl;
+    vi.mocked(fetchExtensionVersion).mockResolvedValue({
+      body: {
+        latestVersion: "0.3.0",
+        releasedAt: "2027-01-01T00:00:00.000Z",
+        graceDays: 3,
+        downloadUrl: "/api/extension/download",
+      },
+    });
+    harness.startupListeners[0]?.();
+    await vi.waitFor(() => expect(harness.store.ulixdeskRelease).toMatchObject({ latestVersion: "0.3.0" }));
+
+    vi.mocked(fetchExtensionVersion).mockClear();
+    harness.alarmListeners[0]?.({ name: VERSION_ALARM_NAME });
+    await vi.waitFor(() => expect(fetchExtensionVersion).toHaveBeenCalledWith(settings.serverUrl, expect.any(Function)));
   });
 
   it("heartbeats immediately on startup when a timer is already running", async () => {
