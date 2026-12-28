@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DeskAttachmentsSection, DeskMetaSidebar, DeskWorkflowButtons } from "@/components/desk/desk-detail-panel";
+import { DeskCommentsThread } from "@/components/desk/desk-comments";
 import { DeskStatusBadge, DeskUrgencyBadge } from "@/components/desk/desk-badges";
 import { DeskRichTextView } from "@/components/desk/desk-rich-text";
+import { serializeDeskComment } from "@/lib/desk-comments";
 import { deskCopy } from "@/lib/desk-copy";
 import { findDeskTicket, listDeskAssignees } from "@/lib/desk";
 import { isSafeHttpUrl } from "@/lib/desk-html";
@@ -64,6 +66,11 @@ export default async function DeskTicketPage({ params }: { params: Promise<{ id:
             </section>
           ) : null}
           <DeskAttachmentsSection ticketId={ticket.id} attachments={ticket.attachments} />
+          <DeskCommentsThread
+            ticketId={ticket.id}
+            comments={ticket.comments.map(serializeDeskComment)}
+            endpoint={`/api/desk/tickets/${ticket.id}/comments`}
+          />
         </div>
         <DeskMetaSidebar
           ticketId={ticket.id}
@@ -73,6 +80,7 @@ export default async function DeskTicketPage({ params }: { params: Promise<{ id:
           dueDate={ticket.dueDate?.toISOString() ?? null}
           reporterEmail={ticket.reporterEmail}
           source={ticket.source}
+          customer={ticket.customer}
           createdBy={ticket.createdBy}
           createdAt={ticket.createdAt.toISOString()}
           updatedAt={ticket.updatedAt.toISOString()}

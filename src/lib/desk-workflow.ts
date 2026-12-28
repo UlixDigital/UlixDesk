@@ -158,22 +158,26 @@ export const deskTransitions: Record<DeskTicketStatus, readonly DeskTransition[]
   WAITING_TO_START: [
     { to: "TASK_IN_PROGRESS", label: "Start Task" },
     { to: "ON_HOLD", label: "Put on Hold" },
+    { to: "WAITING_FOR_CUSTOMER", label: "Waiting for Customer" },
     { to: "CANCELLED", label: "Cancel" },
   ],
   TASK_IN_PROGRESS: [
     { to: "COMPLETED_BY_DEV_TEAM", label: "Completed by Dev Team" },
     { to: "ON_HOLD", label: "Put on Hold" },
     { to: "CHANGES_REQUIRED", label: "Changes Required" },
+    { to: "WAITING_FOR_CUSTOMER", label: "Waiting for Customer" },
     { to: "CANCELLED", label: "Cancel" },
   ],
   ON_HOLD: [
     { to: "WAITING_TO_START", label: "Move to Waiting to Start" },
     { to: "TASK_IN_PROGRESS", label: "Resume Task" },
+    { to: "WAITING_FOR_CUSTOMER", label: "Waiting for Customer" },
     { to: "CANCELLED", label: "Cancel" },
   ],
   CHANGES_REQUIRED: [
     { to: "TASK_IN_PROGRESS", label: "Resume Task" },
     { to: "ON_HOLD", label: "Put on Hold" },
+    { to: "WAITING_FOR_CUSTOMER", label: "Waiting for Customer" },
     { to: "CANCELLED", label: "Cancel" },
   ],
   COMPLETED_BY_DEV_TEAM: [
@@ -186,8 +190,15 @@ export const deskTransitions: Record<DeskTicketStatus, readonly DeskTransition[]
   SUPPORT_NEEDED_FROM_TEAM_LEAD: [],
   UNDER_REVIEW: [],
   AI_REVIEW: [],
-  WAITING_FOR_CUSTOMER: [],
-  CUSTOMER_RESPONDED: [],
+  WAITING_FOR_CUSTOMER: [
+    { to: "TASK_IN_PROGRESS", label: "Resume Task" },
+    { to: "CANCELLED", label: "Cancel" },
+  ],
+  CUSTOMER_RESPONDED: [
+    { to: "TASK_IN_PROGRESS", label: "Resume Task" },
+    { to: "WAITING_FOR_CUSTOMER", label: "Waiting for Customer" },
+    { to: "CANCELLED", label: "Cancel" },
+  ],
 };
 
 export function isDeskTicketStatus(value: string): value is DeskTicketStatus {

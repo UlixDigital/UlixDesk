@@ -120,6 +120,7 @@ export function hostIsTrusted(host: string | null | undefined) {
   const hostname = hostnameFromHost(host);
   if (!hostname) return false;
   if (LOOPBACK_HOSTS.has(hostname)) return true;
+  if (hostname.startsWith("staging.support.") || hostname.startsWith("support.")) return true;
   const header = host.trim().toLowerCase();
   return configuredAppHosts().some((entry) => entry === header || entry === hostname);
 }

@@ -2,6 +2,7 @@ import { jsonApi } from "@/lib/api-auth";
 import { apiCodes, apiError } from "@/lib/api-errors";
 import { readDeskJson, requireDeskApiUser } from "@/lib/desk-api";
 import { findDeskTicket, updateDeskTicket } from "@/lib/desk";
+import { serializeDeskComment } from "@/lib/desk-comments";
 import { sanitizeDeskHtml } from "@/lib/desk-html";
 import { allowedDeskTransitions, deskTicketKey } from "@/lib/desk-workflow";
 
@@ -21,10 +22,12 @@ function serializeDetail(ticket: NonNullable<Awaited<ReturnType<typeof findDeskT
     urgency: ticket.urgency,
     status: ticket.status,
     source: ticket.source,
+    customer: ticket.customer,
     createdAt: ticket.createdAt.toISOString(),
     updatedAt: ticket.updatedAt.toISOString(),
     assignee: ticket.assignee,
     createdBy: ticket.createdBy,
+    comments: ticket.comments.map(serializeDeskComment),
     attachments: ticket.attachments.map((file) => ({
       id: file.id,
       fileName: file.fileName,

@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { StagingBanner } from "@/components/staging-banner";
 import { ThemeSync } from "@/components/theme-sync";
 import { TimezoneSync } from "@/components/timezone-sync";
+import { isPortalPath } from "@/lib/portal-host";
+import { REQUEST_PATH_HEADER } from "@/lib/request-path";
 import { getCurrentUser } from "@/lib/session";
 import { resolveSidebarCollapsed, SIDEBAR_BOOTSTRAP_SCRIPT, SIDEBAR_COOKIE } from "@/lib/sidebar";
-import { resolveTheme, THEME_BOOTSTRAP_SCRIPT } from "@/lib/theme";
+import { resolveTheme, THEME_BOOTSTRAP_SCRIPT, THEME_COOKIE } from "@/lib/theme";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -29,14 +31,21 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const jar = await cookies();
-  const user = await getCurrentUser();
-  const theme = user ? resolveTheme(user.themePreference) : "dark";
+  const pathname = (await headers()).get(REQUEST_PATH_HEADER) ?? "";
+  const portal = isPortalPath(pathname);
+  const user = portal ? null : await getCurrentUser();
+  const theme = portal
+    ? resolveTheme(jar.get(THEME_COOKIE)?.value)
+    : user
+      ? resolveTheme(user.themePreference)
+      : "dark";
+  const themeLocked = portal ? "portal" : user ? "user" : "anon";
   const sidebarCollapsed = resolveSidebarCollapsed(jar.get(SIDEBAR_COOKIE)?.value);
   return (
     <html
       lang="en"
       data-theme={theme}
-      data-theme-locked={user ? "user" : "anon"}
+      data-theme-locked={themeLocked}
       data-sidebar-collapsed={sidebarCollapsed ? "true" : "false"}
       style={{ colorScheme: theme }}
       suppressHydrationWarning

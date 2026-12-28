@@ -9,7 +9,8 @@ export function ThemeSync() {
   const pathname = usePathname();
   useEffect(() => {
     const locked = document.documentElement.getAttribute("data-theme-locked");
-    const theme = locked === "anon" ? "dark" : resolveTheme(document.documentElement.getAttribute("data-theme"));
+    const theme =
+      locked === "anon" ? "dark" : resolveTheme(document.documentElement.getAttribute("data-theme"));
     document.documentElement.setAttribute("data-theme", theme);
     document.documentElement.style.colorScheme = theme;
     document.cookie = themeCookieHeader(theme);
