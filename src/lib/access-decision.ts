@@ -11,7 +11,18 @@ export function isPublicPath(pathname: string) {
     isExtensionVersionPath(pathname) ||
     isClientInvoicePath(pathname) ||
     isClientQuotationPath(pathname) ||
-    isStripeWebhookPath(pathname)
+    isStripeWebhookPath(pathname) ||
+    isPortalPublicPath(pathname)
+  );
+}
+
+/** Customer portal pages and APIs use a separate cookie, not the staff session. */
+export function isPortalPublicPath(pathname: string) {
+  return (
+    pathname === "/portal" ||
+    pathname.startsWith("/portal/") ||
+    pathname === "/api/portal" ||
+    pathname.startsWith("/api/portal/")
   );
 }
 

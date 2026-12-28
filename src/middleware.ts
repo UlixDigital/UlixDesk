@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isTokenApiPath, sessionGate } from "@/lib/access-decision";
 import { bearerSkipsHostCheck, hostGuardRefusal } from "@/lib/host-guard";
+import { isSupportHost, supportHostDecision } from "@/lib/portal-host";
 import { REQUEST_PATH_HEADER } from "@/lib/request-path";
 import { clearedSessionCookie, SESSION_COOKIE, verifySessionCookie } from "@/lib/session-cookie";
 
@@ -11,6 +12,11 @@ export async function middleware(request: NextRequest) {
     authorization: request.headers.get("authorization"),
   });
   if (refused) return refused;
+
+  const host = request.headers.get("host");
+  if (isSupportHost(host)) {
+    return supportHostResponse(request);
+  }
 
   const tokenApi = bearerSkipsHostCheck(
     request.nextUrl.pathname,
@@ -41,6 +47,27 @@ export async function middleware(request: NextRequest) {
   const response = NextResponse.next({ request: { headers } });
   if (cookie && !signatureOk) clearCookie(response);
   return response;
+}
+
+function supportHostResponse(request: NextRequest) {
+  const decision = supportHostDecision(request.nextUrl.pathname);
+  if (decision.type === "not-found") {
+    if (decision.api) {
+      return NextResponse.json({ error: "Not found." }, { status: 404, headers: { "cache-control": "no-store" } });
+    }
+    return new NextResponse("Not found", { status: 404, headers: { "cache-control": "no-store" } });
+  }
+
+  const headers = new Headers(request.headers);
+  if (decision.type === "rewrite") {
+    const url = request.nextUrl.clone();
+    url.pathname = decision.pathname;
+    headers.set(REQUEST_PATH_HEADER, decision.pathname);
+    return NextResponse.rewrite(url, { request: { headers } });
+  }
+
+  headers.set(REQUEST_PATH_HEADER, request.nextUrl.pathname);
+  return NextResponse.next({ request: { headers } });
 }
 
 function clearCookie(response: NextResponse) {

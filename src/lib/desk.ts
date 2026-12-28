@@ -129,6 +129,7 @@ export async function findDeskTicket(idOrKey: string) {
     include: {
       assignee: { select: personSelect },
       createdBy: { select: personSelect },
+      customer: { select: { id: true, name: true, email: true, company: true } },
       attachments: {
         orderBy: { createdAt: "asc" },
         select: {
@@ -138,6 +139,13 @@ export async function findDeskTicket(idOrKey: string) {
           sizeBytes: true,
           createdAt: true,
           uploadedBy: { select: personSelect },
+        },
+      },
+      comments: {
+        orderBy: { createdAt: "asc" },
+        include: {
+          staffUser: { select: { id: true, name: true, email: true } },
+          customer: { select: { id: true, name: true, email: true } },
         },
       },
     },

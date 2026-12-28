@@ -50,6 +50,9 @@ model User {
   deskTicketsAssigned DeskTicket[] @relation("DeskTicketAssignee")
   deskTicketsCreated  DeskTicket[] @relation("DeskTicketAuthor")
   deskTicketAttachments DeskTicketAttachment[]
+  deskCustomersInvited DeskCustomer[] @relation("DeskCustomerInviter")
+  deskCustomerInvites  DeskCustomerInvite[] @relation("DeskCustomerInviteInviter")
+  deskTicketComments   DeskTicketComment[] @relation("DeskTicketCommentStaff")
 
   @@index([role])
   @@index([deactivatedAt])
@@ -878,6 +881,11 @@ enum DeskTicketSource {
   PORTAL
 }
 
+enum DeskTicketCommentAuthorType {
+  STAFF
+  CUSTOMER
+}
+
 /// Jira Service Management workflow statuses for Desk tickets.
 /// Slice 1 wires a subset of transitions; Slice 2 can add the rest
 /// without changing these stored values.
@@ -913,14 +921,18 @@ model DeskTicket {
   createdById   String?
   createdBy     User?              @relation("DeskTicketAuthor", fields: [createdById], references: [id], onDelete: SetNull)
   source        DeskTicketSource   @default(INTERNAL)
+  customerId    String?
+  customer      DeskCustomer?      @relation(fields: [customerId], references: [id], onDelete: SetNull)
   createdAt     DateTime           @default(now())
   updatedAt     DateTime           @updatedAt
   attachments   DeskTicketAttachment[]
+  comments      DeskTicketComment[]
 
   @@index([status])
   @@index([urgency])
   @@index([assigneeId])
   @@index([createdAt])
+  @@index([customerId])
 }
 
 /// File stored on the ticket row. Bytes live in Postgres so standalone
@@ -939,5 +951,75 @@ model DeskTicketAttachment {
 
   @@index([ticketId])
   @@index([uploadedById])
+}
+
+/// Invite-only support portal customer. Never stored on the staff User table.
+model DeskCustomer {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String
+  company      String?
+  passwordHash String
+  active       Boolean   @default(true)
+  invitedById  String?
+  invitedBy    User?     @relation("DeskCustomerInviter", fields: [invitedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  sessions     DeskCustomerSession[]
+  tickets      DeskTicket[]
+  comments     DeskTicketComment[]
+
+  @@index([invitedById])
+  @@index([active])
+}
+
+/// Single-use invite. Only the SHA-256 hash of the token is stored.
+model DeskCustomerInvite {
+  id          String    @id @default(cuid())
+  email       String
+  name        String
+  company     String?
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  revokedAt   DateTime?
+  invitedById String?
+  invitedBy   User?     @relation("DeskCustomerInviteInviter", fields: [invitedById], references: [id], onDelete: SetNull)
+  createdAt   DateTime  @default(now())
+
+  @@index([email])
+  @@index([expiresAt])
+  @@index([invitedById])
+}
+
+/// Portal session. The cookie holds a random token; only the hash is stored.
+model DeskCustomerSession {
+  id         String       @id @default(cuid())
+  customerId String
+  customer   DeskCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  tokenHash  String       @unique
+  expiresAt  DateTime
+  createdAt  DateTime     @default(now())
+
+  @@index([customerId])
+  @@index([expiresAt])
+}
+
+/// Two-way ticket comment from staff or a portal customer.
+model DeskTicketComment {
+  id          String                       @id @default(cuid())
+  ticketId    String
+  ticket      DeskTicket                   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  authorType  DeskTicketCommentAuthorType
+  staffUserId String?
+  staffUser   User?                        @relation("DeskTicketCommentStaff", fields: [staffUserId], references: [id], onDelete: SetNull)
+  customerId  String?
+  customer    DeskCustomer?                @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  body        String
+  createdAt   DateTime                     @default(now())
+
+  @@index([ticketId, createdAt])
+  @@index([staffUserId])
+  @@index([customerId])
 }
 

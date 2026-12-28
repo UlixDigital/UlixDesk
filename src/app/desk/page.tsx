@@ -3,6 +3,7 @@ import Link from "next/link";
 import { DeskFilters } from "@/components/desk/desk-filters";
 import { DeskStatusBadge, DeskUrgencyBadge } from "@/components/desk/desk-badges";
 import { PlusIcon } from "@/components/icons";
+import { LocalDateTime } from "@/components/local-date-time";
 import { deskCopy } from "@/lib/desk-copy";
 import { deskTicketCounts, listDeskAssignees, listDeskTickets } from "@/lib/desk";
 import { ui } from "@/lib/ui";
@@ -10,25 +11,6 @@ import { ui } from "@/lib/ui";
 export const metadata: Metadata = {
   title: "Desk",
 };
-
-function formatWhen(value: string) {
-  return new Date(value).toLocaleString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
-function formatDay(value: string | null) {
-  if (!value) return "—";
-  return new Date(value).toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
-}
 
 export default async function DeskPage({
   searchParams,
@@ -57,10 +39,15 @@ export default async function DeskPage({
             {counts.open ? ` · ${counts.open} open` : ""}
           </p>
         </div>
-        <Link href="/desk/new" className={ui.primaryButton}>
-          <PlusIcon className="h-4 w-4" />
-          {deskCopy.newTicket}
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/desk/customers" className={ui.secondaryButton}>
+            {deskCopy.customers}
+          </Link>
+          <Link href="/desk/new" className={ui.primaryButton}>
+            <PlusIcon className="h-4 w-4" />
+            {deskCopy.newTicket}
+          </Link>
+        </div>
       </div>
 
       <DeskFilters
@@ -117,9 +104,13 @@ export default async function DeskPage({
                   </td>
                   <td className="px-4 py-3 text-slate-600">{ticket.reporterEmail}</td>
                   <td className="px-4 py-3 text-slate-600">{ticket.assignee?.name ?? deskCopy.unassigned}</td>
-                  <td className="px-4 py-3 text-slate-600">{formatDay(ticket.dueDate)}</td>
+                  <td className="px-4 py-3 text-slate-600">
+                    <LocalDateTime iso={ticket.dueDate} dateOnly />
+                  </td>
                   <td className="px-4 py-3 text-slate-600">{ticket.attachmentCount}</td>
-                  <td className="px-4 py-3 text-slate-600">{formatWhen(ticket.updatedAt)}</td>
+                  <td className="px-4 py-3 text-slate-600">
+                    <LocalDateTime iso={ticket.updatedAt} />
+                  </td>
                 </tr>
               ))}
             </tbody>

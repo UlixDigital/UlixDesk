@@ -3,9 +3,11 @@
  */
 export const testState: {
   sessionToken: string | null;
+  portalSessionToken: string | null;
   headers: Record<string, string> | null;
 } = {
   sessionToken: null,
+  portalSessionToken: null,
   headers: null,
 };
 
@@ -31,6 +33,7 @@ export function rememberUser(token: string, user: unknown) {
 
 export function clearRequestTestState() {
   testState.sessionToken = null;
+  testState.portalSessionToken = null;
   testState.headers = null;
   userMemo.clear();
 }

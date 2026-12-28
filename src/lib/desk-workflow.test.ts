@@ -29,17 +29,20 @@ describe("desk workflow", () => {
     expect(canTransitionDeskTicket("CHANGES_REQUIRED", "TASK_IN_PROGRESS")).toBe(true);
     expect(canTransitionDeskTicket("WAITING_TO_START", "CANCELLED")).toBe(true);
     expect(canTransitionDeskTicket("CANCELLED", "WAITING_TO_START")).toBe(true);
+    expect(canTransitionDeskTicket("TASK_IN_PROGRESS", "WAITING_FOR_CUSTOMER")).toBe(true);
+    expect(canTransitionDeskTicket("WAITING_FOR_CUSTOMER", "TASK_IN_PROGRESS")).toBe(true);
+    expect(canTransitionDeskTicket("CUSTOMER_RESPONDED", "WAITING_FOR_CUSTOMER")).toBe(true);
     expect(allowedDeskTransitions("COMPLETED_BY_DEV_TEAM").map((item) => item.label)).toContain(
       "Completed & Closed",
     );
   });
 
-  it("rejects invalid transitions and leaves Slice 2 statuses unwired", () => {
+  it("rejects invalid transitions and leaves unused Slice 2 statuses unwired", () => {
     expect(canTransitionDeskTicket("WAITING_TO_START", "DONE")).toBe(false);
     expect(canTransitionDeskTicket("DONE", "CANCELLED")).toBe(false);
     expect(canTransitionDeskTicket("AI_REVIEW", "DONE")).toBe(false);
     expect(allowedDeskTransitions("UNDER_REVIEW")).toEqual([]);
-    expect(allowedDeskTransitions("WAITING_FOR_CUSTOMER")).toEqual([]);
+    expect(allowedDeskTransitions("WAITING_FOR_CUSTOMER").map((item) => item.label)).toContain("Resume Task");
   });
 
   it("parses DESK keys", () => {
