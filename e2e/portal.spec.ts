@@ -1,4 +1,5 @@
-import "./env";
+import { e2ePort } from "./env";
+import http from "node:http";
 import { PrismaClient } from "@prisma/client";
 import { expect, test, type Page } from "@playwright/test";
 import { hashPassword } from "../src/lib/password";
@@ -92,6 +93,34 @@ test("staff invites a customer who submits, replies, and stays isolated", async 
     await expect(customerA.getByText("Here is a screenshot description.")).toBeVisible();
     await expect(customerA.getByText("Customer Responded").first()).toBeVisible();
 
+    const customerStatus = customerA.locator("[data-desk-status]").first();
+    async function customerReplies(body: string, expected: string) {
+      await customerA.getByLabel("Reply").fill(body);
+      await customerA.getByRole("button", { name: "Send reply" }).click();
+      await expect(customerA.getByText(body)).toBeVisible();
+      await expect(customerStatus).toHaveText(expected);
+    }
+
+    await staffPage.reload();
+    await staffPage.getByRole("button", { name: "In Progress", exact: true }).click();
+    await expect(staffPage.locator("[data-desk-status]").first()).toHaveText("In Progress");
+    await customerA.reload();
+    await expect(customerStatus).toHaveText("In Progress");
+    await customerReplies("One more detail while you work.", "Customer Responded");
+
+    for (const [status, label] of [
+      ["COMPLETED", "Completed"],
+      ["CANCELLED", "Cancelled"],
+    ] as const) {
+      await prisma.deskTicket.update({ where: { id: ticketId }, data: { status } });
+      await customerA.reload();
+      await expect(customerStatus).toHaveText(label);
+      await customerReplies(`A note after it was ${label}.`, label);
+      expect((await prisma.deskTicket.findUniqueOrThrow({ where: { id: ticketId } })).status).toBe(status);
+    }
+    await customerA.goto("/portal");
+    await expect(customerA.locator("[data-desk-status]")).toHaveText(["Cancelled"]);
+
     const customerB = await prisma.deskCustomer.create({
       data: {
         email: "bob.portal@example.com",
@@ -134,6 +163,25 @@ test("staff invites a customer who submits, replies, and stays isolated", async 
   }
 });
 
+function locationFor(host: string, path: string) {
+  return new Promise<{ status: number; location: string }>((resolve, reject) => {
+    http
+      .get({ hostname: "127.0.0.1", port: e2ePort, path, headers: { host } }, (response) => {
+        response.resume();
+        resolve({ status: response.statusCode ?? 0, location: response.headers.location ?? "" });
+      })
+      .on("error", reject);
+  });
+}
+
+test("bare /tickets on support hosts goes to the portal, not staff sign-in", async () => {
+  for (const host of ["support.ulixdigital.com", "staging.support.ulixdigital.com"]) {
+    expect(await locationFor(host, "/tickets")).toEqual({ status: 307, location: "/portal/login" });
+    // Next drops the trailing slash before the host rewrite runs.
+    expect(await locationFor(host, "/tickets/")).toEqual({ status: 308, location: "/tickets" });
+  }
+});
+
 test("Asia/Colombo timestamps hydrate without React errors", async ({ browser }) => {
   const prisma = new PrismaClient();
   const staffContext = await browser.newContext({
@@ -157,6 +205,9 @@ test("Asia/Colombo timestamps hydrate without React errors", async ({ browser })
     });
     await staffPage.goto(`/desk/${ticket.id}`);
     await expect(staffPage.getByRole("heading", { name: "Timezone hydration check" })).toBeVisible();
+    await staffPage.waitForTimeout(500);
+    await staffPage.goto("/desk");
+    await expect(staffPage.getByRole("link", { name: "Timezone hydration check" })).toBeVisible();
     await staffPage.waitForTimeout(500);
     expect(staffErrors.filter((item) => /hydrat|#418|Minified React error/i.test(item))).toEqual([]);
 
@@ -182,6 +233,8 @@ test("Asia/Colombo timestamps hydrate without React errors", async ({ browser })
     await customerPage.getByLabel("Password").fill("portal-pass");
     await customerPage.getByRole("button", { name: "Sign in" }).click();
     await expect(customerPage.getByRole("heading", { name: "My Tickets" })).toBeVisible();
+    await expect(customerPage.getByRole("link", { name: "Portal timezone check" })).toBeVisible();
+    await customerPage.waitForTimeout(500);
     await customerPage.goto(`/portal/tickets/${portalTicket.id}`);
     await expect(customerPage.getByRole("heading", { name: "Portal timezone check" })).toBeVisible();
     await customerPage.waitForTimeout(500);
