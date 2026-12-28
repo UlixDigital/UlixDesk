@@ -26,6 +26,7 @@ import {
   updateGmailFilterAction,
 } from "@/app/planner/actions";
 import { InboxIcon, PlannerIcon, SwitchBoardsIcon } from "@/components/icons";
+import { GmailReader } from "@/components/planner/gmail-reader";
 import { PlannerHeadlineFields, PlannerShortDescriptionField, fieldClass, selectClass } from "@/components/planner/planner-fields";
 import { plannerListDisplayTitle } from "@/lib/planner";
 import { cn } from "@/lib/cn";
@@ -61,11 +62,13 @@ type BoardView = Omit<PlannerBoardDetail, "lastViewedAt"> & { lastViewedAt: stri
 
 type InboxView = Omit<PlannerInboxRecord, "receivedAt"> & { receivedAt: string | null };
 
+type PlannerRunResult = { error: string | null; notice?: string | null; boardId?: string };
+
 type GmailAccountView = {
   id: string;
   email: string;
   domain: string;
-  filterMode: "PRIMARY" | "STARRED" | "LABEL";
+  filterMode: "ALL_INBOX" | "PRIMARY" | "STARRED" | "LABEL";
   filterLabel: string | null;
   status: "CONNECTED" | "NEEDS_RECONNECT";
   lastSyncedAt: string | null;
@@ -141,7 +144,7 @@ export function PlannerWorkspace({
     window.localStorage.setItem(plannerPaneStorageKey(userId), JSON.stringify(safe));
   }
 
-  async function run(action: () => Promise<{ error: string | null; boardId?: string }>) {
+  async function run<T extends PlannerRunResult>(action: () => Promise<T>): Promise<T> {
     const result = await action();
     if (result.error) {
       setError(result.error);
@@ -363,13 +366,27 @@ function InboxPane({
   gmailConfigured: boolean;
   gmailAccounts: GmailAccountView[];
   gmailNotice: string | null;
-  onRun: (action: () => Promise<{ error: string | null }>) => Promise<unknown>;
+  onRun: <T extends PlannerRunResult>(action: () => Promise<T>) => Promise<T>;
 }) {
   const [composing, setComposing] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [editing, setEditing] = useState<InboxView | null>(null);
+  const [reading, setReading] = useState<InboxView | null>(null);
   const [draft, setDraft] = useState<CardDraft>(emptyDraft);
+  const [syncing, setSyncing] = useState(false);
+  const [syncNote, setSyncNote] = useState<string | null>(null);
+  const [syncTarget, setSyncTarget] = useState<string | "all" | null>(null);
   const connected = gmailAccounts.length > 0;
+
+  async function syncInbox(accountId?: string) {
+    setSyncing(true);
+    setSyncTarget(accountId ?? "all");
+    setSyncNote(null);
+    const result = await onRun(() => syncGmailInboxAction(accountId));
+    setSyncing(false);
+    if (!result.error) setSyncNote(result.notice);
+    return result;
+  }
 
   return (
     <aside
@@ -387,10 +404,12 @@ function InboxPane({
           {connected ? (
             <button
               type="button"
-              className="rounded-lg px-2 py-1 text-sm text-[var(--planner-muted)] hover:bg-[var(--planner-header-btn)]"
-              onClick={() => void onRun(() => syncGmailInboxAction())}
+              className="rounded-lg px-2 py-1 text-sm text-[var(--planner-muted)] hover:bg-[var(--planner-header-btn)] disabled:opacity-60"
+              data-testid="inbox-sync"
+              disabled={syncing}
+              onClick={() => void syncInbox()}
             >
-              {plannerCopy.syncNow}
+              {syncing ? plannerCopy.gmailSyncing : plannerCopy.syncNow}
             </button>
           ) : null}
           <button
@@ -402,6 +421,11 @@ function InboxPane({
           </button>
         </div>
       </div>
+      {syncNote ? (
+        <p className="px-4 pt-2 text-xs text-[var(--planner-muted)]" data-testid="inbox-sync-note" role="status">
+          {syncNote}
+        </p>
+      ) : null}
       {gmailNotice === "connected" ? (
         <p className="mx-4 mt-2 mb-2 text-sm text-[var(--planner-muted)]">{plannerCopy.gmailConnected}</p>
       ) : null}
@@ -427,7 +451,10 @@ function InboxPane({
               className="cursor-pointer rounded-lg border border-[var(--planner-card-border)] bg-[var(--planner-card)] p-3 shadow-sm hover:bg-[var(--planner-card-hover)]"
               data-testid={`inbox-card-${item.id}`}
               onClick={() => {
-                if (gmail) return;
+                if (gmail) {
+                  setReading(item);
+                  return;
+                }
                 setEditing(item);
                 setDraft({
                   title: item.title,
@@ -545,10 +572,32 @@ function InboxPane({
           }}
         />
       ) : null}
+      {reading?.source === "GMAIL" ? (
+        <GmailReader
+          item={reading}
+          lists={lists}
+          onClose={() => setReading(null)}
+          onMove={(listId) => {
+            const itemId = reading.id;
+            setReading(null);
+            void onRun(() => moveInboxItemAction(itemId, listId));
+          }}
+          onDelete={() => {
+            const itemId = reading.id;
+            setReading(null);
+            void onRun(() => deleteInboxItemAction(itemId));
+          }}
+        />
+      ) : null}
       {settingsOpen ? (
         <InboxSettingsModal
           gmailConfigured={gmailConfigured}
           accounts={gmailAccounts}
+          syncing={syncing}
+          syncNote={syncTarget === "all" ? syncNote : null}
+          accountSyncId={syncTarget === "all" ? null : syncTarget}
+          accountSyncNote={syncNote}
+          onSync={(accountId) => void syncInbox(accountId)}
           onClose={() => setSettingsOpen(false)}
           onRun={onRun}
         />
@@ -560,18 +609,35 @@ function InboxPane({
 function GmailAccountSettings({
   account,
   gmailConfigured,
+  syncing,
+  syncNote,
+  onSync,
   onRun,
 }: {
   account: GmailAccountView;
   gmailConfigured: boolean;
-  onRun: (action: () => Promise<{ error: string | null }>) => Promise<unknown>;
+  syncing: boolean;
+  syncNote: string | null;
+  onSync: () => void;
+  onRun: <T extends PlannerRunResult>(action: () => Promise<T>) => Promise<T>;
 }) {
   const [filterMode, setFilterMode] = useState(account.filterMode);
   const [filterLabel, setFilterLabel] = useState(account.filterLabel ?? "");
+  const [filterState, setFilterState] = useState<"idle" | "saving" | "saved">("idle");
   useEffect(() => {
     setFilterMode(account.filterMode);
     setFilterLabel(account.filterLabel ?? "");
   }, [account.filterLabel, account.filterMode]);
+
+  async function persistFilter(mode: GmailAccountView["filterMode"], label: string) {
+    setFilterState("saving");
+    const form = new FormData();
+    form.set("accountId", account.id);
+    form.set("filterMode", mode);
+    if (label) form.set("filterLabel", label);
+    const result = await onRun(() => updateGmailFilterAction(form));
+    setFilterState(result.error ? "idle" : "saved");
+  }
 
   return (
     <li
@@ -607,47 +673,57 @@ function GmailAccountSettings({
           onChange={(event) => {
             const next = event.target.value as GmailAccountView["filterMode"];
             setFilterMode(next);
-            if (next === "LABEL") return;
-            const form = new FormData();
-            form.set("accountId", account.id);
-            form.set("filterMode", next);
-            void onRun(() => updateGmailFilterAction(form));
+            if (next === "LABEL") {
+              setFilterState("idle");
+              return;
+            }
+            void persistFilter(next, "");
           }}
         >
+          <option value="ALL_INBOX">{plannerCopy.filterAllInbox}</option>
           <option value="PRIMARY">{plannerCopy.filterPrimary}</option>
           <option value="STARRED">{plannerCopy.filterStarred}</option>
           <option value="LABEL">{plannerCopy.filterLabel}</option>
         </select>
       </label>
+      {filterState === "saving" || filterState === "saved" ? (
+        <p className="mt-1 text-xs text-[var(--planner-muted)]" data-testid="gmail-filter-status" role="status">
+          {filterState === "saving" ? plannerCopy.gmailSaving : plannerCopy.gmailSaved}
+        </p>
+      ) : null}
       {filterMode === "LABEL" ? (
         <form
           className="mt-2 flex gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            const form = new FormData();
-            form.set("accountId", account.id);
-            form.set("filterMode", "LABEL");
-            form.set("filterLabel", filterLabel);
-            void onRun(() => updateGmailFilterAction(form));
+            void persistFilter("LABEL", filterLabel);
           }}
         >
           <input
             className={fieldClass}
             name="filterLabel"
             value={filterLabel}
-            onChange={(event) => setFilterLabel(event.target.value)}
+            onChange={(event) => {
+              setFilterLabel(event.target.value);
+              setFilterState("idle");
+            }}
             aria-label={plannerCopy.gmailLabel}
             placeholder="To-Do"
           />
-          <button type="submit" className={accentBtn}>
-            {plannerCopy.save}
+          <button type="submit" className={accentBtn} disabled={filterState === "saving"}>
+            {filterState === "saving" ? plannerCopy.gmailSaving : plannerCopy.save}
           </button>
         </form>
       ) : null}
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" className={headerBtn} onClick={() => void onRun(() => syncGmailInboxAction(account.id))}>
-          {plannerCopy.syncNow}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button type="button" className={headerBtn} disabled={syncing} onClick={onSync}>
+          {syncing ? plannerCopy.gmailSyncing : plannerCopy.syncNow}
         </button>
+        {syncNote ? (
+          <span className="text-xs text-[var(--planner-muted)]" data-testid="gmail-sync-note">
+            {syncNote}
+          </span>
+        ) : null}
         {account.status === "NEEDS_RECONNECT" && gmailConfigured ? (
           <a className={accentBtn} href="/api/planner/gmail/connect">
             {plannerCopy.reconnect}
@@ -674,13 +750,23 @@ function formatInboxTime(value: string) {
 function InboxSettingsModal({
   gmailConfigured,
   accounts,
+  syncing,
+  syncNote,
+  accountSyncId,
+  accountSyncNote,
+  onSync,
   onClose,
   onRun,
 }: {
   gmailConfigured: boolean;
   accounts: GmailAccountView[];
+  syncing: boolean;
+  syncNote: string | null;
+  accountSyncId: string | null;
+  accountSyncNote: string | null;
+  onSync: (accountId?: string) => void;
   onClose: () => void;
-  onRun: (action: () => Promise<{ error: string | null }>) => Promise<unknown>;
+  onRun: <T extends PlannerRunResult>(action: () => Promise<T>) => Promise<T>;
 }) {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -706,15 +792,28 @@ function InboxSettingsModal({
         </div>
         <p className="mb-3 text-sm text-[var(--planner-muted)]">{plannerCopy.connectedSources}</p>
         {accounts.length > 0 ? (
-          <div className="mb-3 flex justify-end">
-            <button type="button" className={accentBtn} onClick={() => void onRun(() => syncGmailInboxAction())}>
-              {plannerCopy.syncNow}
+          <div className="mb-3 flex items-center justify-end gap-2">
+            {syncNote ? (
+              <span className="text-xs text-[var(--planner-muted)]" data-testid="gmail-settings-sync-note">
+                {syncNote}
+              </span>
+            ) : null}
+            <button type="button" className={accentBtn} disabled={syncing} onClick={() => onSync()}>
+              {syncing ? plannerCopy.gmailSyncing : plannerCopy.syncNow}
             </button>
           </div>
         ) : null}
         <ul className="space-y-3">
           {accounts.map((account) => (
-            <GmailAccountSettings key={account.id} account={account} gmailConfigured={gmailConfigured} onRun={onRun} />
+            <GmailAccountSettings
+              key={account.id}
+              account={account}
+              gmailConfigured={gmailConfigured}
+              syncing={syncing}
+              syncNote={accountSyncId === account.id ? accountSyncNote : null}
+              onSync={() => onSync(account.id)}
+              onRun={onRun}
+            />
           ))}
         </ul>
         <div className="mt-4">

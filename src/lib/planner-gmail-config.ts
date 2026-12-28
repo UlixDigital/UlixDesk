@@ -7,7 +7,7 @@ export const GMAIL_STALE_MS = 5 * 60 * 1000;
 export const GMAIL_SOURCE = "GMAIL";
 export const GMAIL_TOKEN_REFRESH_SKEW_MS = 60 * 1000;
 
-export type GmailFilterMode = "PRIMARY" | "STARRED" | "LABEL";
+export type GmailFilterMode = "ALL_INBOX" | "PRIMARY" | "STARRED" | "LABEL";
 export type GmailAccountStatus = "CONNECTED" | "NEEDS_RECONNECT";
 
 function envValue(name: string) {

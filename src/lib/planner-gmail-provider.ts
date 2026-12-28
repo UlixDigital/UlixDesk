@@ -4,6 +4,7 @@ import {
   googleOAuthClientId,
   googleOAuthClientSecret,
 } from "@/lib/planner-gmail-config";
+import { extractGmailBodies, gmailFullMessageUrl, gmailListMessagesUrl } from "@/lib/planner-gmail-message";
 
 export type GmailTokenSet = {
   accessToken: string;
@@ -23,6 +24,8 @@ export type GmailMessageDetail = {
   snippet: string;
   sender: string;
   receivedAt: Date | null;
+  bodyHtml: string;
+  bodyText: string;
 };
 
 export type GmailProviderError = {
@@ -191,42 +194,31 @@ const googleGmailProvider: GmailProvider = {
   },
 
   async listMessages({ accessToken, query }) {
+    const response = await fetch(gmailListMessagesUrl(query), {
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    const parsed = await readJson(response);
+    if (!response.ok) {
+      return isRevokedPayload(response.status, parsed.text)
+        ? revokedError("Gmail needs to be reconnected.")
+        : fail("Could not list Gmail messages.");
+    }
     const messages: GmailListedMessage[] = [];
-    let pageToken = "";
-    for (let page = 0; page < 3; page += 1) {
-      const params = new URLSearchParams({ q: query, maxResults: "25" });
-      if (pageToken) params.set("pageToken", pageToken);
-      const response = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages?${params.toString()}`, {
-        headers: { authorization: `Bearer ${accessToken}` },
-      });
-      const parsed = await readJson(response);
-      if (!response.ok) {
-        return isRevokedPayload(response.status, parsed.text)
-          ? revokedError("Gmail needs to be reconnected.")
-          : fail("Could not list Gmail messages.");
-      }
-      const rows = Array.isArray(parsed.json.messages) ? parsed.json.messages : [];
-      for (const row of rows) {
-        if (!row || typeof row !== "object") continue;
-        const id = "id" in row && typeof row.id === "string" ? row.id : "";
-        const threadId = "threadId" in row && typeof row.threadId === "string" ? row.threadId : id;
-        if (id) messages.push({ id, threadId });
-      }
-      pageToken = typeof parsed.json.nextPageToken === "string" ? parsed.json.nextPageToken : "";
-      if (!pageToken) break;
+    const rows = Array.isArray(parsed.json.messages) ? parsed.json.messages : [];
+    for (const row of rows) {
+      if (messages.length >= 25) break;
+      if (!row || typeof row !== "object") continue;
+      const id = "id" in row && typeof row.id === "string" ? row.id : "";
+      const threadId = "threadId" in row && typeof row.threadId === "string" ? row.threadId : id;
+      if (id) messages.push({ id, threadId });
     }
     return { ok: true, messages };
   },
 
   async getMessage({ accessToken, messageId }) {
-    const params = new URLSearchParams({ format: "metadata" });
-    params.append("metadataHeaders", "From");
-    params.append("metadataHeaders", "Subject");
-    params.append("metadataHeaders", "Date");
-    const response = await fetch(
-      `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(messageId)}?${params.toString()}`,
-      { headers: { authorization: `Bearer ${accessToken}` } },
-    );
+    const response = await fetch(gmailFullMessageUrl(messageId), {
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
     const parsed = await readJson(response);
     if (!response.ok) {
       return isRevokedPayload(response.status, parsed.text)
@@ -245,24 +237,30 @@ const googleGmailProvider: GmailProvider = {
       : dateHeader
         ? new Date(dateHeader)
         : null;
+    const bodies = extractGmailBodies(payload);
+    const snippet = typeof parsed.json.snippet === "string" ? parsed.json.snippet : "";
     return {
       ok: true,
       message: {
         id: typeof parsed.json.id === "string" ? parsed.json.id : messageId,
         threadId: typeof parsed.json.threadId === "string" ? parsed.json.threadId : messageId,
         subject: headerValue(headers, "Subject"),
-        snippet: typeof parsed.json.snippet === "string" ? parsed.json.snippet : "",
+        snippet,
         sender: parseSender(headerValue(headers, "From")),
         receivedAt: receivedAt && !Number.isNaN(receivedAt.getTime()) ? receivedAt : null,
+        bodyHtml: bodies.html,
+        bodyText: bodies.text || snippet,
       },
     };
   },
 };
 
-type MockMailboxMessage = GmailMessageDetail & {
+type MockMailboxMessage = Omit<GmailMessageDetail, "bodyHtml" | "bodyText"> & {
   primary: boolean;
   starred: boolean;
   labels: string[];
+  bodyHtml?: string;
+  bodyText?: string;
 };
 
 const mockMailboxes: Record<string, MockMailboxMessage[]> = {
@@ -274,6 +272,14 @@ const mockMailboxes: Record<string, MockMailboxMessage[]> = {
       snippet: "Please review the homepage copy before Friday standup.",
       sender: "Client Team <client@example.com>",
       receivedAt: new Date("2026-12-20T09:15:00.000Z"),
+      bodyHtml: [
+        "<p>Please review the homepage copy before Friday standup.</p>",
+        '<p><a href="https://ulix.example/checklist">Open checklist</a></p>',
+        "<script>alert(1)</script>",
+        '<img src="x" onerror="alert(1)">',
+        '<svg onload="alert(1)"></svg>',
+        '<a href="javascript:alert(1)"></a>',
+      ].join(""),
       primary: true,
       starred: false,
       labels: ["INBOX"],
@@ -374,7 +380,21 @@ function mockMailbox(email: string) {
   ];
 }
 
+function mockDetail(message: MockMailboxMessage): GmailMessageDetail {
+  return {
+    id: message.id,
+    threadId: message.threadId,
+    subject: message.subject,
+    snippet: message.snippet,
+    sender: message.sender,
+    receivedAt: message.receivedAt,
+    bodyHtml: message.bodyHtml ?? "",
+    bodyText: message.bodyText ?? message.snippet,
+  };
+}
+
 function mockMatches(message: MockMailboxMessage, query: string) {
+  if (query === "in:inbox") return message.labels.some((item) => item.toUpperCase() === "INBOX");
   if (query === "is:starred") return message.starred;
   const label = query.match(/^label:"(.*)"$/);
   if (label) {
@@ -434,6 +454,6 @@ export const mockGmailProvider: GmailProvider = {
     const email = mockEmailFromToken(accessToken);
     const message = mockMailbox(email).find((row) => row.id === messageId);
     if (!message) return fail("Could not read a Gmail message.");
-    return { ok: true, message };
+    return { ok: true, message: mockDetail(message) };
   },
 };

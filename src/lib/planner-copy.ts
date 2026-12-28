@@ -36,12 +36,20 @@ export const plannerCopy = {
   connectGmail: "Connect Gmail account",
   whatsappComing: "WhatsApp is coming in a future update.",
   syncNow: "Sync now",
+  gmailSyncing: "Syncing…",
+  gmailUpToDate: "Up to date",
+  gmailSaving: "Saving…",
+  gmailSaved: "Saved",
+  gmailLoading: "Loading email…",
+  gmailEmptyBody: "This email has no message body.",
+  gmailReadFailed: "Could not open that email.",
   reconnect: "Reconnect",
   disconnect: "Disconnect",
   connected: "Connected",
   reconnectNeeded: "Reconnect needed",
   lastSynced: "Last synced",
   neverSynced: "Never synced",
+  filterAllInbox: "All Inbox",
   filterPrimary: "Primary",
   filterStarred: "Starred",
   filterLabel: "Label",
@@ -51,7 +59,7 @@ export const plannerCopy = {
   gmailConnected: "Gmail account connected.",
   gmailConnectError: "Gmail sign-in did not finish. Try connecting again.",
   gmailUnconfiguredRedirect: "Gmail sign-in not configured yet",
-  gmailFilterInvalid: "Choose Primary, Starred, or Label.",
+  gmailFilterInvalid: "Choose All Inbox, Primary, Starred, or Label.",
   gmailLabelRequired: "Enter a Gmail label name.",
   gmailLabelTooLong: "Gmail label must be 100 characters or fewer.",
   gmailAccountDenied: "That Gmail account is not available.",
@@ -101,3 +109,7 @@ export const plannerCopy = {
   markComplete: "Mark card complete",
   markIncomplete: "Mark card incomplete",
 } as const;
+
+export function gmailSyncedNotice(imported: number) {
+  return imported > 0 ? `Synced — ${imported} new` : plannerCopy.gmailUpToDate;
+}

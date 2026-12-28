@@ -3,10 +3,10 @@
 import { PLANNER_SHORT_DESCRIPTION_MAX, plannerCopy } from "@/lib/planner-copy";
 import type { PlannerProjectOption } from "@/lib/planner";
 
-const fieldClass =
+export const fieldClass =
   "block w-full rounded-lg border border-[var(--planner-field-border)] bg-[var(--planner-field)] px-3 py-2 text-sm text-[var(--planner-text)] placeholder:text-[var(--planner-muted)] focus:border-[var(--planner-accent)] focus:outline-none focus:ring-2 focus:ring-[color-mix(in_srgb,var(--planner-accent)_30%,transparent)]";
 
-const selectClass =
+export const selectClass =
   "block w-full appearance-none rounded-lg border border-[var(--planner-field-border)] bg-[var(--planner-field)] py-2 pl-3 pr-9 text-sm text-[var(--planner-text)] focus:border-[var(--planner-accent)] focus:outline-none focus:ring-2 focus:ring-[color-mix(in_srgb,var(--planner-accent)_30%,transparent)]";
 
 export function PlannerHeadlineFields({
@@ -85,5 +85,3 @@ export function PlannerShortDescriptionField({
     </label>
   );
 }
-
-export { fieldClass, selectClass };

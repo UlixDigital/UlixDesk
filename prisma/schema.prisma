@@ -819,6 +819,8 @@ model PlannerInboxItem {
   receivedAt       DateTime?
   externalUrl      String?
   accountEmail     String?
+  /// Sanitized HTML body for a synced Gmail message. Null until sync or an on-demand read stores it.
+  emailBody        String?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
@@ -840,8 +842,8 @@ model PlannerGmailAccount {
   refreshTokenCipher  String
   refreshTokenNonce   String
   tokenExpiresAt      DateTime?
-  /// PRIMARY, STARRED, or LABEL.
-  filterMode          String    @default("PRIMARY")
+  /// ALL_INBOX, PRIMARY, STARRED, or LABEL. New accounts start on All Inbox.
+  filterMode          String    @default("ALL_INBOX")
   filterLabel         String?
   /// CONNECTED or NEEDS_RECONNECT.
   status              String    @default("CONNECTED")
