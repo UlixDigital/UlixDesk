@@ -17,6 +17,7 @@ import {
 } from "@/lib/desk-attachments";
 import { validateDeskCreate, validateDeskPatch, type DeskFieldInput } from "@/lib/desk-validation";
 import { can } from "@/lib/permissions";
+import { normalizeEmail } from "@/lib/users-validation";
 
 const personSelect = { id: true, name: true, email: true, role: true } as const;
 
@@ -138,6 +139,25 @@ export async function listDeskReporterCustomers() {
   });
 }
 
+/** Exact case-insensitive email match. LOWER() avoids ILIKE wildcards such as `_` and `%`. */
+async function findActiveDeskCustomerByEmail(reporterEmail: string) {
+  const email = normalizeEmail(reporterEmail);
+  if (!email) return null;
+  const rows = await prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+    SELECT id
+    FROM "DeskCustomer"
+    WHERE LOWER(email) = ${email}
+      AND active = true
+    LIMIT 1
+  `);
+  const id = rows[0]?.id;
+  if (!id) return null;
+  return prisma.deskCustomer.findFirst({
+    where: { id, active: true },
+    select: reporterCustomerSelect,
+  });
+}
+
 async function resolveDeskReporter(customerId: string | null, reporterEmail: string) {
   if (customerId) {
     const customer = await prisma.deskCustomer.findFirst({
@@ -147,10 +167,7 @@ async function resolveDeskReporter(customerId: string | null, reporterEmail: str
     if (!customer) return { ok: false as const, error: "Choose an active customer." };
     return { ok: true as const, customerId: customer.id, reporterEmail };
   }
-  const matched = await prisma.deskCustomer.findFirst({
-    where: { email: { equals: reporterEmail, mode: "insensitive" } },
-    select: reporterCustomerSelect,
-  });
+  const matched = await findActiveDeskCustomerByEmail(reporterEmail);
   return { ok: true as const, customerId: matched?.id ?? null, reporterEmail };
 }
 

@@ -55,7 +55,11 @@ export function DeskCreateForm({
 
   function onEmailChange(nextEmail: string) {
     setReporterEmail(nextEmail);
-    if (explicitCustomer) return;
+    const selected = customers.find((customer) => customer.id === customerId);
+    if (selected && selected.email.toLowerCase() === nextEmail.trim().toLowerCase()) {
+      return;
+    }
+    if (explicitCustomer) setExplicitCustomer(false);
     const matched = matchCustomer(nextEmail);
     setCustomerId(matched?.id ?? "");
   }

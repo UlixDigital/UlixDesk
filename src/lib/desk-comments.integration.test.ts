@@ -7,6 +7,7 @@ import { GET as getPortalTicket } from "@/app/api/portal/tickets/[id]/route";
 import { POST as createPortalTicket } from "@/app/api/portal/tickets/route";
 import { POST as customerComment } from "@/app/api/portal/tickets/[id]/comments/route";
 import { prisma } from "@/lib/db";
+import { hashPassword } from "@/lib/password";
 import { hashPortalToken, PORTAL_SESSION_COOKIE } from "@/lib/portal-session";
 import { resetTestDatabase } from "@/lib/reset-test-db";
 import { SESSION_COOKIE } from "@/lib/session-cookie";
@@ -255,5 +256,74 @@ describe("desk comment visibility and customer reporter", () => {
     const manualTicket = (await manual.json()).ticket;
     expect(manualTicket.customer).toBeNull();
     expect((await prisma.deskTicket.findUniqueOrThrow({ where: { id: manualTicket.id } })).customerId).toBeNull();
+  });
+
+  it("does not treat ILIKE wildcards as customer email matches", async () => {
+    const staff = await signInAs("member", "wildcard-staff@ulix.test");
+    const dotted = await prisma.deskCustomer.create({
+      data: {
+        email: "customer.a@example.test",
+        name: "Customer Dot",
+        passwordHash: await hashPassword("portal-pass"),
+      },
+    });
+
+    for (const reporterEmail of ["customer_a@example.test", "customer%a@example.test"]) {
+      const created = await createTicket(
+        new Request("http://127.0.0.1:3000/api/desk/tickets", {
+          method: "POST",
+          headers: headers(staff.cookie, true),
+          body: JSON.stringify({ reporterEmail, summary: `Wildcard ${reporterEmail}` }),
+        }),
+      );
+      expect(created.status, reporterEmail).toBe(201);
+      const ticket = (await created.json()).ticket;
+      expect(ticket.customer, reporterEmail).toBeNull();
+      expect(
+        (await prisma.deskTicket.findUniqueOrThrow({ where: { id: ticket.id } })).customerId,
+        reporterEmail,
+      ).toBeNull();
+    }
+
+    const exact = await createTicket(
+      new Request("http://127.0.0.1:3000/api/desk/tickets", {
+        method: "POST",
+        headers: headers(staff.cookie, true),
+        body: JSON.stringify({
+          reporterEmail: "Customer.A@Example.Test",
+          summary: "Exact case-insensitive match",
+        }),
+      }),
+    );
+    expect(exact.status).toBe(201);
+    const exactTicket = (await exact.json()).ticket;
+    expect(exactTicket.customer?.id).toBe(dotted.id);
+  });
+
+  it("does not auto-link an inactive customer by email", async () => {
+    const staff = await signInAs("member", "inactive-staff@ulix.test");
+    await prisma.deskCustomer.create({
+      data: {
+        email: "inactive.reporter@example.test",
+        name: "Inactive Reporter",
+        passwordHash: await hashPassword("portal-pass"),
+        active: false,
+      },
+    });
+
+    const created = await createTicket(
+      new Request("http://127.0.0.1:3000/api/desk/tickets", {
+        method: "POST",
+        headers: headers(staff.cookie, true),
+        body: JSON.stringify({
+          reporterEmail: "Inactive.Reporter@Example.Test",
+          summary: "Inactive customer stays unlinked",
+        }),
+      }),
+    );
+    expect(created.status).toBe(201);
+    const ticket = (await created.json()).ticket;
+    expect(ticket.customer).toBeNull();
+    expect((await prisma.deskTicket.findUniqueOrThrow({ where: { id: ticket.id } })).customerId).toBeNull();
   });
 });

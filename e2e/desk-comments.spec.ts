@@ -138,3 +138,36 @@ test("internal notes, customer comments, portal isolation, and customer reporter
     await prisma.$disconnect();
   }
 });
+
+test("editing the reporter email clears a previously selected customer", async ({ browser }) => {
+  const prisma = new PrismaClient();
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  try {
+    const customer = await prisma.deskCustomer.create({
+      data: {
+        email: "picked.reporter@example.com",
+        name: "Picked Reporter",
+        passwordHash: await hashPassword("portal-pass"),
+      },
+    });
+    await signIn(context, prisma);
+    const page = await context.newPage();
+    await page.goto("/desk/new");
+    await page.getByLabel("Customer / Reporter").selectOption(customer.id);
+    await expect(page.getByLabel("Email confirmation to")).toHaveValue(customer.email);
+    await page.getByLabel("Email confirmation to").fill("manual.reporter@example.com");
+    await expect(page.getByLabel("Customer / Reporter")).toHaveValue("");
+    await page.getByLabel("Summary").fill("Manual reporter after customer pick");
+    await page.getByRole("button", { name: "Create ticket" }).click();
+    await expect(page.getByRole("heading", { name: "Manual reporter after customer pick" })).toBeVisible();
+    await expect(page.getByText("manual.reporter@example.com")).toBeVisible();
+    await expect(page.getByText("Picked Reporter")).toHaveCount(0);
+    const ticketId = page.url().split("/").pop() ?? "";
+    expect((await prisma.deskTicket.findUniqueOrThrow({ where: { id: ticketId } })).customerId).toBeNull();
+  } finally {
+    await context.close();
+    await prisma.deskTicket.deleteMany({ where: { summary: "Manual reporter after customer pick" } });
+    await prisma.deskCustomer.deleteMany({ where: { email: "picked.reporter@example.com" } });
+    await prisma.$disconnect();
+  }
+});
