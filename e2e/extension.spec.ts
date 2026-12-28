@@ -187,6 +187,8 @@ test("signs in from the popup, tracks time, signs out, and drops a revoked crede
     await page.locator("#password").fill(e2ePassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByText("E2E Owner")).toBeVisible();
+    // Revoking mid-load lets this popup drop the credential before the reload can report it.
+    await expect(page.locator("#project")).toBeVisible();
     await prisma.extensionSession.updateMany({
       where: { userId: owner.id, revokedAt: null },
       data: { revokedAt: new Date() },
