@@ -8,6 +8,7 @@ import {
   deletePlannerInboxItem,
   listPlannerInbox,
   movePlannerInboxItemToList,
+  updatePlannerCard,
 } from "@/lib/planner";
 import {
   completePlannerGmailOAuth,
@@ -20,7 +21,7 @@ import {
   updatePlannerGmailFilter,
   upsertPlannerGmailAccount,
 } from "@/lib/planner-gmail";
-import { setGmailProviderForTests } from "@/lib/planner-gmail-provider";
+import { mockGmailProvider, setGmailProviderForTests, type GmailProvider } from "@/lib/planner-gmail-provider";
 import { openPlannerToken } from "@/lib/planner-token-crypto";
 
 beforeEach(async () => {
@@ -253,6 +254,95 @@ describe("all inbox default and email body", () => {
     expect(missing.ok).toBe(false);
     if (missing.ok) return;
     expect(missing.status).toBe(404);
+  });
+});
+
+describe("moving an email onto a board list", () => {
+  const paragraphs = Array.from(
+    { length: 4 },
+    (_, index) => `Paragraph ${index + 1}. ${"Please review the launch plan with the client. ".repeat(6)}`.trim(),
+  );
+  const fullText = paragraphs.join("\n\n");
+
+  function providerWithBody(bodyHtml: string, getMessage?: GmailProvider["getMessage"]): GmailProvider {
+    return {
+      ...mockGmailProvider,
+      getMessage:
+        getMessage ??
+        (async (input) => {
+          const detail = await mockGmailProvider.getMessage(input);
+          return detail.ok ? { ok: true, message: { ...detail.message, bodyHtml } } : detail;
+        }),
+    };
+  }
+
+  async function setup(bodyHtml = paragraphs.map((text) => `<p>${text}</p>`).join("")) {
+    const member = await createTestUser("member", "gmail-move@ulix.test");
+    const account = await connect(member, "anupa@ulixdigital.com");
+    setGmailProviderForTests(providerWithBody(bodyHtml));
+    expect((await syncPlannerGmailAccount({ actor: member, accountId: account.id })).ok).toBe(true);
+    const board = await createPlannerBoard({ actor: member, title: "Mail board" });
+    if (!board.ok) throw new Error(board.error);
+    const list = await createPlannerList({ actor: member, boardId: board.board.id, title: "Amy" });
+    if (!list.ok) throw new Error(list.error);
+    const item = await prisma.plannerInboxItem.findFirstOrThrow({
+      where: { userId: member.id, externalId: "ulix-primary-1" },
+    });
+    const move = () => movePlannerInboxItemToList({ actor: member, itemId: item.id, listId: list.list.id });
+    return { member, item, move };
+  }
+
+  it("copies the whole stored body and the Gmail source onto the card", async () => {
+    const { member, item, move } = await setup();
+    expect(fullText.split(/\s+/).length).toBeGreaterThan(100);
+    setGmailProviderForTests(providerWithBody("", async () => {
+      throw new Error("a stored body must not be fetched again");
+    }));
+    const moved = await move();
+    expect(moved.ok).toBe(true);
+    if (!moved.ok) return;
+    expect(moved.card.shortDescription).toBe(fullText);
+    expect(moved.card.source).toBe("GMAIL");
+    expect(moved.card.sender).toBe("Client Team <client@example.com>");
+    expect(moved.card.receivedAt).toBe("2026-12-20T09:15:00.000Z");
+    expect(moved.card.externalUrl).toBe(item.externalUrl);
+    expect(moved.card.accountDomain).toBe("ulixdigital.com");
+
+    const edited = await updatePlannerCard({
+      actor: member,
+      cardId: moved.card.id,
+      title: moved.card.title,
+      shortDescription: `${fullText}\n\nEdited.`,
+    });
+    expect(edited.ok && edited.card.shortDescription).toBe(`${fullText}\n\nEdited.`);
+    expect(edited.ok && edited.card.externalUrl).toBe(item.externalUrl);
+  });
+
+  it("fetches the full body for a row synced before bodies were stored", async () => {
+    const { item, move } = await setup();
+    await prisma.plannerInboxItem.update({ where: { id: item.id }, data: { emailBody: null } });
+    const moved = await move();
+    expect(moved.ok && moved.card.shortDescription).toBe(fullText);
+  });
+
+  it("keeps the snippet when Gmail cannot be read", async () => {
+    const { item, move } = await setup();
+    await prisma.plannerInboxItem.update({ where: { id: item.id }, data: { emailBody: null } });
+    setGmailProviderForTests(providerWithBody("", async () => {
+      throw new Error("network down");
+    }));
+    const moved = await move();
+    expect(moved.ok && moved.card.shortDescription).toBe(item.shortDescription);
+    expect(moved.ok && moved.card.externalUrl).toBe(item.externalUrl);
+  });
+
+  it("clips a body past the 50,000 character limit instead of failing", async () => {
+    const { move } = await setup(`<p>${"long body ".repeat(8_000)}</p>`);
+    const moved = await move();
+    expect(moved.ok).toBe(true);
+    if (!moved.ok) return;
+    expect(moved.card.shortDescription?.length).toBeLessThanOrEqual(50_000);
+    expect(moved.card.shortDescription?.endsWith("\n…")).toBe(true);
   });
 });
 

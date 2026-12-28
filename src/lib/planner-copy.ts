@@ -1,6 +1,6 @@
 /** User-facing copy for Planner boards, inbox, and the floating dock. */
 
-export const PLANNER_SHORT_DESCRIPTION_MAX = 100;
+export const PLANNER_DESCRIPTION_MAX = 50_000;
 export const PLANNER_TITLE_MAX = 200;
 export const PLANNER_HEADLINE_MAX = 200;
 export const PLANNER_BOARD_TITLE_MAX = 120;
@@ -67,7 +67,11 @@ export const plannerCopy = {
   gmailSyncFailed: "Could not sync Gmail. Try again.",
   headline: "Headline",
   title: "Title",
-  shortDescription: "Short description",
+  description: "Description",
+  noDescription: "No description yet.",
+  edit: "Edit",
+  cardDetails: "Card details",
+  inList: "In list",
   projectOrHeadline: "Project or custom headline",
   customHeadline: "Custom headline",
   noProject: "No linked project",
@@ -98,7 +102,7 @@ export const plannerCopy = {
   listTitleRequired: "Enter a list title.",
   listTitleTooLong: "List title must be 80 characters or fewer.",
   headlineTooLong: "Headline must be 200 characters or fewer.",
-  shortDescriptionTooLong: "Short description must be 100 characters or fewer.",
+  descriptionTooLong: "Description must be 50,000 characters or fewer.",
   projectMissing: "That project is no longer available.",
   memberMissing: "Choose an active workspace member.",
   creatorOnly: "Only the board creator can change sharing.",

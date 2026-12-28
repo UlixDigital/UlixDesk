@@ -109,7 +109,7 @@ describe("personal inbox isolation", () => {
 });
 
 describe("card and inbox validation", () => {
-  it("accepts 100 character descriptions and rejects 101 on cards and inbox items", async () => {
+  it("accepts 50,000 character descriptions and rejects longer ones on cards and inbox items", async () => {
     const member = await createTestUser("member", "caps-planner@ulix.test");
     const board = await createPlannerBoard({ actor: member, title: "Caps" });
     expect(board.ok).toBe(true);
@@ -120,29 +120,39 @@ describe("card and inbox validation", () => {
     const okCard = await createPlannerCard({
       actor: member,
       listId: list.list.id,
-      title: "Hundred",
-      shortDescription: "b".repeat(100),
+      title: "At the cap",
+      shortDescription: "b".repeat(50_000),
     });
     expect(okCard.ok).toBe(true);
     const badCard = await createPlannerCard({
       actor: member,
       listId: list.list.id,
       title: "Too long",
-      shortDescription: "b".repeat(101),
+      shortDescription: "b".repeat(50_001),
     });
     expect(badCard.ok).toBe(false);
     const okInbox = await createPlannerInboxItem({
       actor: member,
-      title: "Inbox hundred",
-      shortDescription: "c".repeat(100),
+      title: "Inbox at the cap",
+      shortDescription: "c".repeat(50_000),
     });
     expect(okInbox.ok).toBe(true);
     const badInbox = await createPlannerInboxItem({
       actor: member,
       title: "Inbox too long",
-      shortDescription: "c".repeat(101),
+      shortDescription: "c".repeat(50_001),
     });
     expect(badInbox.ok).toBe(false);
+
+    if (!okCard.ok) return;
+    const long = `${"word ".repeat(400)}\n\nSecond paragraph.`.trim();
+    const saved = await updatePlannerCard({
+      actor: member,
+      cardId: okCard.card.id,
+      title: "At the cap",
+      shortDescription: long,
+    });
+    expect(saved.ok && saved.card.shortDescription).toBe(long);
   });
 
   it("stores cards with title and short description only", async () => {

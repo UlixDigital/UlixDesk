@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import type { PlannerActor } from "@/lib/planner-access";
-import { plannerCopy } from "@/lib/planner-copy";
+import { PLANNER_DESCRIPTION_MAX, plannerCopy } from "@/lib/planner-copy";
 import {
   GMAIL_SOURCE,
   GMAIL_STALE_MS,
@@ -9,7 +9,7 @@ import {
   type GmailAccountStatus,
   type GmailFilterMode,
 } from "@/lib/planner-gmail-config";
-import { sanitizeGmailBody } from "@/lib/planner-gmail-html";
+import { gmailHtmlToPlainText, sanitizeGmailBody } from "@/lib/planner-gmail-html";
 import { getGmailProvider } from "@/lib/planner-gmail-provider";
 import {
   gmailAccountDomain,
@@ -430,6 +430,29 @@ async function fetchOwnedGmailBody(
     data: { emailBody: bodyHtml },
   });
   return { ok: true, bodyHtml };
+}
+
+/**
+ * Full plain-text body for a Gmail inbox row that is becoming a board card.
+ * Fetches the message when no body is stored. Null means keep the snippet.
+ */
+export async function plannerGmailCardText(
+  actor: PlannerActor,
+  item: { id: string; gmailAccountId: string | null; externalId: string | null; emailBody: string | null },
+): Promise<string | null> {
+  let bodyHtml = item.emailBody;
+  if (bodyHtml == null) {
+    try {
+      const fetched = await fetchOwnedGmailBody(actor, item);
+      if (!fetched.ok) return null;
+      bodyHtml = fetched.bodyHtml;
+    } catch {
+      return null;
+    }
+  }
+  const text = gmailHtmlToPlainText(bodyHtml);
+  if (text.length <= PLANNER_DESCRIPTION_MAX) return text || null;
+  return `${text.slice(0, PLANNER_DESCRIPTION_MAX - 2).replace(/[\uD800-\uDBFF]$/, "")}\n…`;
 }
 
 /**

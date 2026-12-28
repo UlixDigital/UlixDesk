@@ -1,6 +1,6 @@
 "use client";
 
-import { PLANNER_SHORT_DESCRIPTION_MAX, plannerCopy } from "@/lib/planner-copy";
+import { PLANNER_DESCRIPTION_MAX, plannerCopy } from "@/lib/planner-copy";
 import type { PlannerProjectOption } from "@/lib/planner";
 
 export const fieldClass =
@@ -62,7 +62,7 @@ export function PlannerHeadlineFields({
   );
 }
 
-export function PlannerShortDescriptionField({
+export function PlannerDescriptionField({
   value,
   onChange,
 }: {
@@ -71,16 +71,16 @@ export function PlannerShortDescriptionField({
 }) {
   return (
     <label className="block text-xs font-medium uppercase tracking-wide text-[var(--planner-muted)]">
-      {plannerCopy.shortDescription}
+      {plannerCopy.description}
       <textarea
-        className={`${fieldClass} mt-1 min-h-20`}
+        className={`${fieldClass} mt-1 min-h-32 resize-y normal-case`}
         name="shortDescription"
         value={value}
-        maxLength={PLANNER_SHORT_DESCRIPTION_MAX}
-        onChange={(event) => onChange(event.target.value.slice(0, PLANNER_SHORT_DESCRIPTION_MAX))}
+        maxLength={PLANNER_DESCRIPTION_MAX}
+        onChange={(event) => onChange(event.target.value.slice(0, PLANNER_DESCRIPTION_MAX))}
       />
-      <span className="mt-1 block text-right text-[11px] text-[var(--planner-muted)]" data-testid="short-description-count">
-        {value.length}/{PLANNER_SHORT_DESCRIPTION_MAX}
+      <span className="mt-1 block text-right text-[11px] text-[var(--planner-muted)]" data-testid="description-count">
+        {value.length}/{PLANNER_DESCRIPTION_MAX}
       </span>
     </label>
   );

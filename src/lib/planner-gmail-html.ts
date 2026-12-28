@@ -77,9 +77,27 @@ function escapeText(value: string) {
     .replace(/"/g, "&quot;");
 }
 
+const NAMED_PUNCTUATION: Record<string, string> = {
+  lsquo: "‘",
+  rsquo: "’",
+  ldquo: "“",
+  rdquo: "”",
+  ndash: "–",
+  mdash: "—",
+  hellip: "…",
+  bull: "•",
+  middot: "·",
+  copy: "©",
+  reg: "®",
+  trade: "™",
+  zwnj: "",
+  zwj: "",
+};
+
 function decodeEntities(value: string) {
   return value
     .replace(/&nbsp;/gi, " ")
+    .replace(/&([a-z]+);/gi, (entity, name: string) => NAMED_PUNCTUATION[name] ?? entity)
     .replace(/&amp;/gi, "&")
     .replace(/&lt;/gi, "<")
     .replace(/&gt;/gi, ">")
@@ -229,4 +247,84 @@ export function sanitizeGmailBody(input: { html?: string | null; text?: string |
   const text = (input.text ?? "").trim();
   if (!text) return "";
   return sanitizeEmailHtml(gmailPlainTextToHtml(text));
+}
+
+const PARAGRAPH_TAGS = new Set(["p", "h1", "h2", "h3", "h4", "ul", "ol", "table", "blockquote", "pre", "hr"]);
+const LINE_TAGS = new Set(["div", "li", "tr"]);
+/** Marks a source-formatting newline: a space mid-line, nothing at either end of a line. */
+const SOFT_BREAK = "\u0001";
+
+function unescapeSanitized(value: string) {
+  return value
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, "&");
+}
+
+function linkSuffix(href: string, label: string) {
+  const target = href.replace(/^mailto:/i, "").replace(/\/$/, "");
+  if (!label.trim() || label.includes(target)) return "";
+  return ` (${href.replace(/^mailto:/i, "")})`;
+}
+
+/**
+ * Readable plain text with paragraph and line breaks.
+ * Expects the output of `sanitizeGmailBody`; the result is text, not markup.
+ */
+export function gmailHtmlToPlainText(sanitizedHtml: string) {
+  let out = "";
+  let breaks = 0;
+  let bullet = false;
+  let preDepth = 0;
+  let link: { href: string; start: number } | null = null;
+
+  for (const token of sanitizedHtml.split(/(<[^>]*>)/)) {
+    if (!token) continue;
+    if (!token.startsWith("<")) {
+      let text = unescapeSanitized(token).replace(/[\u00AD\u034F\u200B-\u200D\uFEFF]/g, "");
+      if (!preDepth) text = text.replace(/[ \t\f\r]*\n\s*/g, SOFT_BREAK);
+      const blank = !text.replaceAll(SOFT_BREAK, "").trim();
+      if (blank && (breaks || bullet || !out)) continue;
+      if (out) out += "\n".repeat(breaks);
+      if (bullet) out += "- ";
+      breaks = 0;
+      bullet = false;
+      out += text;
+      continue;
+    }
+
+    const closing = token.startsWith("</");
+    const tag = /^<\/?([a-z0-9]+)/.exec(token)?.[1] ?? "";
+    if (tag === "br") {
+      breaks = Math.min(2, breaks + 1);
+    } else if (PARAGRAPH_TAGS.has(tag)) {
+      breaks = 2;
+    } else if (LINE_TAGS.has(tag)) {
+      breaks = Math.max(breaks, 1);
+    } else if ((tag === "td" || tag === "th") && closing) {
+      out += SOFT_BREAK;
+    }
+    if (tag === "li") bullet = !closing;
+    if (tag === "pre") preDepth += closing ? -1 : 1;
+    if (tag !== "a") continue;
+    if (!closing) {
+      link = { href: unescapeSanitized(/href="([^"]*)"/.exec(token)?.[1] ?? ""), start: out.length };
+    } else if (link) {
+      out += linkSuffix(link.href, out.slice(link.start));
+      link = null;
+    }
+  }
+
+  return out
+    .split("\n")
+    .map((line) =>
+      line
+        .replace(/^[\u0001 ]*\u0001[\u0001 ]*|[\u0001 ]*\u0001[\u0001 ]*$/g, "")
+        .replace(/ *\u0001[\u0001 ]*/g, " ")
+        .trimEnd(),
+    )
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }

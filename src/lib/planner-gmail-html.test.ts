@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gmailPlainTextToHtml, sanitizeEmailHtml, sanitizeGmailBody } from "@/lib/planner-gmail-html";
+import { gmailHtmlToPlainText, gmailPlainTextToHtml, sanitizeEmailHtml, sanitizeGmailBody } from "@/lib/planner-gmail-html";
 
 describe("gmail body sanitizer", () => {
   it("keeps readable formatting and forces safe link attributes", () => {
@@ -51,5 +51,44 @@ describe("gmail body sanitizer", () => {
     });
     expect(clean).toBe("<p>Hello &lt;script&gt; &amp; friends</p>");
     expect(gmailPlainTextToHtml("Line one\nLine two\n\nNext")).toBe("<p>Line one<br>Line two</p><p>Next</p>");
+  });
+});
+
+describe("gmail body to card description", () => {
+  const convert = (html: string) => gmailHtmlToPlainText(sanitizeGmailBody({ html }));
+
+  it("keeps paragraphs, line breaks, lists, and link targets", () => {
+    const text = convert(
+      [
+        "<h2>Launch</h2>",
+        "<p>Hi Amy,<br>Two   spaced words\n      wrapped in source.</p>",
+        "<ul>\n  <li>First</li>\n  <li>Second</li>\n</ul>",
+        "<div>Thanks</div>\n<div>Ada</div>",
+        '<p>See <a href="https://ulix.example/a?x=1&amp;y=2">the brief</a> or <a href="mailto:ada@ulix.test">ada@ulix.test</a>.</p>',
+        '<p><a href="https://track.example/pixel"><img src="x"></a></p>',
+      ].join("\n"),
+    );
+    expect(text).toBe(
+      [
+        "Launch",
+        "",
+        "Hi Amy,",
+        "Two   spaced words wrapped in source.",
+        "",
+        "- First",
+        "- Second",
+        "",
+        "Thanks",
+        "Ada",
+        "",
+        "See the brief (https://ulix.example/a?x=1&y=2) or ada@ulix.test.",
+      ].join("\n"),
+    );
+  });
+
+  it("round-trips a plain-text email and returns text for escaped markup", () => {
+    const plain = "Hello <team> & friends,\n\n  indented line\nnext line\n\n\n\nBye";
+    expect(convert(gmailPlainTextToHtml(plain))).toBe("Hello <team> & friends,\n\n  indented line\nnext line\n\nBye");
+    expect(convert("<p>&nbsp;</p><p>It&rsquo;s here &mdash; now&zwnj;</p><p> </p>")).toBe("It’s here — now");
   });
 });

@@ -8,14 +8,15 @@ import {
 } from "@/lib/planner-access";
 import { PLANNER_DEFAULT_BACKGROUND } from "@/lib/planner-backgrounds";
 import { PLANNER_LIST_TITLE_MAX, plannerCopy } from "@/lib/planner-copy";
+import { plannerGmailCardText } from "@/lib/planner-gmail";
 import { GMAIL_SOURCE } from "@/lib/planner-gmail-config";
 import { gmailAccountDomain } from "@/lib/planner-gmail-query";
 import {
   validateBackground,
   validateBoardTitle,
   validateCardTitle,
+  validateDescription,
   validateListTitle,
-  validateShortDescription,
   validateVisibility,
   type PlannerVisibility,
 } from "@/lib/planner-validation";
@@ -36,6 +37,11 @@ export type PlannerCardRecord = {
   shortDescription: string | null;
   position: number;
   completed: boolean;
+  source: string | null;
+  sender: string | null;
+  receivedAt: string | null;
+  externalUrl: string | null;
+  accountDomain: string | null;
 };
 
 export type PlannerListRecord = {
@@ -47,10 +53,6 @@ export type PlannerListRecord = {
   position: number;
   cards: PlannerCardRecord[];
 };
-
-export function plannerListDisplayTitle(list: { title: string; projectName?: string | null }) {
-  return list.projectName?.trim() || list.title;
-}
 
 export type PlannerBoardSummary = {
   id: string;
@@ -167,6 +169,11 @@ function toCard(row: {
   shortDescription: string | null;
   position: number;
   completed: boolean;
+  source: string | null;
+  sender: string | null;
+  receivedAt: Date | null;
+  externalUrl: string | null;
+  accountEmail: string | null;
   project: { name: string } | null;
 }): PlannerCardRecord {
   return {
@@ -179,6 +186,11 @@ function toCard(row: {
     shortDescription: row.shortDescription,
     position: row.position,
     completed: row.completed,
+    source: row.source,
+    sender: row.sender,
+    receivedAt: row.receivedAt?.toISOString() ?? null,
+    externalUrl: row.externalUrl,
+    accountDomain: row.accountEmail ? gmailAccountDomain(row.accountEmail) : null,
   };
 }
 
@@ -547,7 +559,7 @@ async function parseCardFields(input: {
 }) {
   const title = validateCardTitle(input.title);
   if (!title.ok) return title;
-  const shortDescription = validateShortDescription(input.shortDescription);
+  const shortDescription = validateDescription(input.shortDescription);
   if (!shortDescription.ok) return shortDescription;
   return {
     ok: true as const,
@@ -874,6 +886,7 @@ export async function movePlannerInboxItemToList(input: {
   if (!list || list.archivedAt) return { ok: false, error: plannerCopy.notFound };
   const access = await requireBoardAccess(input.actor, list.boardId);
   if (!access.ok) return access;
+  const emailText = item.source === GMAIL_SOURCE ? await plannerGmailCardText(input.actor, item) : null;
   const created = await prisma.$transaction(async (tx) => {
     const owned = await tx.plannerInboxItem.findFirst({
       where: { id: item.id, userId: input.actor.id },
@@ -883,7 +896,12 @@ export async function movePlannerInboxItemToList(input: {
       data: {
         listId: list.id,
         title: owned.title,
-        shortDescription: owned.shortDescription,
+        shortDescription: emailText ?? owned.shortDescription,
+        source: owned.source,
+        sender: owned.sender,
+        receivedAt: owned.receivedAt,
+        externalUrl: owned.externalUrl,
+        accountEmail: owned.accountEmail,
         position: await nextCardPosition(list.id),
         createdById: input.actor.id,
       },
