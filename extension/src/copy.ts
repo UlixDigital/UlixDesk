@@ -64,8 +64,11 @@ export const popupCopy = {
   signInPermission: "Chrome needs permission to continue. Allow access, then try again.",
   grant: "Grant permission",
   signedInWithToken: "Signed in with an access token",
-  newVersion:
-    "A new version is available. Download it from UlixDesk, replace the folder, and click Reload on chrome://extensions.",
+  downloadUpdate: "Download update",
+  downloadLatest: "Download latest version",
+  reloadHint: "Replace the extension folder, then click Reload on chrome://extensions.",
+  runningTimerSafe: "Your running timer is safe. Stop it to save your time.",
+  timerSaved: "Timer stopped. Your time was saved.",
 } as const;
 
 export const optionsCopy = {

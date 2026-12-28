@@ -1,4 +1,6 @@
 import { popupCopy } from "./copy";
+import { versionHeaders } from "./installed-version";
+import { UPDATE_REQUIRED_CODE } from "./release-version";
 import { isConfigured, normalizeServerUrl } from "./server-url";
 
 export type ApiProject = {
@@ -52,6 +54,7 @@ export type StartResult =
   | { ok: false; reason: "archived"; message: string }
   | { ok: false; reason: "missing"; message: string }
   | { ok: false; reason: "budget"; message: string }
+  | { ok: false; reason: "update-required"; message: string; release: unknown }
   | ClientFailure;
 export type StopResult =
   | { ok: true; warnings: string[] }
@@ -106,7 +109,7 @@ async function requestJson(
   const base = normalizeServerUrl(config.serverUrl);
   if (!base.ok) return { ok: false, reason: "invalid-url" };
 
-  const headers = new Headers();
+  const headers = new Headers(versionHeaders());
   headers.set("Accept", "application/json");
   headers.set("Authorization", `Bearer ${config.token}`);
   if (init.body !== undefined) headers.set("Content-Type", "application/json");
@@ -289,6 +292,9 @@ export async function startTimer(
   if (!result.ok && result.reason === "http" && errorCode(result.body) === "BUDGET_REACHED") {
     return { ok: false, reason: "budget", message: result.message };
   }
+  if (!result.ok && result.reason === "http" && errorCode(result.body) === UPDATE_REQUIRED_CODE) {
+    return { ok: false, reason: "update-required", message: result.message, release: result.body };
+  }
   if (!result.ok) return clientFailure(result);
   if (!result.body || typeof result.body !== "object" || !isTimer((result.body as { timer?: unknown }).timer)) {
     return { ok: false, reason: "invalid-response", message: "The server returned an unexpected response." };
@@ -417,7 +423,7 @@ async function postJson(
   try {
     response = await fetchImpl(`${base.origin}${path}`, {
       method: "POST",
-      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      headers: { Accept: "application/json", "Content-Type": "application/json", ...versionHeaders() },
       body: JSON.stringify(body),
       cache: "no-store",
       credentials: "omit",
@@ -495,36 +501,30 @@ export async function revokeSession(
   return { ok: true };
 }
 
-/** Public version check. No access token is sent. A failure means no notice. */
+/**
+ * Public release check. No access token is sent. Null means the server could
+ * not be asked. A 404 still carries the release when no zip is built.
+ */
 export async function fetchExtensionVersion(
   serverUrl: string,
   fetchImpl: FetchLike = fetch,
-): Promise<{ version: string; builtAt: string } | null> {
+): Promise<{ body: unknown } | null> {
   const base = normalizeServerUrl(serverUrl);
   if (!base.ok) return null;
   let response: Response;
   try {
     response = await fetchImpl(`${base.origin}/api/extension/version`, {
       method: "GET",
-      headers: { Accept: "application/json" },
+      headers: { Accept: "application/json", ...versionHeaders() },
       cache: "no-store",
       credentials: "omit",
     });
   } catch {
     return null;
   }
-  if (!response.ok) return null;
-  let body: unknown;
-  try {
-    body = await response.json();
-  } catch {
-    return null;
-  }
-  if (!body || typeof body !== "object") return null;
-  const record = body as { version?: unknown; builtAt?: unknown };
-  if (typeof record.version !== "string" || !record.version.trim()) return null;
-  if (typeof record.builtAt !== "string") return null;
-  return { version: record.version, builtAt: record.builtAt };
+  if (!response.ok && response.status !== 404) return null;
+  const body = await readBody(response);
+  return body === undefined ? null : { body };
 }
 
 export async function fetchSession(

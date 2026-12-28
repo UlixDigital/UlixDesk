@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { timeCopy } from "@/lib/time-copy";
 import { tokenCopy } from "@/lib/token-copy";
 import { popupCopy } from "./copy";
@@ -198,27 +198,59 @@ describe("extension API client", () => {
     expect(JSON.stringify(result)).not.toContain(password);
   });
 
-  it("reads the public extension version without sending an access token", async () => {
+  it("reads the public release without sending an access token", async () => {
     const calls: Array<{ url: string; init: RequestInit | undefined }> = [];
+    const body = { latestVersion: "0.2.0", releasedAt: "2026-10-22T08:13:00.000Z" };
     const fetchImpl: FetchLike = async (url, init) => {
       calls.push({ url, init });
-      return jsonResponse({ version: "0.1.0.8", builtAt: "2026-10-22T08:13:00.000Z" });
+      return jsonResponse(body);
     };
-    expect(await fetchExtensionVersion("http://127.0.0.1:3000/", fetchImpl)).toEqual({
-      version: "0.1.0.8",
-      builtAt: "2026-10-22T08:13:00.000Z",
-    });
+    expect(await fetchExtensionVersion("http://127.0.0.1:3000/", fetchImpl)).toEqual({ body });
     expect(calls[0]?.url).toBe("http://127.0.0.1:3000/api/extension/version");
     const headers = new Headers(calls[0]?.init?.headers);
     expect(headers.get("authorization")).toBeNull();
     expect(calls[0]?.init?.credentials).toBe("omit");
 
-    const missing: FetchLike = async () => jsonResponse({ available: false }, 404);
-    expect(await fetchExtensionVersion("http://127.0.0.1:3000", missing)).toBeNull();
+    const unbuilt: FetchLike = async () => jsonResponse({ available: false, ...body }, 404);
+    expect(await fetchExtensionVersion("http://127.0.0.1:3000", unbuilt)).toEqual({
+      body: { available: false, ...body },
+    });
+    const failing: FetchLike = async () => jsonResponse({ error: "boom" }, 503);
+    expect(await fetchExtensionVersion("http://127.0.0.1:3000", failing)).toBeNull();
     const down: FetchLike = async () => {
       throw new Error("offline");
     };
     expect(await fetchExtensionVersion("http://127.0.0.1:3000", down)).toBeNull();
+  });
+
+  it("sends the installed version on every request", async () => {
+    vi.stubGlobal("chrome", { runtime: { getManifest: () => ({ version: "0.2.0.31" }) } });
+    const sent: Array<{ url: string; version: string | null }> = [];
+    const fetchImpl: FetchLike = async (url, init) => {
+      sent.push({ url, version: new Headers(init?.headers).get("x-ulixdesk-extension-version") });
+      return jsonResponse({ projects: [], timer: null });
+    };
+    await fetchProjects(config, fetchImpl);
+    await fetchTimer(config, fetchImpl);
+    await startTimer(config, "website", "", fetchImpl);
+    await stopTimer(config, fetchImpl);
+    await heartbeatTimer(config, fetchImpl);
+    await fetchExtensionVersion(config.serverUrl, fetchImpl);
+    await requestExtensionSignIn({ serverUrl: config.serverUrl, email: "a@ulix.test", password: "x" }, fetchImpl);
+    expect(sent).toHaveLength(7);
+    for (const request of sent) expect(request.version, request.url).toBe("0.2.0.31");
+    vi.unstubAllGlobals();
+  });
+
+  it("reports a 426 from start as update-required with the published release", async () => {
+    const body = {
+      error: "Update required.",
+      code: "EXTENSION_UPDATE_REQUIRED",
+      latestVersion: "0.3.0",
+      releasedAt: "2027-01-01T00:00:00.000Z",
+    };
+    const result = await startTimer(config, "website", "", async () => jsonResponse(body, 426));
+    expect(result).toEqual({ ok: false, reason: "update-required", message: "Update required.", release: body });
   });
 
   it("loads open to-dos and sends a selected to-do when the timer starts", async () => {

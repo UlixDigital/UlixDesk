@@ -2,8 +2,10 @@ import { fetchTimer, heartbeatTimer } from "./api";
 import { decideBadge } from "./badge";
 import { ensureAccess } from "./credentials";
 import { popupCopy } from "./copy";
+import { loadBakedServerUrl } from "./default-server";
 import { readSettings } from "./storage";
 import { hostPermissionPattern, isConfigured, normalizeServerUrl } from "./server-url";
+import { refreshRelease, UPDATE_STATUS_KEY } from "./update-status";
 
 export const ALARM_NAME = "ulixdesk-timer-sync";
 export const ALARM_PERIOD_MINUTES = 1;
@@ -13,6 +15,8 @@ export const ALARM_PERIOD_MINUTES = 1;
  */
 export const HEARTBEAT_ALARM_NAME = "ulixdesk-timer-heartbeat";
 export const HEARTBEAT_PERIOD_MINUTES = 0.5;
+export const VERSION_ALARM_NAME = "ulixdesk-version-check";
+export const VERSION_PERIOD_MINUTES = 30;
 export const TIMER_LIVE_KEY = "ulixdeskTimerLive";
 const BADGE_COLOR = "#1151b4";
 
@@ -85,14 +89,27 @@ async function syncBadge() {
   });
 }
 
+async function checkRelease() {
+  const settings = await readSettings();
+  await refreshRelease(settings.serverUrl || (await loadBakedServerUrl()));
+}
+
+/** Recreating an alarm restarts its period, so a long one is only created once. */
+async function scheduleVersionAlarm() {
+  if (await chrome.alarms.get(VERSION_ALARM_NAME)) return;
+  await chrome.alarms.create(VERSION_ALARM_NAME, { periodInMinutes: VERSION_PERIOD_MINUTES });
+}
+
 function scheduleAlarms() {
   void chrome.alarms.create(ALARM_NAME, { periodInMinutes: ALARM_PERIOD_MINUTES });
   void chrome.alarms.create(HEARTBEAT_ALARM_NAME, { periodInMinutes: HEARTBEAT_PERIOD_MINUTES });
+  void scheduleVersionAlarm();
 }
 
 function onWake() {
   scheduleAlarms();
   void syncBadge();
+  void checkRelease();
 }
 
 scheduleAlarms();
@@ -107,6 +124,7 @@ chrome.runtime.onStartup.addListener(() => {
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === ALARM_NAME) void syncBadge();
+  if (alarm.name === VERSION_ALARM_NAME) void checkRelease();
   if (alarm.name !== HEARTBEAT_ALARM_NAME) return;
   void timerMarkedLive().then((live) => {
     if (live) void sendHeartbeat();
@@ -149,6 +167,6 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
   const keys = Object.keys(changes);
-  if (keys.length === 1 && keys[0] === TIMER_LIVE_KEY) return;
+  if (keys.every((key) => key === TIMER_LIVE_KEY || key === UPDATE_STATUS_KEY)) return;
   void syncBadge();
 });
