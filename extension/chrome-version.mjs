@@ -1,7 +1,7 @@
 /**
  * Chrome manifest versions are 1 to 4 dot-separated integers, each 0–65535.
- * UlixDesk uses the package version (major.minor.patch) plus one build number:
- *   0.1.0 + build 42 → 0.1.0.42
+ * UlixDesk uses the release version from release.json plus one build number:
+ *   0.2.0 + build 42 → 0.2.0.42
  * The build number is ULIXDESK_BUILD_NUMBER, then GITHUB_RUN_NUMBER, then
  * `git rev-list --count HEAD`, then 0. version_name carries the commit SHA.
  */
@@ -10,10 +10,10 @@ import { execSync } from "node:child_process";
 
 export const CHROME_PART_MAX = 65535;
 
-export function parsePackageVersion(version) {
+export function parseReleaseVersion(version) {
   const parts = String(version).trim().split(".");
   if (parts.length < 1 || parts.length > 3) {
-    throw new Error(`Package version must be 1 to 3 integers, got ${version}.`);
+    throw new Error(`Release version must be 1 to 3 integers, got ${version}.`);
   }
   return parts.map((part) => parsePart(part, version));
 }
@@ -38,8 +38,8 @@ export function clampBuildNumber(value) {
   return Math.min(Number(text), CHROME_PART_MAX);
 }
 
-export function chromeVersion({ packageVersion, buildNumber }) {
-  const parts = [...parsePackageVersion(packageVersion), clampBuildNumber(buildNumber)];
+export function chromeVersion({ releaseVersion, buildNumber }) {
+  const parts = [...parseReleaseVersion(releaseVersion), clampBuildNumber(buildNumber)];
   if (parts.length > 4) {
     throw new Error("Chrome version has more than 4 parts.");
   }
@@ -95,8 +95,8 @@ export function readBuildIdentity(env = process.env) {
   };
 }
 
-export function stampManifest(manifest, { packageVersion, buildNumber, commit }) {
-  const version = chromeVersion({ packageVersion, buildNumber });
+export function stampManifest(manifest, { releaseVersion, buildNumber, commit }) {
+  const version = chromeVersion({ releaseVersion, buildNumber });
   return {
     ...manifest,
     version,

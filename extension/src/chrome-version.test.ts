@@ -9,11 +9,11 @@ import {
 } from "../chrome-version.mjs";
 
 describe("chrome extension version", () => {
-  it("appends the build number to the package version", () => {
-    expect(chromeVersion({ packageVersion: "0.1.0", buildNumber: 42 })).toBe("0.1.0.42");
-    expect(chromeVersion({ packageVersion: "1.2.3", buildNumber: 0 })).toBe("1.2.3.0");
+  it("appends the build number to the release version", () => {
+    expect(chromeVersion({ releaseVersion: "0.1.0", buildNumber: 42 })).toBe("0.1.0.42");
+    expect(chromeVersion({ releaseVersion: "1.2.3", buildNumber: 0 })).toBe("1.2.3.0");
     expect(clampBuildNumber("65536")).toBe(65535);
-    expect(chromeVersion({ packageVersion: "0.1.0", buildNumber: 999999 })).toBe("0.1.0.65535");
+    expect(chromeVersion({ releaseVersion: "0.1.0", buildNumber: 999999 })).toBe("0.1.0.65535");
     expect(clampBuildNumber("")).toBe(0);
     expect(clampBuildNumber("nope")).toBe(0);
     expect(isChromeVersion("0.1.0.42")).toBe(true);
@@ -25,15 +25,15 @@ describe("chrome extension version", () => {
     expect(versionName("0.1.0.42", "")).toBe("0.1.0.42");
   });
 
-  it("refuses a package version Chrome cannot extend to four parts", () => {
-    expect(() => chromeVersion({ packageVersion: "0.1.0.1", buildNumber: 1 })).toThrow(/1 to 3/);
-    expect(() => chromeVersion({ packageVersion: "1.2.beta", buildNumber: 1 })).toThrow(/integer/);
+  it("refuses a release version Chrome cannot extend to four parts", () => {
+    expect(() => chromeVersion({ releaseVersion: "0.1.0.1", buildNumber: 1 })).toThrow(/1 to 3/);
+    expect(() => chromeVersion({ releaseVersion: "1.2.beta", buildNumber: 1 })).toThrow(/integer/);
   });
 
   it("stamps version_name with the commit and prefers the env build number", () => {
     const stamped = stampManifest(
       { manifest_version: 3, name: "UlixDesk Timer", version: "0.1.0" },
-      { packageVersion: "0.1.0", buildNumber: 7, commit: "deadbeefcafebabe" },
+      { releaseVersion: "0.1.0", buildNumber: 7, commit: "deadbeefcafebabe" },
     );
     expect(stamped.version).toBe("0.1.0.7");
     expect(stamped.version_name).toBe("0.1.0.7 (deadbee)");

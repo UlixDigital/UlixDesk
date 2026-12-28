@@ -24,23 +24,24 @@ describe("extension zip", () => {
       metaPath: path.join(tmp, "extension-build.json"),
       builtAt,
       identity: { buildNumber: 42, commit: "abc1234def567890" },
-      packageVersion: "0.1.0",
     });
+    const release = JSON.parse(await readFile(path.resolve("extension/release.json"), "utf8"));
+    const built = `${release.latestVersion}.42`;
 
     expect(result.meta).toEqual({
-      version: "0.1.0.42",
-      versionName: "0.1.0.42 (abc1234)",
+      version: built,
+      versionName: `${built} (abc1234)`,
       commit: "abc1234def567890",
       builtAt: "2026-10-22T08:13:00.000Z",
     });
 
     const source = JSON.parse(await readFile(path.resolve("extension/manifest.json"), "utf8"));
-    expect(source.version).toBe("0.1.0");
+    expect(source.version).toBe(release.latestVersion);
     expect(source.version_name).toBeUndefined();
 
     const manifest = JSON.parse(await readFile(path.join(result.dist, "manifest.json"), "utf8"));
-    expect(manifest.version).toBe("0.1.0.42");
-    expect(manifest.version_name).toBe("0.1.0.42 (abc1234)");
+    expect(manifest.version).toBe(built);
+    expect(manifest.version_name).toBe(`${built} (abc1234)`);
     expect(manifest.key).toBe(source.key);
 
     const zip = await readFile(result.zipPath);
@@ -52,11 +53,13 @@ describe("extension zip", () => {
       version?: string;
       permissions?: string[];
     };
-    expect(packed.version).toBe("0.1.0.42");
+    expect(packed.version).toBe(built);
     expect(packed.permissions).toEqual(["storage", "alarms"]);
     const background = entries.find((entry) => entry.name === "background.js");
     const script = background?.data.toString("utf8") ?? "";
     expect(script).toContain("/api/timer/heartbeat");
+    expect(script).toContain("X-UlixDesk-Extension-Version");
+    expect(script).toContain("ulixdesk-version-check");
     expect(script).toContain("ulixdesk-timer-heartbeat");
     expect(script).toContain("0.5");
     const baked = entries.find((entry) => entry.name === "default-server.json");
