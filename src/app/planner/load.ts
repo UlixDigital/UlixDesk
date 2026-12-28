@@ -11,7 +11,7 @@ import {
   recordPlannerBoardView,
 } from "@/lib/planner";
 import { gmailSignInConfigured, gmailUnconfiguredPreview } from "@/lib/planner-gmail-config";
-import { listPlannerGmailAccounts, schedulePlannerGmailRefresh } from "@/lib/planner-gmail";
+import { listPlannerGmailAccounts, schedulePlannerGmailRefresh, syncUnsyncedPlannerGmail } from "@/lib/planner-gmail";
 import type { PlannerGmailAccountRecord } from "@/lib/planner-gmail";
 import type { PlannerInboxRecord } from "@/lib/planner";
 
@@ -44,6 +44,7 @@ export function serializeGmailAccount(account: PlannerGmailAccountRecord) {
 }
 
 export async function loadPlannerGmailState(user: { id: string; role: string }, gmailSetup?: string) {
+  await syncUnsyncedPlannerGmail(user);
   schedulePlannerGmailRefresh(user);
   const accounts = await listPlannerGmailAccounts(user);
   const configured = gmailSignInConfigured() && !gmailUnconfiguredPreview(gmailSetup);

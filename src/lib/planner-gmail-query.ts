@@ -12,7 +12,7 @@ export function validateGmailFilter(input: {
   filterMode: string;
   filterLabel?: string | null;
 }): { ok: true; filterMode: GmailFilterMode; filterLabel: string | null } | { ok: false; error: string } {
-  if (input.filterMode === "PRIMARY" || input.filterMode === "STARRED") {
+  if (input.filterMode === "ALL_INBOX" || input.filterMode === "PRIMARY" || input.filterMode === "STARRED") {
     return { ok: true, filterMode: input.filterMode, filterLabel: null };
   }
   if (input.filterMode !== "LABEL") return { ok: false, error: plannerCopy.gmailFilterInvalid };
@@ -23,6 +23,7 @@ export function validateGmailFilter(input: {
 }
 
 export function gmailFilterQuery(filterMode: string, filterLabel?: string | null) {
+  if (filterMode === "ALL_INBOX") return "in:inbox";
   if (filterMode === "STARRED") return "is:starred";
   if (filterMode === "LABEL") {
     const validated = validateGmailFilter({ filterMode, filterLabel });

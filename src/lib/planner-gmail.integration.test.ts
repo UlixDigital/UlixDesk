@@ -13,8 +13,10 @@ import {
   completePlannerGmailOAuth,
   disconnectPlannerGmailAccount,
   listPlannerGmailAccounts,
+  readPlannerGmailEmail,
   syncPlannerGmailAccount,
   syncPlannerGmailAccounts,
+  syncUnsyncedPlannerGmail,
   updatePlannerGmailFilter,
   upsertPlannerGmailAccount,
 } from "@/lib/planner-gmail";
@@ -64,6 +66,10 @@ describe("gmail sync, filters, dismiss, and move", () => {
   it("imports primary mail, skips duplicates, and never reimports dismissed or moved messages", async () => {
     const member = await createTestUser("member", "gmail-sync@ulix.test");
     const account = await connect(member, "anupa@ulixdigital.com");
+    expect(account.filterMode).toBe("ALL_INBOX");
+    expect(
+      (await updatePlannerGmailFilter({ actor: member, accountId: account.id, filterMode: "PRIMARY" })).ok,
+    ).toBe(true);
     expect((await syncPlannerGmailAccount({ actor: member, accountId: account.id })).ok).toBe(true);
     let inbox = await listPlannerInbox(member);
     expect(inbox.map((item) => item.title)).toEqual(["Ulix launch checklist", "Starred follow-up"]);
@@ -184,6 +190,69 @@ describe("gmail privacy isolation", () => {
     expect(stored).toBeNull();
     const cards = await prisma.plannerCard.findMany({ where: { listId: list.list.id } });
     expect(cards.map((card) => card.title)).toEqual([moving.title]);
+  });
+});
+
+describe("all inbox default and email body", () => {
+  it("loads the latest All Inbox mail on first sync and stores a sanitized body", async () => {
+    const member = await createTestUser("member", "gmail-all@ulix.test");
+    const account = await connect(member, "anupa@ulixdigital.com");
+    expect(account.filterMode).toBe("ALL_INBOX");
+    expect(await listPlannerInbox(member)).toEqual([]);
+    await syncUnsyncedPlannerGmail(member);
+    const inbox = await listPlannerInbox(member);
+    expect(inbox.map((item) => item.title)).toEqual([
+      "Ulix launch checklist",
+      "Starred follow-up",
+      "Weekly newsletter",
+    ]);
+    const stored = await prisma.plannerInboxItem.findFirstOrThrow({
+      where: { userId: member.id, title: "Ulix launch checklist" },
+    });
+    expect(stored.emailBody).toContain("homepage copy");
+    expect(stored.emailBody).toContain('href="https://ulix.example/checklist"');
+    expect(stored.emailBody).toContain('target="_blank"');
+    expect(stored.emailBody).toContain('rel="noopener noreferrer"');
+    expect(stored.emailBody?.toLowerCase()).not.toContain("<script");
+    expect(stored.emailBody?.toLowerCase()).not.toContain("onerror");
+    expect(stored.emailBody?.toLowerCase()).not.toContain("onload");
+    expect(stored.emailBody?.toLowerCase()).not.toContain("javascript:");
+    const again = await syncPlannerGmailAccount({ actor: member, accountId: account.id });
+    expect(again.ok && again.imported).toBe(0);
+    expect(await listPlannerInbox(member)).toHaveLength(3);
+  });
+
+  it("fetches a missing body on demand for the owner and refuses every other user", async () => {
+    const member = await createTestUser("member", "gmail-body@ulix.test");
+    const other = await createTestUser("member", "gmail-body-other@ulix.test");
+    const owner = await createTestUser("owner", "gmail-body-owner@ulix.test");
+    const account = await connect(member, "anupa@ulixdigital.com");
+    expect((await syncPlannerGmailAccount({ actor: member, accountId: account.id })).ok).toBe(true);
+    const item = await prisma.plannerInboxItem.findFirstOrThrow({
+      where: { userId: member.id, externalId: "ulix-primary-1" },
+    });
+    await prisma.plannerInboxItem.update({ where: { id: item.id }, data: { emailBody: null } });
+
+    const read = await readPlannerGmailEmail({ actor: member, itemId: item.id });
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    expect(read.email.bodyHtml).toContain("Open checklist");
+    expect(read.email.bodyHtml.toLowerCase()).not.toContain("<script");
+    expect(read.email.bodyHtml.toLowerCase()).not.toContain("javascript:");
+    const cached = await prisma.plannerInboxItem.findUniqueOrThrow({ where: { id: item.id } });
+    expect(cached.emailBody).toContain("Open checklist");
+
+    for (const actor of [other, owner]) {
+      const denied = await readPlannerGmailEmail({ actor, itemId: item.id });
+      expect(denied.ok).toBe(false);
+      if (denied.ok) return;
+      expect(denied.status).toBe(403);
+      expect(JSON.stringify(denied)).not.toContain("Open checklist");
+    }
+    const missing = await readPlannerGmailEmail({ actor: member, itemId: "missing-email" });
+    expect(missing.ok).toBe(false);
+    if (missing.ok) return;
+    expect(missing.status).toBe(404);
   });
 });
 

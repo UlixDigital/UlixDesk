@@ -1,7 +1,16 @@
 import "./env";
+import { mkdir } from "node:fs/promises";
+import path from "node:path";
 import { PrismaClient } from "@prisma/client";
 import { expect, test, type Page } from "@playwright/test";
 import { signIn } from "./auth";
+
+async function captureViewport(page: Page, name: string) {
+  const dir = process.env.ULIXDESK_E2E_ARTIFACTS;
+  if (!dir) return;
+  await mkdir(dir, { recursive: true });
+  await page.screenshot({ path: path.join(dir, name), fullPage: false });
+}
 
 async function openPlannerInbox(page: Page) {
   await page.goto("/planner");
@@ -92,7 +101,7 @@ test("multi-account Gmail inbox stays private and does not reimport dismissed ma
     await expect(page.getByTestId("gmail-domain-badge").filter({ hasText: "ulixdigital.com" }).first()).toBeVisible();
     await expect(page.getByTestId("gmail-domain-badge").filter({ hasText: "wsiwebenhancers.com" }).first()).toBeVisible();
     await expect(page.getByRole("link", { name: "Open in Gmail" }).first()).toHaveAttribute("target", "_blank");
-    await expect(page.getByRole("heading", { name: "Weekly newsletter" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Weekly newsletter" })).toBeVisible();
 
     await page.getByTestId("planner-inbox").getByRole("button", { name: "Sync now" }).click();
     await expect(page.getByRole("heading", { name: "Ulix launch checklist" })).toHaveCount(1);
@@ -144,6 +153,70 @@ test("multi-account Gmail inbox stays private and does not reimport dismissed ma
     await memberContext.close();
     await otherContext.close();
     await ownerContext.close();
+    await prisma.$disconnect();
+  }
+});
+
+test("gmail reader and sync or save feedback", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const prisma = new PrismaClient();
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  try {
+    await signIn(context, prisma);
+    const page = await context.newPage();
+    await ensureBoard(page);
+    await openPlannerInbox(page);
+    await connectMockAccount(page, "anupa@ulixdigital.com");
+    await expect(page.getByRole("heading", { name: "Ulix launch checklist" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Weekly newsletter" })).toBeVisible();
+
+    await page.getByTestId("inbox-sync").click();
+    await expect(page.getByTestId("inbox-sync")).toBeEnabled();
+    await expect(page.getByTestId("inbox-sync-note")).toHaveText(/^(Up to date|Synced — \d+ new)$/);
+    await page.waitForLoadState("networkidle");
+
+    const card = page.getByRole("heading", { name: "Ulix launch checklist" }).locator("xpath=ancestor::article[1]");
+    await card.click();
+    const reader = page.getByTestId("gmail-reader");
+    await expect(reader).toBeVisible();
+    await expect(reader.getByTestId("gmail-reader-subject")).toHaveText("Ulix launch checklist");
+    await expect(reader.getByTestId("gmail-reader-from")).toContainText("Client Team");
+    await expect(reader.getByTestId("gmail-reader-account")).toHaveText("ulixdigital.com");
+    await expect(reader.getByTestId("gmail-reader-body")).toContainText("homepage copy");
+    const bodyLink = reader.getByRole("link", { name: "Open checklist" });
+    await expect(bodyLink).toHaveAttribute("target", "_blank");
+    await expect(bodyLink).toHaveAttribute("rel", "noopener noreferrer");
+    await expect(reader.getByTestId("gmail-reader-body").locator("a[href^='javascript:']")).toHaveCount(0);
+    await expect(reader.getByRole("link", { name: "Open in Gmail" })).toBeVisible();
+    await expect(reader.getByLabel("Move to board list")).toBeVisible();
+    await expect(reader.getByRole("button", { name: "Delete" })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await captureViewport(page, "gmail-reader-dark.png");
+
+    await page.getByRole("button", { name: "Light theme" }).evaluate((button: HTMLButtonElement) => button.click());
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await expect(reader.getByTestId("gmail-reader-body")).toContainText("Open checklist");
+    await captureViewport(page, "gmail-reader-light.png");
+    await reader.getByRole("button", { name: "Close" }).click();
+    await expect(reader).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Dark theme" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: "Inbox settings" }).click();
+    const settings = page.getByTestId("inbox-settings");
+    await expect(settings.getByLabel("Filter for anupa@ulixdigital.com")).toHaveValue("ALL_INBOX");
+    await settings.getByLabel("Filter for anupa@ulixdigital.com").selectOption("STARRED");
+    await expect(settings.getByTestId("gmail-filter-status")).toHaveText("Saved");
+    await settings.getByLabel("Filter for anupa@ulixdigital.com").selectOption("ALL_INBOX");
+    await expect(settings.getByTestId("gmail-filter-status")).toHaveText("Saved");
+    await settings.getByRole("button", { name: "Sync now" }).first().click();
+    await expect(settings.getByTestId("gmail-settings-sync-note")).toHaveText(/^(Up to date|Synced — \d+ new)$/);
+    await page.waitForLoadState("networkidle");
+    await expect(settings.getByLabel("Filter for anupa@ulixdigital.com")).toHaveValue("ALL_INBOX");
+    await captureViewport(page, "gmail-settings-dark.png");
+  } finally {
+    await context.close();
     await prisma.$disconnect();
   }
 });

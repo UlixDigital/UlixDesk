@@ -9,6 +9,7 @@ import {
   type GmailAccountStatus,
   type GmailFilterMode,
 } from "@/lib/planner-gmail-config";
+import { sanitizeGmailBody } from "@/lib/planner-gmail-html";
 import { getGmailProvider } from "@/lib/planner-gmail-provider";
 import {
   gmailAccountDomain,
@@ -36,8 +37,8 @@ export type PlannerGmailResult<T> = { ok: true } & T | { ok: false; error: strin
 const inflightSync = new Map<string, Promise<void>>();
 
 function asFilterMode(value: string): GmailFilterMode {
-  if (value === "STARRED" || value === "LABEL") return value;
-  return "PRIMARY";
+  if (value === "ALL_INBOX" || value === "PRIMARY" || value === "STARRED" || value === "LABEL") return value;
+  return "ALL_INBOX";
 }
 
 function asStatus(value: string): GmailAccountStatus {
@@ -140,7 +141,7 @@ export async function upsertPlannerGmailAccount(input: {
       refreshTokenCipher: refresh.cipher,
       refreshTokenNonce: refresh.nonce,
       tokenExpiresAt: input.expiresAt,
-      filterMode: "PRIMARY",
+      filterMode: "ALL_INBOX",
       status: "CONNECTED",
     },
   });
@@ -229,6 +230,13 @@ async function accessTokenForAccount(account: {
   return { ok: true, accessToken: refreshed.tokens.accessToken };
 }
 
+function sanitizedMessageBody(message: { bodyHtml?: string | null; bodyText?: string | null; snippet?: string | null }) {
+  return sanitizeGmailBody({
+    html: message.bodyHtml,
+    text: message.bodyText || message.snippet,
+  });
+}
+
 async function importMessage(input: {
   userId: string;
   accountId: string;
@@ -240,6 +248,8 @@ async function importMessage(input: {
     snippet: string;
     sender: string;
     receivedAt: Date | null;
+    bodyHtml?: string | null;
+    bodyText?: string | null;
   };
 }) {
   const dismissed = await prisma.plannerInboxDismissed.findUnique({
@@ -253,11 +263,20 @@ async function importMessage(input: {
     select: { id: true },
   });
   if (dismissed) return;
+  const body = sanitizedMessageBody(input.message);
   const existing = await prisma.plannerInboxItem.findFirst({
     where: { userId: input.userId, source: GMAIL_SOURCE, externalId: input.message.id },
-    select: { id: true },
+    select: { id: true, emailBody: true },
   });
-  if (existing) return;
+  if (existing) {
+    if (existing.emailBody == null) {
+      await prisma.plannerInboxItem.updateMany({
+        where: { id: existing.id, userId: input.userId, emailBody: null },
+        data: { emailBody: body },
+      });
+    }
+    return;
+  }
   try {
     await prisma.plannerInboxItem.create({
       data: {
@@ -272,6 +291,7 @@ async function importMessage(input: {
         receivedAt: input.message.receivedAt,
         externalUrl: gmailOpenUrl(input.accountEmail, input.message.threadId),
         accountEmail: input.accountEmail,
+        emailBody: body,
       },
     });
   } catch {
@@ -332,17 +352,122 @@ export async function syncPlannerGmailAccount(input: {
   return { ok: true, imported };
 }
 
-export async function syncPlannerGmailAccounts(actor: PlannerActor): Promise<PlannerGmailResult<{ synced: number }>> {
+export async function syncPlannerGmailAccounts(
+  actor: PlannerActor,
+): Promise<PlannerGmailResult<{ synced: number; imported: number }>> {
   const accounts = await prisma.plannerGmailAccount.findMany({
     where: { userId: actor.id, status: "CONNECTED" },
     select: { id: true },
   });
   let synced = 0;
+  let imported = 0;
   for (const account of accounts) {
     const result = await syncPlannerGmailAccount({ actor, accountId: account.id });
-    if (result.ok) synced += 1;
+    if (result.ok) {
+      synced += 1;
+      imported += result.imported;
+    }
   }
-  return { ok: true, synced };
+  return { ok: true, synced, imported };
+}
+
+export type PlannerGmailEmail = {
+  id: string;
+  subject: string;
+  sender: string | null;
+  accountEmail: string | null;
+  accountDomain: string | null;
+  receivedAt: Date | null;
+  externalUrl: string | null;
+  bodyHtml: string;
+};
+
+function toGmailEmail(item: {
+  id: string;
+  title: string;
+  sender: string | null;
+  accountEmail: string | null;
+  receivedAt: Date | null;
+  externalUrl: string | null;
+  bodyHtml: string;
+}): PlannerGmailEmail {
+  return {
+    id: item.id,
+    subject: item.title,
+    sender: item.sender,
+    accountEmail: item.accountEmail,
+    accountDomain: item.accountEmail ? gmailAccountDomain(item.accountEmail) : null,
+    receivedAt: item.receivedAt,
+    externalUrl: item.externalUrl,
+    bodyHtml: item.bodyHtml,
+  };
+}
+
+async function fetchOwnedGmailBody(
+  actor: PlannerActor,
+  item: {
+    id: string;
+    gmailAccountId: string | null;
+    externalId: string | null;
+  },
+): Promise<{ ok: true; bodyHtml: string } | { ok: false; status: 400 | 404; error: string }> {
+  if (!item.gmailAccountId || !item.externalId) return { ok: true, bodyHtml: "" };
+  const account = await prisma.plannerGmailAccount.findFirst({
+    where: { id: item.gmailAccountId, userId: actor.id },
+  });
+  if (!account) return { ok: true, bodyHtml: "" };
+  if (account.status === "NEEDS_RECONNECT") return { ok: false, status: 400, error: plannerCopy.reconnectNeeded };
+  const token = await accessTokenForAccount(account);
+  if (!token.ok) return { ok: false, status: 400, error: token.error };
+  const detail = await getGmailProvider().getMessage({ accessToken: token.accessToken, messageId: item.externalId });
+  if (!detail.ok) {
+    if (detail.revoked) await markNeedsReconnect(account.id, actor.id, detail.error);
+    return { ok: false, status: 400, error: detail.revoked ? plannerCopy.reconnectNeeded : plannerCopy.gmailReadFailed };
+  }
+  const bodyHtml = sanitizedMessageBody(detail.message);
+  await prisma.plannerInboxItem.updateMany({
+    where: { id: item.id, userId: actor.id, emailBody: null },
+    data: { emailBody: bodyHtml },
+  });
+  return { ok: true, bodyHtml };
+}
+
+/**
+ * Reads one Gmail inbox card for its owner. Other users get 403. Missing cards get 404.
+ * A card synced before bodies were stored is fetched once with format=full and cached.
+ */
+export async function readPlannerGmailEmail(input: {
+  actor: PlannerActor;
+  itemId: string;
+}): Promise<{ ok: true; email: PlannerGmailEmail } | { ok: false; status: 400 | 403 | 404; error: string }> {
+  const item = await prisma.plannerInboxItem.findUnique({ where: { id: input.itemId } });
+  if (!item || item.source !== GMAIL_SOURCE) return { ok: false, status: 404, error: plannerCopy.inboxDenied };
+  if (item.userId !== input.actor.id) return { ok: false, status: 403, error: plannerCopy.inboxDenied };
+  let bodyHtml = item.emailBody;
+  if (bodyHtml == null) {
+    const fetched = await fetchOwnedGmailBody(input.actor, item);
+    if (!fetched.ok) return fetched;
+    bodyHtml = fetched.bodyHtml;
+  } else {
+    bodyHtml = sanitizeGmailBody({ html: bodyHtml });
+  }
+  return { ok: true, email: toGmailEmail({ ...item, bodyHtml }) };
+}
+
+/** Imports All Inbox mail for accounts that have never synced. Safe to await during page load. */
+export async function syncUnsyncedPlannerGmail(actor: PlannerActor) {
+  if (!gmailSignInConfigured()) return;
+  try {
+    const fresh = await prisma.plannerGmailAccount.findMany({
+      where: { userId: actor.id, status: "CONNECTED", lastSyncedAt: null },
+      select: { id: true },
+    });
+    for (const account of fresh) {
+      await syncPlannerGmailAccount({ actor, accountId: account.id });
+    }
+  } catch {
+    // A failed first sync must not block Planner.
+  }
 }
 
 async function staleAccounts(userId: string) {

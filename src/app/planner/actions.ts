@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { gateMutation } from "@/lib/auth";
-import { plannerCopy } from "@/lib/planner-copy";
+import { gmailSyncedNotice, plannerCopy } from "@/lib/planner-copy";
 import {
   archivePlannerList,
   createPlannerBoard,
@@ -271,7 +271,7 @@ export async function syncGmailInboxAction(accountId?: string): Promise<PlannerA
     : await syncPlannerGmailAccounts(gate.user);
   if (!synced.ok) return { error: synced.error, notice: null };
   refreshPlanner();
-  return { error: null, notice: "Inbox synced." };
+  return { error: null, notice: gmailSyncedNotice(synced.imported) };
 }
 
 export async function updateGmailFilterAction(formData: FormData): Promise<PlannerActionState> {
@@ -285,7 +285,7 @@ export async function updateGmailFilterAction(formData: FormData): Promise<Plann
   });
   if (!updated.ok) return { error: updated.error, notice: null };
   refreshPlanner();
-  return { error: null, notice: "Filter saved." };
+  return { error: null, notice: plannerCopy.gmailSaved };
 }
 
 export async function disconnectGmailAccountAction(accountId: string): Promise<PlannerActionState> {

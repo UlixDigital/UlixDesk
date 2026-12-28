@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { decodeGmailBase64Url, extractGmailBodies, gmailFullMessageUrl, gmailListMessagesUrl } from "@/lib/planner-gmail-message";
 import { gmailFilterQuery, quoteGmailLabel, validateGmailFilter } from "@/lib/planner-gmail-query";
 import {
   createGmailOAuthNonce,
@@ -18,9 +19,25 @@ describe("gmail oauth state", () => {
 });
 
 describe("gmail filter queries", () => {
-  it("builds Primary, Starred, and quoted Label queries", () => {
+  it("builds All Inbox, Primary, Starred, and quoted Label queries", () => {
+    expect(gmailFilterQuery("ALL_INBOX")).toBe("in:inbox");
     expect(gmailFilterQuery("PRIMARY")).toBe("in:inbox category:primary");
     expect(gmailFilterQuery("STARRED")).toBe("is:starred");
+    expect(gmailListMessagesUrl("in:inbox")).toContain("maxResults=25");
+    expect(gmailListMessagesUrl("in:inbox")).toContain("q=in%3Ainbox");
+    expect(gmailFullMessageUrl("msg id")).toContain("format=full");
+    const html = Buffer.from("<p>Hello</p>").toString("base64url");
+    const text = Buffer.from("Hello").toString("base64url");
+    expect(
+      extractGmailBodies({
+        mimeType: "multipart/alternative",
+        parts: [
+          { mimeType: "text/plain", body: { data: text } },
+          { mimeType: "text/html", body: { data: html } },
+        ],
+      }),
+    ).toEqual({ html: "<p>Hello</p>", text: "Hello" });
+    expect(decodeGmailBase64Url(html)).toBe("<p>Hello</p>");
     expect(gmailFilterQuery("LABEL", "To-Do")).toBe('label:"To-Do"');
     expect(quoteGmailLabel('Say "hello"')).toBe('label:"Say \\"hello\\""');
     expect(validateGmailFilter({ filterMode: "LABEL", filterLabel: "  " }).ok).toBe(false);
