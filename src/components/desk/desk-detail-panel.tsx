@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { DeskDropzone } from "@/components/desk/desk-dropzone";
 import { DeskStatusBadge, DeskUrgencyBadge } from "@/components/desk/desk-badges";
+import { DeskReporter } from "@/components/desk/desk-reporter";
 import { LocalDateTime } from "@/components/local-date-time";
 import { deskCopy } from "@/lib/desk-copy";
 import { DESK_SAFE_IMAGE_MIMES } from "@/lib/desk-attachments";
@@ -258,8 +259,14 @@ export function DeskMetaSidebar({
           </dd>
         </div>
         <div>
-          <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{deskCopy.emailLabel}</dt>
-          <dd className="mt-1 text-ink">{reporterEmail}</dd>
+          <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{deskCopy.reporterLabel}</dt>
+          <dd className="mt-1">
+            <DeskReporter
+              reporterEmail={reporterEmail}
+              customer={customer}
+              createdByName={createdBy?.name}
+            />
+          </dd>
         </div>
         <div>
           <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{deskCopy.urgencyLabel}</dt>
@@ -295,15 +302,6 @@ export function DeskMetaSidebar({
           <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{deskCopy.sourceLabel}</dt>
           <dd className="mt-1 text-ink">{source === "PORTAL" ? deskCopy.sourcePortal : deskCopy.sourceInternal}</dd>
         </div>
-        {source === "PORTAL" && customer ? (
-          <div>
-            <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{deskCopy.customerLabel}</dt>
-            <dd className="mt-1 text-ink">
-              {customer.name}
-              {customer.company ? ` · ${customer.company}` : ""}
-            </dd>
-          </div>
-        ) : null}
         <div>
           <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{deskCopy.createdByLabel}</dt>
           <dd className="mt-1 text-ink">{createdBy?.name ?? "—"}</dd>

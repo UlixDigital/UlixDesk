@@ -21,6 +21,7 @@ export const portalCopy = {
   sendReply: "Send reply",
   staffBadge: "Staff",
   customerBadge: "Customer",
+  reporterLabel: "Reporter",
   backToTickets: "My Tickets",
   notFoundTitle: "Page not found",
   notFoundBody: "That page does not exist, or it is not one of your tickets.",

@@ -80,8 +80,9 @@ test("staff invites a customer who submits, replies, and stays isolated", async 
     await expect(staffPage.getByText("Portal", { exact: true })).toBeVisible();
     await expect(staffPage.getByText("Ada Lovelace")).toBeVisible();
     await expect(staffPage.getByText("Analytical Engines")).toBeVisible();
-    await staffPage.getByLabel("Reply").fill("We are looking into this.");
-    await staffPage.getByRole("button", { name: "Send reply" }).click();
+    await staffPage.getByRole("tab", { name: "Customer Comments" }).click();
+    await staffPage.getByLabel("Customer comment").fill("We are looking into this.");
+    await staffPage.getByRole("button", { name: "Send customer comment" }).click();
     await expect(staffPage.getByText("We are looking into this.")).toBeVisible();
     await staffPage.getByRole("button", { name: "Waiting for Customer" }).click();
     await expect(staffPage.getByText("Waiting for Customer").first()).toBeVisible();

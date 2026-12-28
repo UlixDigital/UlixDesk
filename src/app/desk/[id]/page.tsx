@@ -70,6 +70,7 @@ export default async function DeskTicketPage({ params }: { params: Promise<{ id:
             ticketId={ticket.id}
             comments={ticket.comments.map(serializeDeskComment)}
             endpoint={`/api/desk/tickets/${ticket.id}/comments`}
+            audience="staff"
           />
         </div>
         <DeskMetaSidebar

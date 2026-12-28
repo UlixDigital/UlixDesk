@@ -888,6 +888,13 @@ enum DeskTicketCommentAuthorType {
   CUSTOMER
 }
 
+/// Staff-only notes stay INTERNAL. Customer-facing comments are PUBLIC.
+/// Existing rows default to PUBLIC so prior conversations stay visible.
+enum DeskTicketCommentVisibility {
+  INTERNAL
+  PUBLIC
+}
+
 /// Desk ticket workflow. Allowed moves live in `src/lib/desk-workflow.ts`.
 enum DeskTicketStatus {
   OPEN
@@ -1014,9 +1021,12 @@ model DeskTicketComment {
   customerId  String?
   customer    DeskCustomer?                @relation(fields: [customerId], references: [id], onDelete: SetNull)
   body        String
+  /// INTERNAL is staff-only. PUBLIC is visible on the customer portal.
+  visibility  DeskTicketCommentVisibility  @default(PUBLIC)
   createdAt   DateTime                     @default(now())
 
   @@index([ticketId, createdAt])
+  @@index([ticketId, visibility, createdAt])
   @@index([staffUserId])
   @@index([customerId])
 }

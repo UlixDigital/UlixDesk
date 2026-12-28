@@ -38,6 +38,7 @@ export async function POST(request: Request) {
       dueDate: form.get("dueDate"),
       urgency: form.get("urgency"),
       assigneeId: form.get("assigneeId"),
+      customerId: form.get("customerId"),
     };
     files = await filesFromFormData(form);
   } else {
@@ -61,6 +62,7 @@ export async function POST(request: Request) {
     include: {
       assignee: { select: { id: true, name: true, email: true, role: true } },
       createdBy: { select: { id: true, name: true, email: true, role: true } },
+      customer: { select: { id: true, name: true, email: true, company: true } },
       _count: { select: { attachments: true } },
     },
   });

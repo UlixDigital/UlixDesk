@@ -5,6 +5,24 @@ import { DESK_TERMINAL_STATUSES } from "@/lib/desk-workflow";
 
 export const DESK_COMMENT_MAX = 20_000;
 
+export const DESK_COMMENT_VISIBILITIES = ["INTERNAL", "PUBLIC"] as const;
+export type DeskCommentVisibility = (typeof DESK_COMMENT_VISIBILITIES)[number];
+
+export function isDeskCommentVisibility(value: string): value is DeskCommentVisibility {
+  return (DESK_COMMENT_VISIBILITIES as readonly string[]).includes(value);
+}
+
+/** Staff posts may omit visibility. Omitted stays PUBLIC so older clients keep customer-facing replies. */
+export function parseStaffCommentVisibility(value: unknown):
+  | { ok: true; visibility: DeskCommentVisibility }
+  | { ok: false; error: string } {
+  if (value == null || value === "") return { ok: true, visibility: "PUBLIC" };
+  if (typeof value !== "string" || !isDeskCommentVisibility(value)) {
+    return { ok: false, error: "Choose Internal Notes or Customer Comments." };
+  }
+  return { ok: true, visibility: value };
+}
+
 export function sanitizeDeskComment(body: unknown) {
   if (typeof body !== "string") return { ok: false as const, error: "Enter a comment." };
   const trimmed = body.trim();
@@ -28,6 +46,7 @@ function escapePlain(value: string) {
 export function serializeDeskComment(comment: {
   id: string;
   authorType: "STAFF" | "CUSTOMER";
+  visibility?: DeskCommentVisibility | null;
   body: string;
   createdAt: Date;
   staffUser: { id: string; name: string; email: string } | null;
@@ -40,6 +59,7 @@ export function serializeDeskComment(comment: {
   return {
     id: comment.id,
     authorType: comment.authorType,
+    visibility: (comment.visibility === "INTERNAL" ? "INTERNAL" : "PUBLIC") as DeskCommentVisibility,
     authorName,
     body: sanitizeDeskHtml(comment.body),
     createdAt: comment.createdAt.toISOString(),
@@ -60,17 +80,35 @@ export async function listDeskTicketComments(ticketId: string) {
   return comments.map(serializeDeskComment);
 }
 
-export async function addStaffDeskComment(ticketIdOrKey: string, staffUserId: string, body: unknown) {
+/** Portal reads only PUBLIC comments. INTERNAL notes never leave this query. */
+export async function listPortalTicketComments(ticketId: string) {
+  const comments = await prisma.deskTicketComment.findMany({
+    where: { ticketId, visibility: "PUBLIC" },
+    orderBy: { createdAt: "asc" },
+    include: commentInclude,
+  });
+  return comments.map(serializeDeskComment);
+}
+
+export async function addStaffDeskComment(
+  ticketIdOrKey: string,
+  staffUserId: string,
+  body: unknown,
+  visibility?: unknown,
+) {
   const ticket = await findDeskTicket(ticketIdOrKey);
   if (!ticket) return { ok: false as const, error: "Ticket not found.", status: 404 as const };
   const parsed = sanitizeDeskComment(body);
   if (!parsed.ok) return { ok: false as const, error: parsed.error, status: 400 as const };
+  const vis = parseStaffCommentVisibility(visibility);
+  if (!vis.ok) return { ok: false as const, error: vis.error, status: 400 as const };
   const comment = await prisma.deskTicketComment.create({
     data: {
       ticketId: ticket.id,
       authorType: "STAFF",
       staffUserId,
       body: parsed.body,
+      visibility: vis.visibility,
     },
     include: commentInclude,
   });
@@ -81,7 +119,15 @@ export async function addStaffDeskComment(ticketIdOrKey: string, staffUserId: st
   return { ok: true as const, comment: serializeDeskComment(comment) };
 }
 
-export async function addCustomerDeskComment(ticketId: string, customerId: string, body: unknown) {
+export async function addCustomerDeskComment(
+  ticketId: string,
+  customerId: string,
+  body: unknown,
+  visibility?: unknown,
+) {
+  if (visibility === "INTERNAL") {
+    return { ok: false as const, error: "Customer comments are always visible to the customer.", status: 400 as const };
+  }
   const ticket = await prisma.deskTicket.findFirst({
     where: { id: ticketId, customerId },
   });
@@ -96,6 +142,7 @@ export async function addCustomerDeskComment(ticketId: string, customerId: strin
         authorType: "CUSTOMER",
         customerId,
         body: parsed.body,
+        visibility: "PUBLIC",
       },
       include: commentInclude,
     });

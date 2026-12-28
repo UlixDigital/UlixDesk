@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { DeskFilters } from "@/components/desk/desk-filters";
 import { DeskStatusBadge, DeskUrgencyBadge } from "@/components/desk/desk-badges";
+import { DeskReporter } from "@/components/desk/desk-reporter";
 import { PlusIcon } from "@/components/icons";
 import { LocalDateTime } from "@/components/local-date-time";
 import { deskCopy } from "@/lib/desk-copy";
@@ -102,7 +103,13 @@ export default async function DeskPage({
                   <td className="px-3 py-3">
                     <DeskUrgencyBadge urgency={ticket.urgency} />
                   </td>
-                  <td className="px-3 py-3 text-slate-600">{ticket.reporterEmail}</td>
+                  <td className="px-3 py-3 text-slate-600">
+                    <DeskReporter
+                      reporterEmail={ticket.reporterEmail}
+                      customer={ticket.customer}
+                      createdByName={ticket.createdBy?.name}
+                    />
+                  </td>
                   <td className="px-3 py-3 text-slate-600">{ticket.assignee?.name ?? deskCopy.unassigned}</td>
                   <td className="px-3 py-3 text-slate-600">
                     <LocalDateTime iso={ticket.dueDate} dateOnly />
