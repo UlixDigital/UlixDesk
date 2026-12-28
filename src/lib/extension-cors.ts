@@ -1,3 +1,6 @@
+import { EXTENSION_VERSION_HEADER } from "../../extension/src/release-version";
+import { LATEST_VERSION_HEADER, VERSION_STATUS_HEADER } from "@/lib/extension-release";
+
 const EXTENSION_PROTOCOL = "chrome-extension:";
 const EXTENSION_ID = /^[a-p]{32}$/;
 
@@ -51,7 +54,8 @@ export function extensionCorsHeaders(request: { headers: { get(name: string): st
   headers.set("Access-Control-Allow-Origin", origin);
   headers.set("Vary", "Origin");
   headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-  headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type");
+  headers.set("Access-Control-Allow-Headers", `Authorization, Content-Type, ${EXTENSION_VERSION_HEADER}`);
+  headers.set("Access-Control-Expose-Headers", `${LATEST_VERSION_HEADER}, ${VERSION_STATUS_HEADER}`);
   headers.set("Access-Control-Max-Age", "600");
   return headers;
 }

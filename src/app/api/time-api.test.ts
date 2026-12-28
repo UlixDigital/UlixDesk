@@ -462,7 +462,7 @@ describe("extension API", () => {
     expect(preflight.headers.get("access-control-allow-methods")).toContain("GET");
     expect(preflight.headers.get("access-control-allow-methods")).toContain("POST");
     expect(preflight.headers.get("access-control-allow-headers")).toBe(
-      "Authorization, Content-Type",
+      "Authorization, Content-Type, X-UlixDesk-Extension-Version",
     );
     expect(preflight.headers.get("vary")).toBe("Origin");
 

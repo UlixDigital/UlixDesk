@@ -84,4 +84,8 @@ if (published.version !== meta.version || published.builtAt !== meta.builtAt) {
   console.error("Version route does not match extension-build.json.");
   process.exit(1);
 }
+if (!meta.version.startsWith(`${published.latestVersion}.`) || published.graceDays !== 3) {
+  console.error(`Release ${published.latestVersion} does not match the built extension ${meta.version}.`);
+  process.exit(1);
+}
 console.log(`Extension download ok ${meta.version} (${body.length} bytes).`);

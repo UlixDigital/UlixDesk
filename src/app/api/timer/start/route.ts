@@ -1,5 +1,6 @@
 import { authorizeApiRequest, jsonApi, optionsResponse } from "@/lib/api-auth";
 import { apiCodes, apiError, timerFailureApiCode } from "@/lib/api-errors";
+import { extensionUpdateRefusal } from "@/lib/extension-update-guard";
 import { serializeTimer } from "@/lib/time-api";
 import { timeCopy, timerFailureMessage } from "@/lib/time-copy";
 import { startTimer } from "@/lib/time-entries";
@@ -13,6 +14,8 @@ export function OPTIONS(request: Request) {
 export async function POST(request: Request) {
   const actor = await authorizeApiRequest(request, { requireJson: true });
   if (actor instanceof Response) return actor;
+  const outdated = extensionUpdateRefusal(request);
+  if (outdated) return outdated;
 
   let body: unknown;
   try {
