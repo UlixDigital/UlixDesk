@@ -22,6 +22,9 @@ export const portalCopy = {
   staffBadge: "Staff",
   customerBadge: "Customer",
   backToTickets: "My Tickets",
+  notFoundTitle: "Page not found",
+  notFoundBody: "That page does not exist, or it is not one of your tickets.",
+  notFoundAction: "Go to My Tickets",
   loginIntro: "Sign in to view your support tickets.",
   activateIntro: "Choose a password to activate your support portal account.",
 } as const;
