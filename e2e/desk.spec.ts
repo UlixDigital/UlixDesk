@@ -114,22 +114,57 @@ test("creates, filters, assigns, downloads, and transitions a Desk ticket", asyn
     expect(file.status()).toBe(200);
     expect(file.headers()["x-content-type-options"]).toBe("nosniff");
 
-    await page.getByRole("button", { name: "Start Task" }).click();
-    await expect(page.getByText("Task in Progress").first()).toBeVisible();
-    await page.getByRole("button", { name: "Put on Hold" }).click();
-    await expect(page.getByText("On Hold").first()).toBeVisible();
-    await page.getByRole("button", { name: "Resume Task" }).click();
-    await expect(page.getByText("Task in Progress").first()).toBeVisible();
-    await page.getByRole("button", { name: "Changes Required" }).click();
-    await expect(page.getByText("Changes Required").first()).toBeVisible();
-    await page.getByRole("button", { name: "Resume Task" }).click();
-    await page.getByRole("button", { name: "Completed by Dev Team" }).click();
-    await expect(page.getByText("Completed by Dev Team").first()).toBeVisible();
-    await page.getByRole("button", { name: "Completed & Closed" }).click();
-    await expect(page.getByText("Done").first()).toBeVisible();
-    await page.getByRole("button", { name: "Reopen Task" }).click();
-    await page.getByRole("button", { name: "Cancel" }).click();
-    await expect(page.getByText("Cancelled").first()).toBeVisible();
+    const workflow = page.getByRole("region", { name: "Workflow" });
+    const nextStep = workflow.getByRole("group", { name: "Next step" }).getByRole("button");
+    const otherActions = workflow.getByRole("group", { name: "Other actions" }).getByRole("button");
+    const status = page.locator("[data-desk-status]").first();
+    async function move(button: string, expected: string) {
+      await workflow.getByRole("button", { name: button, exact: true }).click();
+      await expect(status).toHaveText(expected);
+    }
+
+    await expect(status).toHaveText("Open");
+    await expect(nextStep).toHaveText(["In Progress"]);
+    await expect(otherActions).toHaveText(["Escalated to Team Lead", "Waiting for Customer", "Cancel"]);
+    await move("In Progress", "In Progress");
+    await move("AI Review", "AI Review");
+    await move("Human QA", "Human QA");
+    await expect(nextStep).toHaveText(["Completed", "Changes Required"]);
+    await expect(otherActions).toHaveText(["Escalated to Team Lead", "Waiting for Customer", "Cancel"]);
+    await move("Changes Required", "Changes Required");
+    await move("In Progress", "In Progress");
+    await move("AI Review", "AI Review");
+    await move("Human QA", "Human QA");
+    await move("Completed", "Completed");
+    await expect(workflow.getByRole("button")).toHaveText(["Reopen"]);
+    await move("Reopen", "In Progress");
+    await move("Escalated to Team Lead", "Escalated to Team Lead");
+    await expect(nextStep).toHaveText(["In Progress", "AI Review", "Human QA"]);
+    await move("Waiting for Customer", "Waiting for Customer");
+    await move("Customer Responded", "Customer Responded");
+    await move("Cancel", "Cancelled");
+    await expect(workflow.getByRole("button")).toHaveText(["Reopen"]);
+    await move("Reopen", "Open");
+
+    await page.goto("/desk");
+    const filter = page.getByRole("combobox", { name: "Status" });
+    await expect(filter.locator("option")).toHaveText([
+      "All statuses",
+      "Open",
+      "In Progress",
+      "AI Review",
+      "Human QA",
+      "Changes Required",
+      "Completed",
+      "Escalated to Team Lead",
+      "Waiting for Customer",
+      "Customer Responded",
+      "Cancelled",
+    ]);
+    await filter.selectOption("HUMAN_QA");
+    await expect(page.getByRole("heading", { name: "No tickets match these filters" })).toBeVisible();
+    await filter.selectOption("OPEN");
+    await expect(page.getByRole("link", { name: "Checkout button does nothing" })).toBeVisible();
   } finally {
     await context.close();
     await prisma.deskTicketAttachment.deleteMany();

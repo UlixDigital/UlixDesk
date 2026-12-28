@@ -35,6 +35,20 @@ async function patchTicket(ticketId: string, body: Record<string, unknown>) {
   return { ok: response.ok, error: payload.error as string | undefined };
 }
 
+// Workflow buttons carry no `transition` utility, so a theme change repaints them at once.
+const workflowPrimaryBase =
+  "inline-flex items-center justify-center rounded-lg px-5 py-2.5 text-sm font-semibold text-white shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60";
+const workflowSecondary =
+  "inline-flex items-center justify-center rounded-lg bg-surface px-3 py-1.5 text-sm font-medium text-ink ring-1 ring-slate-300 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60";
+
+function workflowButtonClass({ to, emphasis }: DeskTransition) {
+  if (to === "CANCELLED") return ui.quietDangerButton;
+  if (emphasis === "secondary") return workflowSecondary;
+  if (to === "COMPLETED") return `${workflowPrimaryBase} bg-green-700 hover:bg-green-800`;
+  if (to === "CHANGES_REQUIRED") return `${workflowPrimaryBase} bg-orange-700 hover:bg-orange-800`;
+  return `${workflowPrimaryBase} bg-primary-700 hover:bg-accent dark:hover:bg-primary-600`;
+}
+
 export function DeskWorkflowButtons({
   ticketId,
   transitions,
@@ -46,37 +60,55 @@ export function DeskWorkflowButtons({
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
+  async function move(to: DeskTicketStatus) {
+    setPending(true);
+    setError("");
+    const result = await patchTicket(ticketId, { status: to });
+    setPending(false);
+    if (!result.ok) setError(result.error ?? "Could not update the ticket.");
+    // Refresh on failure too: someone else may have moved the ticket.
+    router.refresh();
+  }
+
+  const groups = [
+    { label: deskCopy.primaryActions, items: transitions.filter((item) => item.emphasis === "primary") },
+    { label: deskCopy.secondaryActions, items: transitions.filter((item) => item.emphasis === "secondary") },
+  ].filter((group) => group.items.length);
+
   return (
-    <div>
+    <section aria-label={deskCopy.workflowHeading} className="rounded-xl border border-slate-200 bg-surface p-4">
       {error ? (
         <p role="alert" className="mb-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">
           {error}
         </p>
       ) : null}
-      <div className="flex flex-wrap gap-2">
-        {transitions.map((transition) => (
-          <button
-            key={transition.to}
-            type="button"
-            className={transition.to === "CANCELLED" ? ui.quietDangerButton : ui.primaryButton}
-            disabled={pending}
-            onClick={async () => {
-              setPending(true);
-              setError("");
-              const result = await patchTicket(ticketId, { status: transition.to });
-              setPending(false);
-              if (!result.ok) {
-                setError(result.error ?? "Could not update the ticket.");
-                return;
-              }
-              router.refresh();
-            }}
+      <div className="flex flex-wrap items-stretch gap-x-6 gap-y-4">
+        {groups.map((group, index) => (
+          <div
+            key={group.label}
+            role="group"
+            aria-label={group.label}
+            className={index ? "sm:border-l sm:border-slate-200 sm:pl-6" : undefined}
           >
-            {transition.label}
-          </button>
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{group.label}</p>
+            <div className="mt-2 flex min-h-10 flex-wrap items-center gap-2">
+              {group.items.map((transition) => (
+                <button
+                  key={transition.to}
+                  type="button"
+                  data-emphasis={transition.emphasis}
+                  className={workflowButtonClass(transition)}
+                  disabled={pending}
+                  onClick={() => move(transition.to)}
+                >
+                  {transition.label}
+                </button>
+              ))}
+            </div>
+          </div>
         ))}
       </div>
-    </div>
+    </section>
   );
 }
 

@@ -24,6 +24,8 @@ describe("support host routing", () => {
     expect(rewriteSupportPath("/invite/abc")).toBe("/portal/invite/abc");
     expect(rewriteSupportPath("/new")).toBe("/portal/new");
     expect(rewriteSupportPath("/tickets/t1")).toBe("/portal/tickets/t1");
+    expect(rewriteSupportPath("/tickets")).toBe("/portal");
+    expect(rewriteSupportPath("/tickets/")).toBe("/portal");
     expect(rewriteSupportPath("/portal")).toBeNull();
   });
 
@@ -44,6 +46,18 @@ describe("support host routing", () => {
       type: "allow",
     });
   });
+
+  it.each(["support.ulixdigital.com", "staging.support.ulixdigital.com"])(
+    "sends bare /tickets on %s to the portal, not staff sign-in",
+    async (host) => {
+      for (const pathname of ["/tickets", "/tickets/"]) {
+        const response = await middleware(new NextRequest(`http://${host}${pathname}`, { headers: { host } }));
+        expect(response.headers.get("location")).toBeNull();
+        const target = new URL(response.headers.get("x-middleware-rewrite") ?? "http://missing");
+        expect(target.pathname.replace(/\/$/, "")).toBe("/portal");
+      }
+    },
+  );
 
   it("rewrites and blocks in middleware on support hosts", async () => {
     const home = await middleware(

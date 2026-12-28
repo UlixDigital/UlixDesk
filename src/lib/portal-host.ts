@@ -26,7 +26,9 @@ export function rewriteSupportPath(pathname: string): string | null {
   if (pathname === "/login") return "/portal/login";
   if (pathname === "/new") return "/portal/new";
   if (pathname === "/invite" || pathname.startsWith("/invite/")) return `/portal${pathname}`;
-  if (pathname === "/tickets" || pathname.startsWith("/tickets/")) return `/portal${pathname}`;
+  // There is no `/portal/tickets` page: the ticket list is the portal home.
+  if (pathname === "/tickets" || pathname === "/tickets/") return "/portal";
+  if (pathname.startsWith("/tickets/")) return `/portal${pathname}`;
   return null;
 }
 

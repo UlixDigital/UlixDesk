@@ -886,22 +886,18 @@ enum DeskTicketCommentAuthorType {
   CUSTOMER
 }
 
-/// Jira Service Management workflow statuses for Desk tickets.
-/// Slice 1 wires a subset of transitions; Slice 2 can add the rest
-/// without changing these stored values.
+/// Desk ticket workflow. Allowed moves live in `src/lib/desk-workflow.ts`.
 enum DeskTicketStatus {
-  WAITING_TO_START
-  TASK_IN_PROGRESS
-  ON_HOLD
-  CHANGES_REQUIRED
-  SUPPORT_NEEDED_FROM_TEAM_LEAD
-  UNDER_REVIEW
-  COMPLETED_BY_DEV_TEAM
+  OPEN
+  IN_PROGRESS
   AI_REVIEW
+  HUMAN_QA
+  CHANGES_REQUIRED
+  COMPLETED
+  ESCALATED_TO_TEAM_LEAD
   WAITING_FOR_CUSTOMER
   CUSTOMER_RESPONDED
   CANCELLED
-  DONE
 }
 
 /// Internal staff support ticket. Display key is DESK-{ticketNumber}.
@@ -915,7 +911,7 @@ model DeskTicket {
   detailsText   String?
   dueDate       DateTime?
   urgency       DeskTicketUrgency?
-  status        DeskTicketStatus   @default(WAITING_TO_START)
+  status        DeskTicketStatus   @default(OPEN)
   assigneeId    String?
   assignee      User?              @relation("DeskTicketAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
   createdById   String?

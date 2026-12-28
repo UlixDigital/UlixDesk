@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { deskHtmlToText, sanitizeDeskHtml } from "@/lib/desk-html";
 import { findDeskTicket } from "@/lib/desk";
+import { DESK_TERMINAL_STATUSES } from "@/lib/desk-workflow";
 
 export const DESK_COMMENT_MAX = 20_000;
 
@@ -100,10 +101,12 @@ export async function addCustomerDeskComment(ticketId: string, customerId: strin
     });
     await tx.deskTicket.update({
       where: { id: ticket.id },
-      data: {
-        updatedAt: new Date(),
-        ...(ticket.status === "WAITING_FOR_CUSTOMER" ? { status: "CUSTOMER_RESPONDED" } : {}),
-      },
+      data: { updatedAt: new Date() },
+    });
+    // Filtered in the write itself, so a ticket closed a moment ago stays closed.
+    await tx.deskTicket.updateMany({
+      where: { id: ticket.id, status: { notIn: [...DESK_TERMINAL_STATUSES] } },
+      data: { status: "CUSTOMER_RESPONDED" },
     });
     return created;
   });

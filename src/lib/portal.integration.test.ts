@@ -16,6 +16,7 @@ import { POST as customerComment } from "@/app/api/portal/tickets/[id]/comments/
 import { POST as uploadPortalAttachment } from "@/app/api/portal/tickets/[id]/attachments/route";
 import { GET as downloadPortalAttachment } from "@/app/api/portal/tickets/[id]/attachments/[attachmentId]/route";
 import { prisma } from "@/lib/db";
+import { DESK_TICKET_STATUSES } from "@/lib/desk-workflow";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { hashPortalToken, PORTAL_SESSION_COOKIE } from "@/lib/portal-session";
 import { resetTestDatabase } from "@/lib/reset-test-db";
@@ -293,6 +294,37 @@ describe("portal invite lifecycle and isolation", () => {
       { params: Promise.resolve({ id: staffTicket.id }) },
     );
     expect(customerOnInternal.status).toBe(404);
+  });
+
+  it("marks every open ticket Customer Responded on a customer comment, and leaves closed ones", async () => {
+    const staff = await signInAs("member", "responded-staff@ulix.test");
+    const customer = await inviteAndAccept(staff.cookie, "r@example.com", "Customer R");
+
+    for (const status of DESK_TICKET_STATUSES) {
+      const created = await createPortalTicket(
+        new Request("http://127.0.0.1:3000/api/portal/tickets", {
+          method: "POST",
+          headers: headers(customer.cookie, true, PORTAL_SESSION_COOKIE),
+          body: JSON.stringify({ summary: `Reply while ${status}` }),
+        }),
+      );
+      const ticket = (await created.json()).ticket;
+      expect((await prisma.deskTicket.findUniqueOrThrow({ where: { id: ticket.id } })).status).toBe("OPEN");
+      await prisma.deskTicket.update({ where: { id: ticket.id }, data: { status } });
+
+      const reply = await customerComment(
+        new Request(`http://127.0.0.1:3000/api/portal/tickets/${ticket.id}/comments`, {
+          method: "POST",
+          headers: headers(customer.cookie, true, PORTAL_SESSION_COOKIE),
+          body: JSON.stringify({ body: "Any update?" }),
+        }),
+        { params: Promise.resolve({ id: ticket.id }) },
+      );
+      expect(reply.status).toBe(201);
+      const closed = status === "COMPLETED" || status === "CANCELLED";
+      const after = await prisma.deskTicket.findUniqueOrThrow({ where: { id: ticket.id } });
+      expect(after.status, status).toBe(closed ? status : "CUSTOMER_RESPONDED");
+    }
   });
 
   it("supports two-way comments, XSS sanitization, and waiting-for-customer replies", async () => {

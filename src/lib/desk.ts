@@ -1,7 +1,8 @@
-import type { DeskTicketStatus as PrismaDeskTicketStatus, Prisma } from "@prisma/client";
+import { Prisma, type DeskTicketStatus as PrismaDeskTicketStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { deskHtmlToText, sanitizeDeskHtml } from "@/lib/desk-html";
 import {
+  DESK_TERMINAL_STATUSES,
   canTransitionDeskTicket,
   deskTicketKey,
   isDeskTicketStatus,
@@ -172,7 +173,7 @@ export async function createDeskTicket(actor: DeskActor, input: DeskFieldInput) 
       assigneeId: assignee.assigneeId,
       createdById: actor.id,
       source: "INTERNAL",
-      status: "WAITING_TO_START",
+      status: "OPEN",
     },
   });
   return { ok: true as const, ticket };
@@ -219,11 +220,24 @@ export async function updateDeskTicket(
     }
   }
 
-  const ticket = await prisma.deskTicket.update({
-    where: { id: existing.id },
-    data,
-  });
-  return { ok: true as const, ticket };
+  try {
+    const ticket = await prisma.deskTicket.update({
+      // The transition was checked against `existing.status`, so only write if it still holds.
+      // Otherwise Completed and Changes Required sent together would both succeed.
+      where: { id: existing.id, ...(data.status ? { status: existing.status } : {}) },
+      data,
+    });
+    return { ok: true as const, ticket };
+  } catch (error) {
+    if (data.status && error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+      return {
+        ok: false as const,
+        error: "This ticket's status just changed. Refresh and try again.",
+        status: 409 as const,
+      };
+    }
+    throw error;
+  }
 }
 
 export async function addDeskAttachments(
@@ -281,7 +295,7 @@ export async function deskTicketCounts() {
   const [total, open] = await Promise.all([
     prisma.deskTicket.count(),
     prisma.deskTicket.count({
-      where: { status: { notIn: ["DONE", "CANCELLED"] } },
+      where: { status: { notIn: [...DESK_TERMINAL_STATUSES] } },
     }),
   ]);
   return { total, open };
