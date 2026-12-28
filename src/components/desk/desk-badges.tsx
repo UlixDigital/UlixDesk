@@ -4,7 +4,10 @@ import { cn } from "@/lib/cn";
 export function DeskStatusBadge({ status }: { status: DeskTicketStatus }) {
   const meta = deskStatusMeta[status];
   return (
-    <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium", meta.badgeClass)}>
+    <span
+      data-desk-status={status}
+      className={cn("inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium", meta.badgeClass)}
+    >
       {meta.label}
     </span>
   );

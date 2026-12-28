@@ -6,43 +6,66 @@ import {
   deskStatusMeta,
   deskTicketKey,
   parseDeskTicketKey,
+  type DeskTicketStatus,
 } from "@/lib/desk-workflow";
 
+const ALLOWED: Record<DeskTicketStatus, DeskTicketStatus[]> = {
+  OPEN: ["IN_PROGRESS", "WAITING_FOR_CUSTOMER", "ESCALATED_TO_TEAM_LEAD", "CANCELLED"],
+  IN_PROGRESS: ["AI_REVIEW", "WAITING_FOR_CUSTOMER", "ESCALATED_TO_TEAM_LEAD", "CANCELLED"],
+  AI_REVIEW: ["HUMAN_QA", "CHANGES_REQUIRED", "WAITING_FOR_CUSTOMER", "ESCALATED_TO_TEAM_LEAD", "CANCELLED"],
+  HUMAN_QA: ["COMPLETED", "CHANGES_REQUIRED", "WAITING_FOR_CUSTOMER", "ESCALATED_TO_TEAM_LEAD", "CANCELLED"],
+  CHANGES_REQUIRED: ["IN_PROGRESS", "WAITING_FOR_CUSTOMER", "ESCALATED_TO_TEAM_LEAD", "CANCELLED"],
+  COMPLETED: ["IN_PROGRESS"],
+  ESCALATED_TO_TEAM_LEAD: ["IN_PROGRESS", "AI_REVIEW", "HUMAN_QA", "WAITING_FOR_CUSTOMER", "CANCELLED"],
+  WAITING_FOR_CUSTOMER: ["IN_PROGRESS", "CUSTOMER_RESPONDED", "ESCALATED_TO_TEAM_LEAD", "CANCELLED"],
+  CUSTOMER_RESPONDED: [
+    "IN_PROGRESS",
+    "AI_REVIEW",
+    "HUMAN_QA",
+    "WAITING_FOR_CUSTOMER",
+    "ESCALATED_TO_TEAM_LEAD",
+    "CANCELLED",
+  ],
+  CANCELLED: ["OPEN"],
+};
+
 describe("desk workflow", () => {
-  it("defines metadata for all 12 statuses", () => {
-    expect(DESK_TICKET_STATUSES).toHaveLength(12);
+  it("has exactly the ten statuses with their labels", () => {
+    expect(DESK_TICKET_STATUSES.map((status) => [status, deskStatusMeta[status].label])).toEqual([
+      ["OPEN", "Open"],
+      ["IN_PROGRESS", "In Progress"],
+      ["AI_REVIEW", "AI Review"],
+      ["HUMAN_QA", "Human QA"],
+      ["CHANGES_REQUIRED", "Changes Required"],
+      ["COMPLETED", "Completed"],
+      ["ESCALATED_TO_TEAM_LEAD", "Escalated to Team Lead"],
+      ["WAITING_FOR_CUSTOMER", "Waiting for Customer"],
+      ["CUSTOMER_RESPONDED", "Customer Responded"],
+      ["CANCELLED", "Cancelled"],
+    ]);
     for (const status of DESK_TICKET_STATUSES) {
-      expect(deskStatusMeta[status].label.length).toBeGreaterThan(0);
-      expect(deskStatusMeta[status].badgeClass.length).toBeGreaterThan(0);
+      expect(deskStatusMeta[status].badgeClass).toContain("dark:");
     }
-    expect(deskStatusMeta.DONE.label).toBe("Done");
   });
 
-  it("allows the Slice 1 transitions", () => {
-    expect(canTransitionDeskTicket("WAITING_TO_START", "TASK_IN_PROGRESS")).toBe(true);
-    expect(canTransitionDeskTicket("TASK_IN_PROGRESS", "COMPLETED_BY_DEV_TEAM")).toBe(true);
-    expect(canTransitionDeskTicket("COMPLETED_BY_DEV_TEAM", "DONE")).toBe(true);
-    expect(canTransitionDeskTicket("DONE", "TASK_IN_PROGRESS")).toBe(true);
-    expect(canTransitionDeskTicket("WAITING_TO_START", "ON_HOLD")).toBe(true);
-    expect(canTransitionDeskTicket("ON_HOLD", "TASK_IN_PROGRESS")).toBe(true);
-    expect(canTransitionDeskTicket("TASK_IN_PROGRESS", "CHANGES_REQUIRED")).toBe(true);
-    expect(canTransitionDeskTicket("CHANGES_REQUIRED", "TASK_IN_PROGRESS")).toBe(true);
-    expect(canTransitionDeskTicket("WAITING_TO_START", "CANCELLED")).toBe(true);
-    expect(canTransitionDeskTicket("CANCELLED", "WAITING_TO_START")).toBe(true);
-    expect(canTransitionDeskTicket("TASK_IN_PROGRESS", "WAITING_FOR_CUSTOMER")).toBe(true);
-    expect(canTransitionDeskTicket("WAITING_FOR_CUSTOMER", "TASK_IN_PROGRESS")).toBe(true);
-    expect(canTransitionDeskTicket("CUSTOMER_RESPONDED", "WAITING_FOR_CUSTOMER")).toBe(true);
-    expect(allowedDeskTransitions("COMPLETED_BY_DEV_TEAM").map((item) => item.label)).toContain(
-      "Completed & Closed",
-    );
+  it.each(DESK_TICKET_STATUSES)("allows exactly the listed moves from %s", (from) => {
+    for (const to of DESK_TICKET_STATUSES) {
+      expect(canTransitionDeskTicket(from, to), `${from} -> ${to}`).toBe(ALLOWED[from].includes(to));
+    }
   });
 
-  it("rejects invalid transitions and leaves unused Slice 2 statuses unwired", () => {
-    expect(canTransitionDeskTicket("WAITING_TO_START", "DONE")).toBe(false);
-    expect(canTransitionDeskTicket("DONE", "CANCELLED")).toBe(false);
-    expect(canTransitionDeskTicket("AI_REVIEW", "DONE")).toBe(false);
-    expect(allowedDeskTransitions("UNDER_REVIEW")).toEqual([]);
-    expect(allowedDeskTransitions("WAITING_FOR_CUSTOMER").map((item) => item.label)).toContain("Resume Task");
+  it("marks Completed and Changes Required as the next steps from Human QA", () => {
+    const labels = (emphasis: "primary" | "secondary") =>
+      allowedDeskTransitions("HUMAN_QA")
+        .filter((item) => item.emphasis === emphasis)
+        .map((item) => item.label);
+    expect(labels("primary")).toEqual(["Completed", "Changes Required"]);
+    expect(labels("secondary")).toEqual(["Escalated to Team Lead", "Waiting for Customer", "Cancel"]);
+  });
+
+  it("labels the two reopen moves", () => {
+    expect(allowedDeskTransitions("COMPLETED")).toEqual([{ to: "IN_PROGRESS", label: "Reopen", emphasis: "primary" }]);
+    expect(allowedDeskTransitions("CANCELLED")).toEqual([{ to: "OPEN", label: "Reopen", emphasis: "primary" }]);
   });
 
   it("parses DESK keys", () => {

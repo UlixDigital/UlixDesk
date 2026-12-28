@@ -1,21 +1,22 @@
-/** Desk ticket workflow metadata and Slice 1 transitions. */
+/** Desk ticket workflow metadata and allowed status transitions. */
 
 export const DESK_TICKET_STATUSES = [
-  "WAITING_TO_START",
-  "TASK_IN_PROGRESS",
-  "ON_HOLD",
-  "CHANGES_REQUIRED",
-  "SUPPORT_NEEDED_FROM_TEAM_LEAD",
-  "UNDER_REVIEW",
-  "COMPLETED_BY_DEV_TEAM",
+  "OPEN",
+  "IN_PROGRESS",
   "AI_REVIEW",
+  "HUMAN_QA",
+  "CHANGES_REQUIRED",
+  "COMPLETED",
+  "ESCALATED_TO_TEAM_LEAD",
   "WAITING_FOR_CUSTOMER",
   "CUSTOMER_RESPONDED",
   "CANCELLED",
-  "DONE",
 ] as const;
 
 export type DeskTicketStatus = (typeof DESK_TICKET_STATUSES)[number];
+
+/** Closed tickets. A customer comment does not move them. */
+export const DESK_TERMINAL_STATUSES = ["COMPLETED", "CANCELLED"] as const satisfies readonly DeskTicketStatus[];
 
 export const DESK_TICKET_URGENCIES = ["CRITICAL", "HIGH", "MEDIUM", "LOW"] as const;
 export type DeskTicketUrgency = (typeof DESK_TICKET_URGENCIES)[number];
@@ -23,104 +24,69 @@ export type DeskTicketUrgency = (typeof DESK_TICKET_URGENCIES)[number];
 export const DESK_TICKET_SOURCES = ["INTERNAL", "PORTAL"] as const;
 export type DeskTicketSource = (typeof DESK_TICKET_SOURCES)[number];
 
-export type DeskStatusCategory = "todo" | "in_progress" | "waiting" | "done" | "cancelled";
-
 export type DeskStatusMeta = {
-  status: DeskTicketStatus;
   label: string;
-  category: DeskStatusCategory;
   badgeClass: string;
 };
 
 export type DeskTransition = {
   to: DeskTicketStatus;
   label: string;
+  /** Primary moves are the next steps of the basic workflow. */
+  emphasis: "primary" | "secondary";
 };
 
+// Badges use palettes that `tokens.css` does not remap, so each theme picks its own shade.
 export const deskStatusMeta: Record<DeskTicketStatus, DeskStatusMeta> = {
-  WAITING_TO_START: {
-    status: "WAITING_TO_START",
-    label: "Waiting to Start",
-    category: "todo",
+  OPEN: {
+    label: "Open",
     badgeClass:
-      "bg-slate-100 text-slate-700 ring-1 ring-slate-200 dark:bg-slate-100 dark:text-slate-700 dark:ring-slate-300",
+      "bg-gray-100 text-gray-800 ring-1 ring-gray-300 dark:bg-gray-400/15 dark:text-gray-100 dark:ring-gray-400/40",
   },
-  TASK_IN_PROGRESS: {
-    status: "TASK_IN_PROGRESS",
-    label: "Task in Progress",
-    category: "in_progress",
+  IN_PROGRESS: {
+    label: "In Progress",
     badgeClass:
-      "bg-primary-50 text-primary-800 ring-1 ring-primary-200 dark:bg-primary-50 dark:text-sky-200 dark:ring-primary-200",
-  },
-  ON_HOLD: {
-    status: "ON_HOLD",
-    label: "On Hold",
-    category: "waiting",
-    badgeClass:
-      "bg-amber-50 text-amber-900 ring-1 ring-amber-200 dark:bg-amber-50 dark:text-amber-300 dark:ring-amber-200",
-  },
-  CHANGES_REQUIRED: {
-    status: "CHANGES_REQUIRED",
-    label: "Changes Required",
-    category: "in_progress",
-    badgeClass:
-      "bg-amber-50 text-amber-900 ring-1 ring-amber-200 dark:bg-amber-50 dark:text-amber-300 dark:ring-amber-200",
-  },
-  SUPPORT_NEEDED_FROM_TEAM_LEAD: {
-    status: "SUPPORT_NEEDED_FROM_TEAM_LEAD",
-    label: "Support Needed from Team Lead",
-    category: "waiting",
-    badgeClass:
-      "bg-amber-50 text-amber-900 ring-1 ring-amber-200 dark:bg-amber-50 dark:text-amber-300 dark:ring-amber-200",
-  },
-  UNDER_REVIEW: {
-    status: "UNDER_REVIEW",
-    label: "Under Review",
-    category: "in_progress",
-    badgeClass:
-      "bg-primary-50 text-primary-800 ring-1 ring-primary-200 dark:bg-primary-50 dark:text-sky-200 dark:ring-primary-200",
-  },
-  COMPLETED_BY_DEV_TEAM: {
-    status: "COMPLETED_BY_DEV_TEAM",
-    label: "Completed by Dev Team",
-    category: "in_progress",
-    badgeClass:
-      "bg-teal-50 text-teal-900 ring-1 ring-teal-200 dark:bg-teal-50 dark:text-teal-200 dark:ring-teal-200",
+      "bg-blue-50 text-blue-800 ring-1 ring-blue-300 dark:bg-blue-500/20 dark:text-blue-200 dark:ring-blue-400/40",
   },
   AI_REVIEW: {
-    status: "AI_REVIEW",
     label: "AI Review",
-    category: "in_progress",
     badgeClass:
-      "bg-primary-50 text-primary-800 ring-1 ring-primary-200 dark:bg-primary-50 dark:text-sky-200 dark:ring-primary-200",
+      "bg-violet-50 text-violet-800 ring-1 ring-violet-300 dark:bg-violet-500/20 dark:text-violet-200 dark:ring-violet-400/40",
+  },
+  HUMAN_QA: {
+    label: "Human QA",
+    badgeClass:
+      "bg-cyan-50 text-cyan-900 ring-1 ring-cyan-300 dark:bg-cyan-500/15 dark:text-cyan-200 dark:ring-cyan-400/40",
+  },
+  CHANGES_REQUIRED: {
+    label: "Changes Required",
+    badgeClass:
+      "bg-orange-50 text-orange-900 ring-1 ring-orange-300 dark:bg-orange-500/15 dark:text-orange-200 dark:ring-orange-400/40",
+  },
+  COMPLETED: {
+    label: "Completed",
+    badgeClass:
+      "bg-green-50 text-green-800 ring-1 ring-green-300 dark:bg-green-500/15 dark:text-green-200 dark:ring-green-400/40",
+  },
+  ESCALATED_TO_TEAM_LEAD: {
+    label: "Escalated to Team Lead",
+    badgeClass:
+      "bg-red-50 text-red-800 ring-1 ring-red-300 dark:bg-red-500/20 dark:text-red-200 dark:ring-red-400/40",
   },
   WAITING_FOR_CUSTOMER: {
-    status: "WAITING_FOR_CUSTOMER",
     label: "Waiting for Customer",
-    category: "waiting",
     badgeClass:
-      "bg-amber-50 text-amber-900 ring-1 ring-amber-200 dark:bg-amber-50 dark:text-amber-300 dark:ring-amber-200",
+      "bg-yellow-50 text-yellow-900 ring-1 ring-yellow-400 dark:bg-yellow-500/15 dark:text-yellow-200 dark:ring-yellow-400/40",
   },
   CUSTOMER_RESPONDED: {
-    status: "CUSTOMER_RESPONDED",
     label: "Customer Responded",
-    category: "in_progress",
     badgeClass:
-      "bg-primary-50 text-primary-800 ring-1 ring-primary-200 dark:bg-primary-50 dark:text-sky-200 dark:ring-primary-200",
+      "bg-fuchsia-50 text-fuchsia-800 ring-1 ring-fuchsia-300 dark:bg-fuchsia-500/20 dark:text-fuchsia-200 dark:ring-fuchsia-400/40",
   },
   CANCELLED: {
-    status: "CANCELLED",
     label: "Cancelled",
-    category: "cancelled",
     badgeClass:
-      "bg-rose-50 text-rose-800 ring-1 ring-rose-200 dark:bg-rose-50 dark:text-rose-400 dark:ring-rose-200",
-  },
-  DONE: {
-    status: "DONE",
-    label: "Done",
-    category: "done",
-    badgeClass:
-      "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200 dark:bg-emerald-50 dark:text-emerald-300 dark:ring-emerald-200",
+      "bg-stone-100 text-stone-600 line-through ring-1 ring-stone-300 dark:bg-stone-500/15 dark:text-stone-300 dark:ring-stone-400/40",
   },
 };
 
@@ -150,55 +116,42 @@ export const deskUrgencyMeta: Record<
   },
 };
 
-/**
- * Slice 1 wired transitions. Empty arrays keep Slice 2 statuses in the map
- * so later work can add edges without restructuring callers.
- */
+function primary(to: DeskTicketStatus, label = deskStatusMeta[to].label): DeskTransition {
+  return { to, label, emphasis: "primary" };
+}
+
+function secondary(to: DeskTicketStatus, label = deskStatusMeta[to].label): DeskTransition {
+  return { to, label, emphasis: "secondary" };
+}
+
+const escalate = secondary("ESCALATED_TO_TEAM_LEAD");
+const waitForCustomer = secondary("WAITING_FOR_CUSTOMER");
+const cancel = secondary("CANCELLED", "Cancel");
+
 export const deskTransitions: Record<DeskTicketStatus, readonly DeskTransition[]> = {
-  WAITING_TO_START: [
-    { to: "TASK_IN_PROGRESS", label: "Start Task" },
-    { to: "ON_HOLD", label: "Put on Hold" },
-    { to: "WAITING_FOR_CUSTOMER", label: "Waiting for Customer" },
-    { to: "CANCELLED", label: "Cancel" },
+  OPEN: [primary("IN_PROGRESS"), escalate, waitForCustomer, cancel],
+  IN_PROGRESS: [primary("AI_REVIEW"), escalate, waitForCustomer, cancel],
+  AI_REVIEW: [primary("HUMAN_QA"), primary("CHANGES_REQUIRED"), escalate, waitForCustomer, cancel],
+  HUMAN_QA: [primary("COMPLETED"), primary("CHANGES_REQUIRED"), escalate, waitForCustomer, cancel],
+  CHANGES_REQUIRED: [primary("IN_PROGRESS"), escalate, waitForCustomer, cancel],
+  COMPLETED: [primary("IN_PROGRESS", "Reopen")],
+  ESCALATED_TO_TEAM_LEAD: [
+    primary("IN_PROGRESS"),
+    primary("AI_REVIEW"),
+    primary("HUMAN_QA"),
+    waitForCustomer,
+    cancel,
   ],
-  TASK_IN_PROGRESS: [
-    { to: "COMPLETED_BY_DEV_TEAM", label: "Completed by Dev Team" },
-    { to: "ON_HOLD", label: "Put on Hold" },
-    { to: "CHANGES_REQUIRED", label: "Changes Required" },
-    { to: "WAITING_FOR_CUSTOMER", label: "Waiting for Customer" },
-    { to: "CANCELLED", label: "Cancel" },
-  ],
-  ON_HOLD: [
-    { to: "WAITING_TO_START", label: "Move to Waiting to Start" },
-    { to: "TASK_IN_PROGRESS", label: "Resume Task" },
-    { to: "WAITING_FOR_CUSTOMER", label: "Waiting for Customer" },
-    { to: "CANCELLED", label: "Cancel" },
-  ],
-  CHANGES_REQUIRED: [
-    { to: "TASK_IN_PROGRESS", label: "Resume Task" },
-    { to: "ON_HOLD", label: "Put on Hold" },
-    { to: "WAITING_FOR_CUSTOMER", label: "Waiting for Customer" },
-    { to: "CANCELLED", label: "Cancel" },
-  ],
-  COMPLETED_BY_DEV_TEAM: [
-    { to: "DONE", label: "Completed & Closed" },
-    { to: "CHANGES_REQUIRED", label: "Changes Required" },
-    { to: "TASK_IN_PROGRESS", label: "Reopen Task" },
-  ],
-  DONE: [{ to: "TASK_IN_PROGRESS", label: "Reopen Task" }],
-  CANCELLED: [{ to: "WAITING_TO_START", label: "Reopen Ticket" }],
-  SUPPORT_NEEDED_FROM_TEAM_LEAD: [],
-  UNDER_REVIEW: [],
-  AI_REVIEW: [],
-  WAITING_FOR_CUSTOMER: [
-    { to: "TASK_IN_PROGRESS", label: "Resume Task" },
-    { to: "CANCELLED", label: "Cancel" },
-  ],
+  WAITING_FOR_CUSTOMER: [primary("IN_PROGRESS"), secondary("CUSTOMER_RESPONDED"), escalate, cancel],
   CUSTOMER_RESPONDED: [
-    { to: "TASK_IN_PROGRESS", label: "Resume Task" },
-    { to: "WAITING_FOR_CUSTOMER", label: "Waiting for Customer" },
-    { to: "CANCELLED", label: "Cancel" },
+    primary("IN_PROGRESS"),
+    primary("AI_REVIEW"),
+    primary("HUMAN_QA"),
+    escalate,
+    waitForCustomer,
+    cancel,
   ],
+  CANCELLED: [primary("OPEN", "Reopen")],
 };
 
 export function isDeskTicketStatus(value: string): value is DeskTicketStatus {

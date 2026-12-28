@@ -72,43 +72,43 @@ export default async function DeskPage({
           <table className="min-w-full text-left text-sm">
             <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
               <tr>
-                <th className="px-4 py-3 font-semibold">Key</th>
-                <th className="px-4 py-3 font-semibold">Summary</th>
-                <th className="px-4 py-3 font-semibold">Status</th>
-                <th className="px-4 py-3 font-semibold">Urgency</th>
-                <th className="px-4 py-3 font-semibold">Reporter</th>
-                <th className="px-4 py-3 font-semibold">Assignee</th>
-                <th className="px-4 py-3 font-semibold">Due</th>
-                <th className="px-4 py-3 font-semibold">Files</th>
-                <th className="px-4 py-3 font-semibold">Updated</th>
+                <th className="px-3 py-3 font-semibold">Key</th>
+                <th className="min-w-44 px-3 py-3 font-semibold">Summary</th>
+                <th className="px-3 py-3 font-semibold">Status</th>
+                <th className="px-3 py-3 font-semibold">Urgency</th>
+                <th className="px-3 py-3 font-semibold">Reporter</th>
+                <th className="px-3 py-3 font-semibold">Assignee</th>
+                <th className="px-3 py-3 font-semibold">Due</th>
+                <th className="px-3 py-3 font-semibold">Files</th>
+                <th className="px-3 py-3 font-semibold">Updated</th>
               </tr>
             </thead>
             <tbody>
               {tickets.map((ticket) => (
                 <tr key={ticket.id} className="border-b border-slate-200 last:border-0 hover:bg-primary-50/60">
-                  <td className="whitespace-nowrap px-4 py-3 font-medium text-accent">
+                  <td className="whitespace-nowrap px-3 py-3 font-medium text-accent">
                     <Link href={`/desk/${ticket.id}`} className="hover:underline">
                       {ticket.key}
                     </Link>
                   </td>
-                  <td className="px-4 py-3 text-ink">
+                  <td className="px-3 py-3 text-ink">
                     <Link href={`/desk/${ticket.id}`} className="hover:underline">
                       {ticket.summary}
                     </Link>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-3">
                     <DeskStatusBadge status={ticket.status} />
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-3">
                     <DeskUrgencyBadge urgency={ticket.urgency} />
                   </td>
-                  <td className="px-4 py-3 text-slate-600">{ticket.reporterEmail}</td>
-                  <td className="px-4 py-3 text-slate-600">{ticket.assignee?.name ?? deskCopy.unassigned}</td>
-                  <td className="px-4 py-3 text-slate-600">
+                  <td className="px-3 py-3 text-slate-600">{ticket.reporterEmail}</td>
+                  <td className="px-3 py-3 text-slate-600">{ticket.assignee?.name ?? deskCopy.unassigned}</td>
+                  <td className="px-3 py-3 text-slate-600">
                     <LocalDateTime iso={ticket.dueDate} dateOnly />
                   </td>
-                  <td className="px-4 py-3 text-slate-600">{ticket.attachmentCount}</td>
-                  <td className="px-4 py-3 text-slate-600">
+                  <td className="px-3 py-3 text-slate-600">{ticket.attachmentCount}</td>
+                  <td className="px-3 py-3 text-slate-600">
                     <LocalDateTime iso={ticket.updatedAt} />
                   </td>
                 </tr>

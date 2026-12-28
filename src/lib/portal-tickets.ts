@@ -97,7 +97,7 @@ export async function createPortalTicket(customer: PortalCustomer, input: DeskFi
       urgency: parsed.fields.urgency,
       source: "PORTAL",
       customerId: customer.id,
-      status: "WAITING_TO_START",
+      status: "OPEN",
     },
   });
   return { ok: true as const, ticket };
