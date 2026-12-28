@@ -9,16 +9,18 @@ import {
 } from "@/lib/planner-panes";
 import {
   validateCardTitle,
-  validateShortDescription,
+  validateDescription,
 } from "@/lib/planner-validation";
 
-describe("planner short description cap", () => {
-  it("accepts 100 characters and rejects 101", () => {
-    expect(validateShortDescription("a".repeat(100))).toEqual({
+describe("planner description cap", () => {
+  it("accepts a long multi-paragraph body up to 50,000 characters", () => {
+    const email = Array.from({ length: 300 }, (_, index) => `word${index}`).join(" ");
+    expect(validateDescription(`${email}\r\n\r\nThanks`)).toEqual({
       ok: true,
-      shortDescription: "a".repeat(100),
+      shortDescription: `${email}\n\nThanks`,
     });
-    expect(validateShortDescription("a".repeat(101)).ok).toBe(false);
+    expect(validateDescription("a".repeat(50_000)).ok).toBe(true);
+    expect(validateDescription("a".repeat(50_001)).ok).toBe(false);
   });
 });
 

@@ -41,7 +41,7 @@ test("planner cards can be marked complete and stay complete after reload", asyn
     await expect(doneCard.getByRole("button", { name: "Mark card complete" })).toBeVisible();
 
     await doneCard.getByRole("button", { name: "Mark card complete" }).click();
-    await expect(page.getByTestId("card-edit-modal")).toHaveCount(0);
+    await expect(page.getByTestId("card-detail-modal")).toHaveCount(0);
     await expect(doneCard).toHaveAttribute("data-completed", "true");
     await expect(doneCard.getByRole("button", { name: "Mark card incomplete" })).toHaveAttribute("aria-pressed", "true");
     await expect(doneCard.getByRole("heading", { name: "Finish this" })).toHaveClass(/line-through/);

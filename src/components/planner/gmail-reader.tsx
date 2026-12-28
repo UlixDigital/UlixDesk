@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { plannerListDisplayTitle } from "@/lib/planner";
 import { plannerCopy } from "@/lib/planner-copy";
 import { sanitizeGmailBody } from "@/lib/planner-gmail-html";
+import { plannerListDisplayTitle } from "@/lib/planner-list-title";
 import { selectClass } from "@/components/planner/planner-fields";
 
 type ReaderItem = {

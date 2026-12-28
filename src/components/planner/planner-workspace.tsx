@@ -26,11 +26,13 @@ import {
   updateGmailFilterAction,
 } from "@/app/planner/actions";
 import { InboxIcon, PlannerIcon, SwitchBoardsIcon } from "@/components/icons";
+import { CardDetailModal } from "@/components/planner/card-detail-modal";
 import { GmailReader } from "@/components/planner/gmail-reader";
-import { PlannerHeadlineFields, PlannerShortDescriptionField, fieldClass, selectClass } from "@/components/planner/planner-fields";
-import { plannerListDisplayTitle } from "@/lib/planner";
+import { PlannerHeadlineFields, PlannerDescriptionField, fieldClass, selectClass } from "@/components/planner/planner-fields";
 import { cn } from "@/lib/cn";
+import { clipCardDescriptionPreview } from "@/lib/planner-card-preview";
 import { plannerCopy } from "@/lib/planner-copy";
+import { plannerListDisplayTitle } from "@/lib/planner-list-title";
 import {
   clampPlannerInboxWidth,
   defaultPlannerPanes,
@@ -1104,6 +1106,8 @@ function ListColumn({
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState<CardDraft>(emptyDraft);
   const [editing, setEditing] = useState<PlannerCardRecord | null>(null);
+  const [viewingId, setViewingId] = useState<string | null>(null);
+  const viewing = list.cards.find((card) => card.id === viewingId);
 
   function onDrop(event: DragEvent<HTMLElement>) {
     event.preventDefault();
@@ -1210,13 +1214,7 @@ function ListColumn({
             )}
             data-testid={`planner-card-${card.id}`}
             data-completed={card.completed ? "true" : "false"}
-            onClick={() => {
-              setEditing(card);
-              setDraft({
-                title: card.title,
-                shortDescription: card.shortDescription ?? "",
-              });
-            }}
+            onClick={() => setViewingId(card.id)}
           >
             <CardFace
               title={card.title}
@@ -1276,6 +1274,23 @@ function ListColumn({
           + {plannerCopy.addCard}
         </button>
       )}
+      {viewing ? (
+        <CardDetailModal
+          card={viewing}
+          listTitle={displayTitle}
+          onClose={() => setViewingId(null)}
+          onToggleComplete={() => void onToggleComplete(viewing.id, !viewing.completed)}
+          onEdit={() => {
+            setViewingId(null);
+            setEditing(viewing);
+            setDraft({ title: viewing.title, shortDescription: viewing.shortDescription ?? "" });
+          }}
+          onDelete={async () => {
+            await onRun(() => deleteCardAction(viewing.id));
+            setViewingId(null);
+          }}
+        />
+      ) : null}
       {editing ? (
         <CardEditModal
           title="Edit card"
@@ -1366,8 +1381,14 @@ function CardFace({
           {title}
         </h3>
         {shortDescription ? (
-          <p className={cn("mt-1 text-xs", done ? "text-[var(--planner-muted)]/80" : "text-[var(--planner-muted)]")}>
-            {shortDescription}
+          <p
+            className={cn(
+              "mt-1 line-clamp-4 break-words text-xs [overflow-wrap:anywhere]",
+              done ? "text-[var(--planner-muted)]/80" : "text-[var(--planner-muted)]",
+            )}
+            data-testid="card-preview"
+          >
+            {clipCardDescriptionPreview(shortDescription)}
           </p>
         ) : null}
       </div>
@@ -1405,7 +1426,7 @@ function CardComposer({
           required
         />
       </label>
-      <PlannerShortDescriptionField
+      <PlannerDescriptionField
         value={draft.shortDescription}
         onChange={(shortDescription) => onDraft({ ...draft, shortDescription })}
       />
@@ -1461,7 +1482,7 @@ function CardEditModal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="w-full max-w-lg rounded-2xl border border-[var(--planner-card-border)] bg-[var(--planner-modal)] p-4 text-[var(--planner-text)] shadow-2xl"
+        className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[var(--planner-card-border)] bg-[var(--planner-modal)] p-4 text-[var(--planner-text)] shadow-2xl"
       >
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-lg font-semibold text-[var(--planner-text)]">{title}</h2>
@@ -1485,7 +1506,7 @@ function CardEditModal({
               required
             />
           </label>
-          <PlannerShortDescriptionField
+          <PlannerDescriptionField
             value={draft.shortDescription}
             onChange={(shortDescription) => onDraft({ ...draft, shortDescription })}
           />

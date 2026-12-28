@@ -770,8 +770,9 @@ model PlannerList {
 }
 
 /// A card on a Planner list. Cards store a required title and an optional
-/// short description of at most 100 characters. Legacy `headline` and
-/// `projectId` columns remain nullable and unused.
+/// plain-text description in `shortDescription`, at most 50000 characters.
+/// A card moved from a synced Gmail inbox row keeps `source` and the fields
+/// after it. Legacy `headline` and `projectId` columns remain nullable and unused.
 
 model PlannerCard {
   id               String    @id @default(cuid())
@@ -790,6 +791,11 @@ model PlannerCard {
   completedAt      DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
+  source           String?
+  sender           String?
+  receivedAt       DateTime?
+  externalUrl      String?
+  accountEmail     String?
 
   @@index([listId, position])
   @@index([projectId])

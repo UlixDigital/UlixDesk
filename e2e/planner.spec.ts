@@ -115,7 +115,7 @@ test("boards, inbox, cards, and privacy work across users", async ({ browser }, 
     await expect(renamed.getByLabel("Project or custom headline")).toHaveCount(0);
     await renamed.getByLabel("Title").fill("Ship homepage");
     await renamed.locator("textarea[name=shortDescription]").fill("Visible on the card face");
-    await expect(renamed.getByTestId("short-description-count")).toHaveText("24/100");
+    await expect(renamed.getByTestId("description-count")).toHaveText("24/50000");
     await renamed.getByRole("button", { name: "Add a card" }).click();
     const shipCard = page.getByRole("heading", { name: "Ship homepage" }).locator("xpath=ancestor::article[1]");
     await expect(shipCard).toBeVisible();
@@ -123,6 +123,7 @@ test("boards, inbox, cards, and privacy work across users", async ({ browser }, 
     await shot(page, "planner-board.png");
 
     await page.getByRole("heading", { name: "Ship homepage" }).click();
+    await page.getByTestId("card-detail-modal").getByRole("button", { name: "Edit" }).click();
     await expect(page.getByTestId("card-edit-modal")).toBeVisible();
     await expect(page.getByTestId("card-edit-modal").getByLabel("Headline", { exact: true })).toHaveCount(0);
     await expect(page.getByTestId("card-edit-modal").getByLabel("Project or custom headline")).toHaveCount(0);
@@ -134,6 +135,7 @@ test("boards, inbox, cards, and privacy work across users", async ({ browser }, 
     await expect(page.getByText("Edited on the card face")).toBeVisible();
 
     await page.getByRole("heading", { name: "Ship homepage v2" }).click();
+    await page.getByTestId("card-detail-modal").getByRole("button", { name: "Edit" }).click();
     await page.getByTestId("card-edit-modal").getByLabel("Move to list").selectOption({ label: "Doing" });
     await expect(page.locator("[data-list-title='Doing']").getByRole("heading", { name: "Ship homepage v2" })).toBeVisible();
 

@@ -2,7 +2,7 @@ import {
   PLANNER_BOARD_TITLE_MAX,
   PLANNER_HEADLINE_MAX,
   PLANNER_LIST_TITLE_MAX,
-  PLANNER_SHORT_DESCRIPTION_MAX,
+  PLANNER_DESCRIPTION_MAX,
   PLANNER_TITLE_MAX,
   plannerCopy,
 } from "@/lib/planner-copy";
@@ -43,16 +43,13 @@ export function validateHeadline(raw: string | null | undefined): { ok: true; he
   return { ok: true, headline };
 }
 
-export function validateShortDescription(
+export function validateDescription(
   raw: string | null | undefined,
 ): { ok: true; shortDescription: string | null } | { ok: false; error: string } {
   if (raw == null) return { ok: true, shortDescription: null };
-  const shortDescription = raw.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
-  if (shortDescription.length > PLANNER_SHORT_DESCRIPTION_MAX) {
-    return { ok: false, error: plannerCopy.shortDescriptionTooLong };
-  }
-  const trimmed = shortDescription.trim();
-  return { ok: true, shortDescription: trimmed ? trimmed : null };
+  const description = normalizePlannerText(raw);
+  if (description.length > PLANNER_DESCRIPTION_MAX) return { ok: false, error: plannerCopy.descriptionTooLong };
+  return { ok: true, shortDescription: description || null };
 }
 
 export function validateVisibility(raw: string): { ok: true; visibility: PlannerVisibility } | { ok: false; error: string } {
