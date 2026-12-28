@@ -156,6 +156,7 @@ async function setTheme(page, theme) {
     document.documentElement.style.colorScheme = next;
     document.cookie = `ulixdesk_theme=${next}; Path=/; Max-Age=31536000; SameSite=Lax`;
   }, theme);
+  await page.waitForTimeout(50);
 }
 
 async function main() {
@@ -187,6 +188,7 @@ async function main() {
   await setTheme(staffPage, "dark");
   await shot(staffPage, "desk-customers-dark.png");
   await staffPage.getByRole("button", { name: "Light theme" }).click();
+  await setTheme(staffPage, "light");
   await shot(staffPage, "desk-customers-light.png");
   await staff.close();
 
@@ -200,6 +202,7 @@ async function main() {
   await setTheme(portalPage, "dark");
   await shot(portalPage, "portal-list-dark.png");
   await portalPage.getByRole("button", { name: "Light theme" }).click();
+  await setTheme(portalPage, "light");
   await shot(portalPage, "portal-list-light.png");
 
   await portalPage.goto(`${origin}/portal/new`);
@@ -207,6 +210,7 @@ async function main() {
   await setTheme(portalPage, "dark");
   await shot(portalPage, "portal-new-dark.png");
   await portalPage.getByRole("button", { name: "Light theme" }).click();
+  await setTheme(portalPage, "light");
   await shot(portalPage, "portal-new-light.png");
 
   await portalPage.goto(`${origin}/portal/tickets/${ticket.id}`);
