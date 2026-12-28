@@ -53,6 +53,7 @@ export function serializeDeskTicketListItem(ticket: {
   updatedAt: Date;
   assignee: { id: string; name: string; email: string } | null;
   createdBy: { id: string; name: string; email: string } | null;
+  customer?: { id: string; name: string; email: string; company: string | null } | null;
   _count: { attachments: number };
 }) {
   return {
@@ -60,6 +61,7 @@ export function serializeDeskTicketListItem(ticket: {
     key: deskTicketKey(ticket.ticketNumber),
     ticketNumber: ticket.ticketNumber,
     reporterEmail: ticket.reporterEmail,
+    customer: ticket.customer ?? null,
     summary: ticket.summary,
     websiteUrl: ticket.websiteUrl,
     dueDate: ticket.dueDate?.toISOString() ?? null,
@@ -107,6 +109,8 @@ export async function listDeskTickets(filters: {
         { summary: { contains: search, mode: "insensitive" } },
         { reporterEmail: { contains: search, mode: "insensitive" } },
         { detailsText: { contains: search, mode: "insensitive" } },
+        { customer: { name: { contains: search, mode: "insensitive" } } },
+        { customer: { email: { contains: search, mode: "insensitive" } } },
       ];
     }
   }
@@ -117,10 +121,37 @@ export async function listDeskTickets(filters: {
     include: {
       assignee: { select: personSelect },
       createdBy: { select: personSelect },
+      customer: { select: { id: true, name: true, email: true, company: true } },
       _count: { select: { attachments: true } },
     },
   });
   return tickets.map(serializeDeskTicketListItem);
+}
+
+const reporterCustomerSelect = { id: true, name: true, email: true, company: true, active: true } as const;
+
+export async function listDeskReporterCustomers() {
+  return prisma.deskCustomer.findMany({
+    where: { active: true },
+    orderBy: [{ name: "asc" }, { email: "asc" }],
+    select: { id: true, name: true, email: true, company: true },
+  });
+}
+
+async function resolveDeskReporter(customerId: string | null, reporterEmail: string) {
+  if (customerId) {
+    const customer = await prisma.deskCustomer.findFirst({
+      where: { id: customerId, active: true },
+      select: reporterCustomerSelect,
+    });
+    if (!customer) return { ok: false as const, error: "Choose an active customer." };
+    return { ok: true as const, customerId: customer.id, reporterEmail };
+  }
+  const matched = await prisma.deskCustomer.findFirst({
+    where: { email: { equals: reporterEmail, mode: "insensitive" } },
+    select: reporterCustomerSelect,
+  });
+  return { ok: true as const, customerId: matched?.id ?? null, reporterEmail };
 }
 
 export async function findDeskTicket(idOrKey: string) {
@@ -155,15 +186,26 @@ export async function findDeskTicket(idOrKey: string) {
 }
 
 export async function createDeskTicket(actor: DeskActor, input: DeskFieldInput) {
-  const parsed = validateDeskCreate(input);
+  let reporterEmail = input.reporterEmail;
+  if ((reporterEmail == null || reporterEmail === "") && typeof input.customerId === "string" && input.customerId) {
+    const selected = await prisma.deskCustomer.findFirst({
+      where: { id: input.customerId, active: true },
+      select: { email: true },
+    });
+    if (selected) reporterEmail = selected.email;
+  }
+  const parsed = validateDeskCreate({ ...input, reporterEmail });
   if (!parsed.ok) return parsed;
   const assignee = await requireActiveAssignee(parsed.fields.assigneeId);
   if (!assignee.ok) return assignee;
+  const reporter = await resolveDeskReporter(parsed.fields.customerId, parsed.fields.reporterEmail);
+  if (!reporter.ok) return reporter;
   const detailsHtml = parsed.fields.detailsHtml ? sanitizeDeskHtml(parsed.fields.detailsHtml) : null;
   const detailsText = detailsHtml ? deskHtmlToText(detailsHtml) : null;
   const ticket = await prisma.deskTicket.create({
     data: {
-      reporterEmail: parsed.fields.reporterEmail,
+      reporterEmail: reporter.reporterEmail,
+      customerId: reporter.customerId,
       summary: parsed.fields.summary,
       websiteUrl: parsed.fields.websiteUrl,
       detailsHtml,

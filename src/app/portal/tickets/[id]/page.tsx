@@ -6,14 +6,13 @@ import { DeskStatusBadge, DeskUrgencyBadge } from "@/components/desk/desk-badges
 import { DeskRichTextView } from "@/components/desk/desk-rich-text";
 import { LocalDateTime } from "@/components/local-date-time";
 import { PortalAttachments } from "@/components/portal/portal-attachments";
-import { serializeDeskComment } from "@/lib/desk-comments";
+import { listPortalTicketComments } from "@/lib/desk-comments";
 import { deskCopy } from "@/lib/desk-copy";
 import { isSafeHttpUrl } from "@/lib/desk-html";
 import { deskTicketKey } from "@/lib/desk-workflow";
 import { portalCopy } from "@/lib/portal-copy";
 import { getCurrentPortalCustomer } from "@/lib/portal-session";
 import { findPortalTicket } from "@/lib/portal-tickets";
-import { prisma } from "@/lib/db";
 
 export const metadata: Metadata = {
   title: "Ticket",
@@ -26,14 +25,7 @@ export default async function PortalTicketPage({ params }: { params: Promise<{ i
   const ticket = await findPortalTicket(customer.id, id);
   if (!ticket) notFound();
 
-  const comments = await prisma.deskTicketComment.findMany({
-    where: { ticketId: ticket.id },
-    orderBy: { createdAt: "asc" },
-    include: {
-      staffUser: { select: { id: true, name: true, email: true } },
-      customer: { select: { id: true, name: true, email: true } },
-    },
-  });
+  const comments = await listPortalTicketComments(ticket.id);
 
   return (
     <div>
@@ -76,7 +68,14 @@ export default async function PortalTicketPage({ params }: { params: Promise<{ i
           </section>
         ) : null}
         <section className="rounded-xl border border-slate-200 bg-surface p-5">
-          <dl className="grid gap-4 text-sm sm:grid-cols-3">
+          <dl className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{portalCopy.reporterLabel}</dt>
+              <dd className="mt-1 text-ink">
+                {customer.name}
+                <span className="mt-0.5 block text-slate-600">{ticket.reporterEmail}</span>
+              </dd>
+            </div>
             <div>
               <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{deskCopy.dueDateLabel}</dt>
               <dd className="mt-1 text-ink">
@@ -100,8 +99,9 @@ export default async function PortalTicketPage({ params }: { params: Promise<{ i
         <PortalAttachments ticketId={ticket.id} attachments={ticket.attachments} />
         <DeskCommentsThread
           ticketId={ticket.id}
-          comments={comments.map(serializeDeskComment)}
+          comments={comments}
           endpoint={`/api/portal/tickets/${ticket.id}/comments`}
+          audience="portal"
         />
       </div>
     </div>

@@ -8,6 +8,7 @@ export const DESK_URL_MAX = 2000;
 
 export type DeskFieldInput = {
   reporterEmail?: unknown;
+  customerId?: unknown;
   summary?: unknown;
   websiteUrl?: unknown;
   detailsHtml?: unknown;
@@ -18,6 +19,7 @@ export type DeskFieldInput = {
 
 export type DeskValidatedFields = {
   reporterEmail: string;
+  customerId: string | null;
   summary: string;
   websiteUrl: string | null;
   detailsHtml: string | null;
@@ -85,10 +87,17 @@ export function validateDeskCreate(input: DeskFieldInput):
     assigneeId = input.assigneeId;
   }
 
+  let customerId: string | null = null;
+  if (input.customerId != null && input.customerId !== "") {
+    if (typeof input.customerId !== "string") return { ok: false, error: "Choose a customer." };
+    customerId = input.customerId;
+  }
+
   return {
     ok: true,
     fields: {
       reporterEmail: email.email,
+      customerId,
       summary,
       websiteUrl,
       detailsHtml: detailsRaw || null,

@@ -3,7 +3,7 @@ import { deskHtmlToText, sanitizeDeskHtml } from "@/lib/desk-html";
 import { deskTicketKey, parseDeskTicketKey } from "@/lib/desk-workflow";
 import { validateDeskAttachment, type DeskAttachmentCheck } from "@/lib/desk-attachments";
 import { validateDeskCreate, type DeskFieldInput } from "@/lib/desk-validation";
-import { listDeskTicketComments } from "@/lib/desk-comments";
+import { listPortalTicketComments } from "@/lib/desk-comments";
 import type { PortalCustomer } from "@/lib/portal-session";
 
 export async function listPortalTickets(customerId: string) {
@@ -70,7 +70,7 @@ export async function serializePortalTicketDetail(
       sizeBytes: file.sizeBytes,
       createdAt: file.createdAt.toISOString(),
     })),
-    comments: await listDeskTicketComments(ticket.id),
+    comments: await listPortalTicketComments(ticket.id),
   };
 }
 

@@ -1,15 +1,31 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { DeskDropzone } from "@/components/desk/desk-dropzone";
 import { DeskRichTextEditor } from "@/components/desk/desk-rich-text";
 import { deskCopy } from "@/lib/desk-copy";
 import { DESK_TICKET_URGENCIES, deskUrgencyMeta } from "@/lib/desk-workflow";
 import { ui } from "@/lib/ui";
 
-export function DeskCreateForm({ defaultEmail }: { defaultEmail: string }) {
+export type DeskReporterOption = {
+  id: string;
+  name: string;
+  email: string;
+  company: string | null;
+};
+
+export function DeskCreateForm({
+  defaultEmail,
+  customers,
+}: {
+  defaultEmail: string;
+  customers: DeskReporterOption[];
+}) {
   const router = useRouter();
+  const initialCustomer = customers.find((customer) => customer.email.toLowerCase() === defaultEmail.trim().toLowerCase());
+  const [customerId, setCustomerId] = useState(initialCustomer?.id ?? "");
+  const [explicitCustomer, setExplicitCustomer] = useState(false);
   const [reporterEmail, setReporterEmail] = useState(defaultEmail);
   const [summary, setSummary] = useState("");
   const [websiteUrl, setWebsiteUrl] = useState("");
@@ -19,6 +35,30 @@ export function DeskCreateForm({ defaultEmail }: { defaultEmail: string }) {
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+
+  const customersByEmail = useMemo(() => {
+    const map = new Map<string, DeskReporterOption>();
+    for (const customer of customers) map.set(customer.email.toLowerCase(), customer);
+    return map;
+  }, [customers]);
+
+  function matchCustomer(email: string) {
+    return customersByEmail.get(email.trim().toLowerCase()) ?? null;
+  }
+
+  function onCustomerChange(nextId: string) {
+    setCustomerId(nextId);
+    setExplicitCustomer(Boolean(nextId));
+    const selected = customers.find((customer) => customer.id === nextId);
+    if (selected) setReporterEmail(selected.email);
+  }
+
+  function onEmailChange(nextEmail: string) {
+    setReporterEmail(nextEmail);
+    if (explicitCustomer) return;
+    const matched = matchCustomer(nextEmail);
+    setCustomerId(matched?.id ?? "");
+  }
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -30,6 +70,7 @@ export function DeskCreateForm({ defaultEmail }: { defaultEmail: string }) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           reporterEmail,
+          customerId: customerId || undefined,
           summary,
           websiteUrl,
           detailsHtml,
@@ -73,13 +114,28 @@ export function DeskCreateForm({ defaultEmail }: { defaultEmail: string }) {
         </p>
       ) : null}
       <label className="block text-sm font-medium text-ink">
+        {deskCopy.customerReporterLabel}
+        <select
+          className={`${ui.select} mt-1`}
+          value={customerId}
+          onChange={(event) => onCustomerChange(event.target.value)}
+        >
+          <option value="">{deskCopy.manualReporter}</option>
+          {customers.map((customer) => (
+            <option key={customer.id} value={customer.id}>
+              {customer.name} · {customer.email}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="block text-sm font-medium text-ink">
         {deskCopy.emailLabel}
         <input
           required
           type="email"
           className={`${ui.input} mt-1`}
           value={reporterEmail}
-          onChange={(event) => setReporterEmail(event.target.value)}
+          onChange={(event) => onEmailChange(event.target.value)}
         />
       </label>
       <label className="block text-sm font-medium text-ink">

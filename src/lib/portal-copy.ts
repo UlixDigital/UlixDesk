@@ -21,6 +21,7 @@ export const portalCopy = {
   sendReply: "Send reply",
   staffBadge: "Staff",
   customerBadge: "Customer",
+  reporterLabel: "Reporter",
   backToTickets: "My Tickets",
   loginIntro: "Sign in to view your support tickets.",
   activateIntro: "Choose a password to activate your support portal account.",
