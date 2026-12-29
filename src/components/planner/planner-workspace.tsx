@@ -1336,7 +1336,28 @@ function CardFace({
 }) {
   const done = Boolean(completed);
   return (
-    <div className="flex items-start gap-2">
+    <div className="flex items-start justify-between gap-2">
+      <div className="min-w-0 flex-1">
+        <h3
+          className={cn(
+            "break-words text-sm font-semibold [overflow-wrap:anywhere]",
+            done ? "text-[var(--planner-muted)] line-through" : "text-[var(--planner-text)]",
+          )}
+        >
+          {title}
+        </h3>
+        {shortDescription ? (
+          <p
+            className={cn(
+              "mt-1 line-clamp-4 break-words text-xs [overflow-wrap:anywhere]",
+              done ? "text-[var(--planner-muted)]/80" : "text-[var(--planner-muted)]",
+            )}
+            data-testid="card-preview"
+          >
+            {clipCardDescriptionPreview(shortDescription)}
+          </p>
+        ) : null}
+      </div>
       {onToggleComplete ? (
         <button
           type="button"
@@ -1371,27 +1392,6 @@ function CardFace({
           ) : null}
         </button>
       ) : null}
-      <div className="min-w-0 flex-1">
-        <h3
-          className={cn(
-            "text-sm font-semibold",
-            done ? "text-[var(--planner-muted)] line-through" : "text-[var(--planner-text)]",
-          )}
-        >
-          {title}
-        </h3>
-        {shortDescription ? (
-          <p
-            className={cn(
-              "mt-1 line-clamp-4 break-words text-xs [overflow-wrap:anywhere]",
-              done ? "text-[var(--planner-muted)]/80" : "text-[var(--planner-muted)]",
-            )}
-            data-testid="card-preview"
-          >
-            {clipCardDescriptionPreview(shortDescription)}
-          </p>
-        ) : null}
-      </div>
     </div>
   );
 }

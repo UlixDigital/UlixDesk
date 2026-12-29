@@ -1,6 +1,6 @@
 import "./env";
 import { PrismaClient } from "@prisma/client";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { signIn } from "./auth";
 import { e2eOrigin } from "./env";
 
@@ -124,6 +124,94 @@ test("a non-member cannot toggle a planner card they cannot access", async ({ br
     await memberContext.close();
     await outsiderContext.close();
     await anonymousContext.close();
+    await prisma.$disconnect();
+  }
+});
+
+async function expectCompleteButtonTopRight(card: Locator) {
+  const cardBox = (await card.boundingBox())!;
+  const title = card.getByRole("heading");
+  const titleBox = (await title.boundingBox())!;
+  const buttonBox = (await card.getByRole("button", { name: /^Mark card (complete|incomplete)$/ }).boundingBox())!;
+
+  expect(buttonBox.x).toBeGreaterThanOrEqual(titleBox.x + titleBox.width);
+  expect(await title.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  // 12px card padding plus the 1px border.
+  expect(titleBox.x - cardBox.x).toBeCloseTo(13, 0);
+  expect(cardBox.x + cardBox.width - (buttonBox.x + buttonBox.width)).toBeCloseTo(13, 0);
+  expect(buttonBox.y - cardBox.y).toBeLessThanOrEqual(18);
+  expect(buttonBox.width).toBe(18);
+  expect(buttonBox.height).toBe(18);
+}
+
+test("the mark-complete button sits top right in dark and light themes", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const prisma = new PrismaClient();
+  const user = await prisma.user.create({
+    data: { email: "complete-layout@ulix.test", name: "Lena Layout", role: "member", passwordHash: "unused" },
+  });
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, timezoneId: "Asia/Colombo" });
+  try {
+    await signIn(context, prisma, user.email);
+    const page = await context.newPage();
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+
+    const list = await createBoardWithCards(page);
+    const longTitle = `Prepare the revised homepage draft for the Wednesday client call ${"unbroken".repeat(8)}`;
+    await list.getByRole("button", { name: "+ Add a card" }).click();
+    await list.getByLabel("Title").fill(longTitle);
+    await list.getByRole("button", { name: "Add a card" }).click();
+    await expect(list.getByRole("heading", { name: longTitle })).toBeVisible();
+
+    const titles = list.locator("article h3");
+    const openCard = list.locator("article").filter({ hasText: "Keep open" });
+    const card = list.locator("article").filter({ hasText: "Finish this" });
+    const longCard = list.locator("article").filter({ hasText: longTitle });
+    const modal = page.getByTestId("card-detail-modal");
+
+    for (const theme of ["dark", "light"]) {
+      if (theme === "light") {
+        await page.getByRole("button", { name: "Light theme" }).click();
+        await expect
+          .poll(async () => (await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).themePreference)
+          .toBe("light");
+        await page.reload();
+      }
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await expect(titles).toHaveText(["Keep open", "Finish this", longTitle]);
+      for (const each of [openCard, card, longCard]) await expectCompleteButtonTopRight(each);
+
+      await card.getByRole("button", { name: "Mark card complete" }).click();
+      await expect(card).toHaveAttribute("data-completed", "true");
+      await expect(card.getByRole("heading")).toHaveClass(/line-through/);
+      await expect(card.getByRole("button", { name: "Mark card incomplete" })).toHaveCSS("color", "rgb(255, 255, 255)");
+      await expect(modal).toHaveCount(0);
+      await expectCompleteButtonTopRight(card);
+      await card.getByRole("button", { name: "Mark card incomplete" }).click();
+      await expect(card).toHaveAttribute("data-completed", "false");
+      await expect(card.getByRole("heading")).not.toHaveClass(/line-through/);
+      await expect(modal).toHaveCount(0);
+
+      await card.getByRole("button", { name: "Move up" }).click();
+      await expect(titles).toHaveText(["Finish this", "Keep open", longTitle]);
+      await expect(modal).toHaveCount(0);
+      await card.getByRole("button", { name: "Move down" }).click();
+      await expect(titles).toHaveText(["Keep open", "Finish this", longTitle]);
+      await expect(modal).toHaveCount(0);
+
+      await card.getByRole("heading").click();
+      await expect(modal.getByRole("heading", { name: "Finish this" })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(modal).toHaveCount(0);
+    }
+
+    expect(errors).toEqual([]);
+  } finally {
+    await context.close();
     await prisma.$disconnect();
   }
 });
