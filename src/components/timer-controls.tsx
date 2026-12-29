@@ -1,9 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useActionState } from "react";
-import { useFormStatus } from "react-dom";
 import {
   startTimerAction,
   stopTimerAction,
@@ -13,7 +12,10 @@ import { ClockIcon } from "@/components/icons";
 import { TodoPicker } from "@/components/todo-picker";
 import type { PickerTodo } from "@/lib/todos";
 import { useSharedNow } from "@/components/shared-now";
+import { addStoppedDraft, useStoppedDrafts } from "@/components/stopped-timer-drafts";
+import { StoppedTimerPanel } from "@/components/stopped-timer-panel";
 import { submitWithoutFormReset } from "@/components/submit-without-form-reset";
+import { cn } from "@/lib/cn";
 import { MAX_ENTRY_MS, timeCopy } from "@/lib/time-copy";
 import { formatElapsed } from "@/lib/timesheet";
 import { ui } from "@/lib/ui";
@@ -23,6 +25,7 @@ export const TIMER_PROJECT_KEY = "ulixdesk-timer-project";
 const idleTimerState: TimerActionState = { error: null, warnings: [] };
 
 type TimerSnapshot = {
+  id: string;
   projectName: string;
   clientName: string | null;
   todoTitle: string | null;
@@ -35,18 +38,33 @@ export function TimerControls({
   timer,
   serverNow,
   canManage = true,
+  userId = "",
+  hideIdle = false,
+  frameClass,
 }: {
   projects: Array<{ id: string; name: string; clientName: string | null }>;
   todos?: PickerTodo[];
   timer: TimerSnapshot | null;
   serverNow: number;
   canManage?: boolean;
+  userId?: string;
+  /** Hides the idle Start bar. A running or just-stopped timer still shows. */
+  hideIdle?: boolean;
+  frameClass?: string;
 }) {
   const [startState, startAction, startPending] = useActionState(
     startTimerAction,
     idleTimerState,
   );
-  const [stopState, stopAction] = useActionState(stopTimerAction, idleTimerState);
+  // Only used when Stop is pressed before hydration.
+  const [, stopFallbackAction] = useActionState(stopTimerAction, idleTimerState);
+  const [stopping, setStopping] = useState<(TimerSnapshot & { elapsedMs: number }) | null>(null);
+  const [stoppedIds, setStoppedIds] = useState<string[]>([]);
+  const [stopOutcome, setStopOutcome] = useState<TimerActionState>(idleTimerState);
+  const [dismissedStartState, setDismissedStartState] = useState<TimerActionState | null>(null);
+  const [saved, setSaved] = useState<{ projectName: string; durationMs: number } | null>(null);
+  const stopInFlight = useRef(false);
+  const drafts = useStoppedDrafts(userId);
   const now = useSharedNow(serverNow);
   const [projectId, setProjectId] = useState("");
   const [todoId, setTodoId] = useState("");
@@ -84,59 +102,144 @@ export function TimerControls({
       ? timeCopy.timerProjectGone
       : null;
 
-  const elapsed = timer ? now - new Date(timer.startedAt).getTime() : 0;
-  const overLong = Boolean(timer && elapsed > MAX_ENTRY_MS);
-  const warnings = timer ? (startState.warnings ?? []) : (stopState.warnings ?? []);
+  const running =
+    timer && !stoppedIds.includes(timer.id) && !drafts.some((draft) => draft.entryId === timer.id)
+      ? timer
+      : null;
+  const shown = stopping ?? running;
+  const elapsed = stopping
+    ? stopping.elapsedMs
+    : running
+      ? now - new Date(running.startedAt).getTime()
+      : 0;
+  const overLong = Boolean(shown && elapsed > MAX_ENTRY_MS);
+  const startError = startState === dismissedStartState ? null : startState.error;
+  const warnings = running ? (startState.warnings ?? []) : stopOutcome.warnings;
+
+  async function stop(target: TimerSnapshot) {
+    if (stopInFlight.current) return;
+    stopInFlight.current = true;
+    setStopping({ ...target, elapsedMs: Date.now() - new Date(target.startedAt).getTime() });
+    setStopOutcome(idleTimerState);
+    setDismissedStartState(startState);
+    setSaved(null);
+    const formData = new FormData();
+    formData.set("entryId", target.id);
+    let result: TimerActionState;
+    try {
+      result = (await stopTimerAction(idleTimerState, formData)) ?? {
+        error: timeCopy.stopUnreachable,
+        warnings: [],
+      };
+    } catch {
+      result = { error: timeCopy.stopUnreachable, warnings: [] };
+    }
+    if (result.stopped) {
+      addStoppedDraft(userId, result.stopped);
+      setStoppedIds((ids) => [...ids, target.id]);
+    }
+    setStopOutcome(result);
+    setStopping(null);
+    stopInFlight.current = false;
+  }
+
+  if (hideIdle && !shown && drafts.length === 0 && !saved && !stopOutcome.error) return null;
 
   return (
-    <div>
-      {timer ? (
-        <form action={stopAction} className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <TimerIdentity
-            title={timer.projectName}
-            detail={[timer.todoTitle, timer.clientName].filter(Boolean).join(" · ") || null}
+    <header
+      aria-label="Timer"
+      className="sticky top-0 z-20 max-h-screen overflow-y-auto border-b border-slate-200 bg-sidebar/95 backdrop-blur"
+    >
+      <div className={cn(frameClass, "space-y-3 px-4 py-3 sm:px-6")}>
+        {shown ? (
+          <form
+            action={stopFallbackAction}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void stop(shown);
+            }}
+            className="flex flex-col gap-3 sm:flex-row sm:items-center"
+          >
+            <input type="hidden" name="entryId" value={shown.id} readOnly />
+            <TimerIdentity
+              title={shown.projectName}
+              detail={[shown.todoTitle, shown.clientName].filter(Boolean).join(" · ") || null}
+            />
+            <p className="font-mono text-lg font-semibold tracking-tight text-ink tabular-nums">
+              <span className="sr-only">Elapsed time </span>
+              {formatElapsed(elapsed)}
+            </p>
+            {stopping ? (
+              <p role="status" className="text-sm font-medium text-amber-800">
+                {timeCopy.stoppingStatus}
+              </p>
+            ) : null}
+            <div className="sm:ml-auto">
+              <StopButton pending={Boolean(stopping)} />
+            </div>
+          </form>
+        ) : null}
+        {drafts.map((draft) => (
+          <StoppedTimerPanel
+            key={draft.entryId}
+            userId={userId}
+            stopped={draft}
+            onSaved={(entry) => {
+              setSaved(entry);
+              setStopOutcome(idleTimerState);
+            }}
           />
-          <p className="font-mono text-lg font-semibold tracking-tight text-ink tabular-nums">
-            <span className="sr-only">Elapsed time </span>
-            {formatElapsed(elapsed)}
-          </p>
-          <div className="sm:ml-auto">
-            <StopButton />
-          </div>
-        </form>
-      ) : projects.length === 0 ? (
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <TimerIdentity title={timeCopy.timerIdle} detail={timeCopy.noProjects} />
-          {canManage ? (
-            <Link href="/projects/new" className={ui.primaryButton}>
-              {timeCopy.addProject}
-            </Link>
-          ) : null}
-        </div>
-      ) : (
-        <IdleTimer
-          projects={projects}
-          action={startAction}
-          pending={startPending}
-          projectId={projectId}
-          notice={projectNotice}
-          todos={todos}
-          todoId={todoId}
-          onTodoId={setTodoId}
-          onProjectId={(next) => {
-            setProjectId(next);
-            setTodoId("");
-            setRememberedProjectId(next);
-            writeTimerProject(next);
-          }}
+        ))}
+        {!shown && drafts.length === 0 ? (
+          <>
+            {saved ? (
+              <p role="status" className="text-sm font-medium text-ink">
+                {timeCopy.timerEntrySaved}: {formatElapsed(saved.durationMs)} on {saved.projectName}.{" "}
+                <Link href="/timesheets" className="font-semibold text-accent underline">
+                  {timeCopy.viewTimesheet}
+                </Link>
+              </p>
+            ) : null}
+            {hideIdle ? null : projects.length === 0 ? (
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <TimerIdentity title={timeCopy.timerIdle} detail={timeCopy.noProjects} />
+                {canManage ? (
+                  <Link href="/projects/new" className={ui.primaryButton}>
+                    {timeCopy.addProject}
+                  </Link>
+                ) : null}
+              </div>
+            ) : (
+              <IdleTimer
+                projects={projects}
+                action={startAction}
+                pending={startPending}
+                onStart={() => {
+                  setSaved(null);
+                  setStopOutcome(idleTimerState);
+                }}
+                projectId={projectId}
+                notice={projectNotice}
+                todos={todos}
+                todoId={todoId}
+                onTodoId={setTodoId}
+                onProjectId={(next) => {
+                  setProjectId(next);
+                  setTodoId("");
+                  setRememberedProjectId(next);
+                  writeTimerProject(next);
+                }}
+              />
+            )}
+          </>
+        ) : null}
+        <TimerMessages
+          error={stopOutcome.error ?? startError}
+          warnings={warnings}
+          overLong={overLong}
         />
-      )}
-      <TimerMessages
-        error={timer ? stopState.error ?? startState.error : startState.error}
-        warnings={warnings}
-        overLong={overLong}
-      />
-    </div>
+      </div>
+    </header>
   );
 }
 
@@ -175,7 +278,7 @@ function TimerMessages({
 }) {
   if (!error && warnings.length === 0 && !overLong) return null;
   return (
-    <div className="mt-3 space-y-2">
+    <div className="space-y-2">
       {error ? (
         <p role="alert" className="text-sm text-rose-700">
           {error}
@@ -200,6 +303,7 @@ function IdleTimer({
   todos,
   action,
   pending,
+  onStart,
   projectId,
   todoId,
   notice,
@@ -210,6 +314,7 @@ function IdleTimer({
   todos: PickerTodo[];
   action: (payload: FormData) => void;
   pending: boolean;
+  onStart: () => void;
   projectId: string;
   todoId: string;
   notice: string | null;
@@ -220,7 +325,10 @@ function IdleTimer({
     <form
       action={action}
       className="flex flex-col gap-3"
-      onSubmit={(event) => submitWithoutFormReset(event, action)}
+      onSubmit={(event) => {
+        onStart();
+        submitWithoutFormReset(event, action);
+      }}
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <label htmlFor="timer-project" className="sr-only">
@@ -282,22 +390,27 @@ function writeTimerProject(projectId: string) {
   }
 }
 
+/** The second click of a double click lands on whatever replaced the first target. */
+function ignoreRepeatClick(event: MouseEvent<HTMLButtonElement>) {
+  if (event.detail > 1) event.preventDefault();
+}
+
 function StartButton({ disabled, pending }: { disabled: boolean; pending: boolean }) {
   return (
     <button
       type="submit"
       className={ui.primaryButton}
       disabled={disabled || pending}
+      onClick={ignoreRepeatClick}
     >
       {pending ? timeCopy.starting : timeCopy.start}
     </button>
   );
 }
 
-function StopButton() {
-  const { pending } = useFormStatus();
+function StopButton({ pending }: { pending: boolean }) {
   return (
-    <button type="submit" className={ui.dangerButton} disabled={pending}>
+    <button type="submit" className={ui.dangerButton} disabled={pending} onClick={ignoreRepeatClick}>
       {pending ? timeCopy.stopping : timeCopy.stop}
     </button>
   );

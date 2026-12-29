@@ -5,6 +5,7 @@ import {
   fetchTimer,
   fetchTodos,
   requestExtensionSignIn,
+  saveTimerNote,
   startTimer,
   stopTimer,
   type ApiProject,
@@ -13,6 +14,14 @@ import {
   type ClientFailure,
 } from "./api";
 import { popupCopy } from "./copy";
+import {
+  draftOwner,
+  readNoteDraft,
+  readStoppedDrafts,
+  writeNoteDraft,
+  writeStoppedDrafts,
+  type StoppedDraft,
+} from "./drafts";
 import { signOutOfExtension, type EnsureResult } from "./credentials";
 import { hostAccessRequest } from "./host-permission";
 import { installedVersion, showInstalledVersion } from "./installed-version";
@@ -74,6 +83,16 @@ let password = "";
 let formError: string | null = null;
 let release: CachedRelease | null = null;
 let releaseGeneration = 0;
+/** Elapsed time frozen at the click while Stop is in flight. */
+let stoppingMs: number | null = null;
+let stoppedDrafts: StoppedDraft[] = [];
+let savingEntryId = "";
+let noteError: { entryId: string; message: string } | null = null;
+let savedNotice: string | null = null;
+
+function owner() {
+  return draftOwner(serverUrl, accountEmail);
+}
 
 function requestBadgeRefresh() {
   void chrome.runtime.sendMessage({ type: "refresh-badge" });
@@ -153,6 +172,8 @@ async function load() {
   projectId = settings.lastProjectId;
   accountName = settings.userName;
   accountEmail = settings.userEmail;
+  stoppedDrafts = await readStoppedDrafts(owner());
+  note = await readNoteDraft(owner());
 
   if (!settings.token && !settings.refreshToken) {
     signedIn = false;
@@ -280,19 +301,24 @@ async function load() {
 }
 
 function render() {
-  const restoreTodo = document.activeElement instanceof HTMLInputElement && document.activeElement.id === "todo-search";
+  const focused = document.activeElement;
+  const restoreId =
+    (focused instanceof HTMLInputElement && focused.id === "todo-search") ||
+    (focused instanceof HTMLTextAreaElement && focused.id)
+      ? focused.id
+      : "";
   root.replaceChildren(view());
-  if (restoreTodo) {
-    const search = document.getElementById("todo-search");
-    if (search instanceof HTMLInputElement) {
-      search.focus();
-      const end = search.value.length;
-      search.setSelectionRange(end, end);
+  if (restoreId) {
+    const field = document.getElementById(restoreId);
+    if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
+      field.focus();
+      const end = field.value.length;
+      field.setSelectionRange(end, end);
     }
   }
   if (signedIn) {
     const model = currentModel();
-    if (model.kind === "running") scheduleTick(model.startedAt);
+    if (model.kind === "running" && stoppingMs === null) scheduleTick(model.startedAt);
     else window.clearInterval(tick);
   } else {
     window.clearInterval(tick);
@@ -343,7 +369,13 @@ function view() {
   shell.append(accountStrip());
   if (update) shell.append(updateCallout(update));
   const model = currentModel();
-  shell.append(update?.status === "update_required" ? lockedBody(model) : bodyFor(model), versionFooter());
+  // A stopped timer waits for Save and exit before the Start form comes back.
+  const holdStart = stoppedDrafts.length > 0 && (model.kind === "idle" || model.kind === "no-projects");
+  if (!holdStart) shell.append(update?.status === "update_required" ? lockedBody(model) : bodyFor(model));
+  else if (alertMessage) shell.append(noteLine(alertMessage, "alert"));
+  if (savedNotice) shell.append(noteLine(savedNotice, "helper"));
+  for (const draft of stoppedDrafts) shell.append(stoppedPanel(draft));
+  shell.append(versionFooter());
   return shell;
 }
 
@@ -539,6 +571,10 @@ async function onSignOut() {
   failure = null;
   formError = null;
   alertMessage = null;
+  note = "";
+  stoppedDrafts = [];
+  noteError = null;
+  savedNotice = null;
   render();
   requestBadgeRefresh();
 }
@@ -671,6 +707,7 @@ function idleForm(model: Extract<PopupModel, { kind: "idle" }>) {
   textarea.value = model.note;
   textarea.addEventListener("input", () => {
     note = textarea.value;
+    void writeNoteDraft(owner(), note);
   });
   noteField.append(noteLabel, textarea);
 
@@ -690,6 +727,91 @@ function idleForm(model: Extract<PopupModel, { kind: "idle" }>) {
   return form;
 }
 
+function stoppedPanel(draft: StoppedDraft) {
+  const form = document.createElement("form");
+  form.className = "stack stopped";
+  form.setAttribute("aria-label", "Stopped timer");
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    void onSaveStopped(draft.entryId);
+  });
+  const title = el("p", "status-line", popupCopy.timerSaved);
+  title.setAttribute("role", "status");
+  const elapsed = el("p", "elapsed", formatElapsed(draft.durationMs));
+  elapsed.prepend(el("span", "sr-only", `${popupCopy.savedTimeLabel} `));
+  form.append(title, el("h2", "project-name", draft.projectName), elapsed);
+
+  const field = el("label", "field");
+  field.append(el("span", "label", popupCopy.stoppedNoteLabel));
+  const textarea = document.createElement("textarea");
+  textarea.id = `stopped-note-${draft.entryId}`;
+  textarea.rows = 3;
+  textarea.maxLength = 2000;
+  textarea.placeholder = popupCopy.stoppedNotePlaceholder;
+  textarea.value = draft.draft;
+  textarea.readOnly = savingEntryId === draft.entryId;
+  textarea.addEventListener("input", () => {
+    draft.draft = textarea.value;
+    void writeStoppedDrafts(owner(), stoppedDrafts);
+  });
+  field.append(textarea);
+  form.append(field);
+
+  const failed = noteError?.entryId === draft.entryId ? noteError.message : null;
+  if (failed) form.append(noteLine(failed, "alert"));
+  const save = button(
+    savingEntryId === draft.entryId ? popupCopy.saving : popupCopy.saveAndExit,
+    "primary",
+    () => undefined,
+    Boolean(savingEntryId),
+  );
+  save.type = "submit";
+  form.append(save);
+  if (failed) {
+    form.append(button(popupCopy.discardNote, "secondary", () => void removeDraft(draft.entryId), Boolean(savingEntryId)));
+  }
+  return form;
+}
+
+async function removeDraft(entryId: string) {
+  stoppedDrafts = stoppedDrafts.filter((draft) => draft.entryId !== entryId);
+  await writeStoppedDrafts(owner(), stoppedDrafts);
+  render();
+}
+
+/** Access tokens last 15 minutes, so an open popup may need one refresh and retry. */
+async function withFreshAccess<T extends { ok: true } | { ok: false; reason: string }>(
+  call: () => Promise<T>,
+): Promise<T> {
+  const first = await call();
+  if (first.ok || first.reason !== "unauthorized") return first;
+  const again = await requestEnsureAccess(true);
+  if (!again.ok) return first;
+  token = again.settings.token;
+  return call();
+}
+
+async function onSaveStopped(entryId: string) {
+  const draft = stoppedDrafts.find((item) => item.entryId === entryId);
+  if (!draft || savingEntryId) return;
+  savingEntryId = entryId;
+  noteError = null;
+  render();
+  const result = await withFreshAccess(() =>
+    saveTimerNote({ serverUrl, token }, { entryId, note: draft.draft, baseNote: draft.note }),
+  );
+  savingEntryId = "";
+  if (!result.ok) {
+    const message = result.reason === "http" ? result.message : popupCopy.noteSaveFailed;
+    noteError = { entryId, message };
+    render();
+    return;
+  }
+  alertMessage = null;
+  savedNotice = `${popupCopy.savedToTimesheet}: ${formatElapsed(draft.durationMs)} on ${draft.projectName}.`;
+  await removeDraft(entryId);
+}
+
 function runningView(model: Extract<PopupModel, { kind: "running" }>) {
   const wrap = el("div", "stack");
   const status = el("p", "status-line", model.status);
@@ -699,12 +821,14 @@ function runningView(model: Extract<PopupModel, { kind: "running" }>) {
   if (model.todoTitle) wrap.append(el("p", "client-name", model.todoTitle));
   const client = clientLine(model.projectName, model.clientName);
   if (client) wrap.append(client);
-  const elapsed = el("p", "elapsed", model.elapsedLabel);
+  if (timer?.note) wrap.append(el("p", "state-body", timer.note));
+  const elapsed = el("p", "elapsed", stoppingMs === null ? model.elapsedLabel : formatElapsed(stoppingMs));
   elapsed.dataset.elapsed = "true";
   const elapsedLabel = el("span", "sr-only", `${popupCopy.elapsedLabel} `);
   elapsed.prepend(elapsedLabel);
   wrap.append(elapsed);
   if (model.alert) wrap.append(noteLine(model.alert, "alert"));
+  if (stoppingMs !== null) wrap.append(noteLine(popupCopy.stoppingStatus, "notice"));
   wrap.append(button(busy ? popupCopy.stopping : popupCopy.stop, "danger", () => void onStop(), busy));
   return wrap;
 }
@@ -837,6 +961,7 @@ async function onStart() {
   }
   busy = true;
   alertMessage = null;
+  savedNotice = null;
   render();
   let selectedTodo = todoId;
   const draft = todoQuery.trim();
@@ -863,6 +988,7 @@ async function onStart() {
   if (result.ok) {
     timer = result.timer;
     note = "";
+    await writeNoteDraft(owner(), "");
     projectNotice = null;
     startedHere = true;
     alertMessage = result.warnings[0] ?? null;
@@ -912,21 +1038,46 @@ async function onStart() {
 }
 
 async function onStop() {
-  if (busy) return;
+  if (busy || !timer) return;
+  const target = timer;
   busy = true;
+  stoppingMs = Date.now() - Date.parse(target.startedAt);
+  alertMessage = null;
+  savedNotice = null;
   render();
-  const result = await stopTimer({ serverUrl, token });
+  const result = await withFreshAccess(() => stopTimer({ serverUrl, token }, fetch, target.id));
+  if (result.ok && result.entry) {
+    const { entry } = result;
+    if (!stoppedDrafts.some((draft) => draft.entryId === entry.id)) {
+      stoppedDrafts = [
+        ...stoppedDrafts,
+        {
+          owner: owner(),
+          entryId: entry.id,
+          projectName: entry.projectName,
+          durationMs: entry.durationMs,
+          note: entry.note ?? "",
+          draft: entry.note ?? "",
+        },
+      ];
+      await writeStoppedDrafts(owner(), stoppedDrafts);
+    }
+  }
   busy = false;
+  stoppingMs = null;
   if (result.ok) {
     timer = null;
-    alertMessage = result.warnings[0] ?? (updateRequired() ? popupCopy.timerSaved : null);
+    alertMessage = result.warnings[0] ?? (result.entry ? null : popupCopy.timerSaved);
     failure = null;
   } else if (result.reason === "too-short") {
     alertMessage = result.message;
   } else if (result.reason === "not-running") {
     timer = null;
-    alertMessage = null;
-  } else if (result.reason === "unauthorized" || result.reason === "unreachable") {
+    alertMessage = result.message;
+  } else if (result.reason === "unreachable" || result.reason === "invalid-response") {
+    // The timer stays on screen. Nothing says the server stopped it.
+    alertMessage = popupCopy.stopUnreachable;
+  } else if (result.reason === "unauthorized") {
     failure = result;
     projects = null;
     timer = null;

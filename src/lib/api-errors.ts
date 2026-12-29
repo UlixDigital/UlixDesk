@@ -1,4 +1,4 @@
-import type { TimerFailureCode } from "@/lib/time-copy";
+import type { TimerFailureCode, TimerNoteFailureCode } from "@/lib/time-copy";
 
 /** Machine-readable codes returned next to the human `error` string. */
 export const apiCodes = {
@@ -30,6 +30,8 @@ export const apiCodes = {
   INVOICED_TIME: "INVOICED_TIME",
   TODO_UNAVAILABLE: "TODO_UNAVAILABLE",
   TODO_INVALID: "TODO_INVALID",
+  ENTRY_NOT_FOUND: "ENTRY_NOT_FOUND",
+  NOTE_CONFLICT: "NOTE_CONFLICT",
   FORBIDDEN: "FORBIDDEN",
   DESK_INVALID: "DESK_INVALID",
   DESK_NOT_FOUND: "DESK_NOT_FOUND",
@@ -56,6 +58,18 @@ const timerFailureCodes: Record<TimerFailureCode, ApiErrorCode> = {
   invoiced: apiCodes.INVOICED_TIME,
   "todo-unavailable": apiCodes.TODO_UNAVAILABLE,
 };
+
+const timerNoteFailureCodes: Record<TimerNoteFailureCode, ApiErrorCode> = {
+  "note-too-long": apiCodes.NOTE_TOO_LONG,
+  "entry-gone": apiCodes.ENTRY_NOT_FOUND,
+  "still-running": apiCodes.ALREADY_RUNNING,
+  "note-conflict": apiCodes.NOTE_CONFLICT,
+  invoiced: apiCodes.INVOICED_TIME,
+};
+
+export function timerNoteFailureApiCode(code: TimerNoteFailureCode) {
+  return timerNoteFailureCodes[code];
+}
 
 export function timerFailureApiCode(code: TimerFailureCode) {
   return timerFailureCodes[code];

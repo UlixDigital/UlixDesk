@@ -159,6 +159,7 @@ test("keeps the header timer project after start and stop", async ({ page }) => 
   await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
   await page.waitForTimeout(1100);
   await page.getByRole("button", { name: "Stop", exact: true }).click();
+  await page.getByRole("button", { name: "Save and exit" }).click();
   await expect(page.locator("#timer-project")).toHaveValue(timerProjectId);
   await expect(page.getByText("Choose a project.", { exact: true })).toHaveCount(0);
   await expect(page.locator("#timer-project option:checked")).toHaveText(

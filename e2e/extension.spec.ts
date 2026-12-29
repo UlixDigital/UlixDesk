@@ -93,6 +93,7 @@ test("loads the unpacked extension and starts and stops a timer", async () => {
     await expect(page.locator("#project-client")).toHaveText("Extension E2E Project - WSI Web Enhancers");
     await page.waitForTimeout(1100);
     await page.getByRole("button", { name: "Stop", exact: true }).click();
+    await page.getByRole("button", { name: "Save and exit" }).click();
     await expect(page.getByText("No timer running")).toBeVisible();
 
     const entry = await prisma.timeEntry.findFirst({
@@ -177,6 +178,7 @@ test("signs in from the popup, tracks time, signs out, and drops a revoked crede
       data: { startedAt: new Date(Date.now() - 5000) },
     });
     await page.getByRole("button", { name: "Stop", exact: true }).click();
+    await page.getByRole("button", { name: "Save and exit" }).click();
     await expect(page.getByText("No timer running")).toBeVisible();
 
     await page.getByRole("button", { name: "Sign out" }).click();

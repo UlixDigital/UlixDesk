@@ -76,11 +76,25 @@ export const timeCopy = {
   starting: "Starting…",
   stop: "Stop",
   stopping: "Stopping…",
+  stoppingStatus: "Saving your time…",
   saving: "Saving…",
   budgetReached:
     "This project has reached its budget. New time can't be started or added until the budget resets or someone raises it.",
   invoicedTime: "This time is on an issued invoice and can't be edited, deleted, or moved.",
   todoUnavailable: "Choose an open to-do on this project, or leave it blank.",
+  timerStoppedTitle: "Timer stopped and saved",
+  stoppedNoteLabel: "Notes",
+  stoppedNotePlaceholder: "What did you work on?",
+  saveAndExit: "Save and exit",
+  discardNote: "Discard note",
+  timerEntrySaved: "Saved to your timesheet",
+  viewTimesheet: "View timesheets",
+  stopUnreachable:
+    "Couldn't reach UlixDesk, so the stop isn't confirmed. Your time is safe. Choose Stop again.",
+  noteSaveFailed:
+    "Couldn't save your note. Your time is saved and your note is still here. Try again.",
+  noteConflict:
+    "This note was changed somewhere else. Edit the entry in Timesheets to combine the two.",
 } as const;
 
 export const NOTE_MAX = 2000;
@@ -104,6 +118,28 @@ export type TimerFailureCode =
   | "budget-reached"
   | "invoiced"
   | "todo-unavailable";
+
+export type TimerNoteFailureCode =
+  | "note-too-long"
+  | "entry-gone"
+  | "still-running"
+  | "note-conflict"
+  | "invoiced";
+
+export function timerNoteFailureMessage(code: TimerNoteFailureCode) {
+  switch (code) {
+    case "note-too-long":
+      return timeCopy.noteTooLong;
+    case "entry-gone":
+      return timeCopy.entryGone;
+    case "still-running":
+      return timeCopy.stopTimerFirstBody;
+    case "note-conflict":
+      return timeCopy.noteConflict;
+    case "invoiced":
+      return timeCopy.invoicedTime;
+  }
+}
 
 export function timerFailureMessage(code: TimerFailureCode) {
   switch (code) {

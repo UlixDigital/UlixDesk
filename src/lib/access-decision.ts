@@ -101,6 +101,7 @@ export function isTokenApiPath(pathname: string) {
     pathname === "/api/timer/start" ||
     pathname === "/api/timer/stop" ||
     pathname === "/api/timer/heartbeat" ||
+    pathname === "/api/timer/note" ||
     pathname === "/api/extension/session" ||
     pathname === "/api/extension/session/refresh" ||
     pathname === "/api/extension/session/revoke" ||

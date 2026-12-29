@@ -24,8 +24,14 @@ export async function POST(request: Request) {
     return jsonApi(request, apiError(timeCopy.invalidJsonBody, apiCodes.INVALID_JSON), 400);
   }
 
+  const { entryId } = body as { entryId?: unknown };
+  if (entryId != null && typeof entryId !== "string") {
+    return jsonApi(request, apiError(timeCopy.invalidJsonBody, apiCodes.INVALID_JSON), 400);
+  }
+
   const now = new Date();
   const result = await finishTimer(now, actor.userId, {
+    entryId: entryId || undefined,
     actorId: actor.userId,
     source: actor.source,
     changedAt: now,
