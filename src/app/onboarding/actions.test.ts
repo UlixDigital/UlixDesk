@@ -35,7 +35,20 @@ const initialState: OnboardingState = {
   summary: null,
 };
 
-type ProjectInput = { name: string; description?: string; billable?: boolean };
+type ProjectInput = {
+  name: string;
+  description?: string;
+  billable?: boolean;
+  budgetAmount?: string;
+  budgetBasis?: string;
+  budgetRecurrence?: string;
+  budgetStartsOn?: string;
+  budgetAlertPercent?: string;
+  budgetBillableOnly?: boolean;
+  budgetHardStop?: boolean;
+  rateAmount?: string;
+  rateEffectiveFrom?: string;
+};
 
 function onboardingForm(input: {
   client?: Record<string, string | string[]>;
@@ -65,6 +78,15 @@ function onboardingForm(input: {
     formData.set(`project-${key}-name`, project.name);
     formData.set(`project-${key}-description`, project.description ?? "");
     if (project.billable !== false) formData.set(`project-${key}-billable`, "on");
+    formData.set(`project-${key}-budgetBasis`, project.budgetBasis ?? "hours");
+    formData.set(`project-${key}-budgetAmount`, project.budgetAmount ?? "");
+    formData.set(`project-${key}-budgetRecurrence`, project.budgetRecurrence ?? "total");
+    formData.set(`project-${key}-budgetStartsOn`, project.budgetStartsOn ?? "");
+    formData.set(`project-${key}-budgetAlertPercent`, project.budgetAlertPercent ?? "");
+    if (project.budgetBillableOnly !== false) formData.set(`project-${key}-budgetBillableOnly`, "on");
+    if (project.budgetHardStop) formData.set(`project-${key}-budgetHardStop`, "on");
+    formData.set(`project-${key}-rateAmount`, project.rateAmount ?? "");
+    formData.set(`project-${key}-rateEffectiveFrom`, project.rateEffectiveFrom ?? "2026-04-01");
   });
   for (const [key, value] of Object.entries(input.extra ?? {})) formData.set(key, value);
   return formData;
@@ -263,6 +285,88 @@ describe("client onboarding", () => {
     expect(state.summary).not.toBeNull();
     expect((await prisma.client.findFirstOrThrow()).currency).toBe("LKR");
   });
+
+  it("saves a project budget and bill rate override in the client's currency", async () => {
+    const state = await submit(
+      onboardingForm({
+        client: { name: "Rate Co", currency: "LKR" },
+        projects: [
+          {
+            name: "Retainer",
+            budgetBasis: "cost",
+            budgetAmount: "25000.50",
+            budgetRecurrence: "monthly",
+            budgetStartsOn: "2026-04-01",
+            budgetAlertPercent: "75",
+            budgetHardStop: true,
+            rateAmount: "80.25",
+            rateEffectiveFrom: "2026-04-02",
+          },
+        ],
+      }),
+    );
+
+    expect(state.errors).toEqual({});
+    const project = await prisma.project.findFirstOrThrow({
+      include: { budget: true, billRates: true, client: true },
+    });
+    expect(project.client?.currency).toBe("LKR");
+    expect(project.budget).toMatchObject({
+      scope: "project",
+      basis: "cost",
+      amount: 2500050,
+      currency: "LKR",
+      recurrence: "monthly",
+      alertPercent: 75,
+      hardStop: true,
+      billableOnly: true,
+    });
+    expect(project.billRates).toHaveLength(1);
+    expect(project.billRates[0]).toMatchObject({
+      scope: "project",
+      amountMinor: 8025,
+      currency: "LKR",
+    });
+    expect(project.billRates[0].effectiveFrom.toISOString().slice(0, 10)).toBe("2026-04-02");
+  });
+
+  it("uses an existing client's currency for a JPY cost budget and rate", async () => {
+    const existing = await makeClient("Yen Co", "JPY");
+    const state = await submit(
+      onboardingForm({
+        existingClientId: existing.id,
+        client: { name: "Ignored", currency: "USD" },
+        projects: [
+          {
+            name: "Tokyo site",
+            budgetBasis: "cost",
+            budgetAmount: "1500",
+            rateAmount: "8000",
+            rateEffectiveFrom: "2026-04-01",
+          },
+        ],
+      }),
+    );
+    expect(state.summary).not.toBeNull();
+    const project = await prisma.project.findFirstOrThrow({ include: { budget: true, billRates: true } });
+    expect(project.budget).toMatchObject({ basis: "cost", amount: 1500, currency: "JPY" });
+    expect(project.billRates[0]).toMatchObject({ amountMinor: 8000, currency: "JPY" });
+  });
+
+  it("writes nothing when a later project's rate is invalid for the currency", async () => {
+    const state = await submit(
+      onboardingForm({
+        client: { name: "Precision Ltd", currency: "JPY" },
+        projects: [
+          { name: "Fine", budgetAmount: "10", rateAmount: "1000" },
+          { name: "Too precise", rateAmount: "10.5" },
+        ],
+      }),
+    );
+    expect(state.summary).toBeNull();
+    expect(state.errors.projects?.p2.rateAmount).toBeTruthy();
+    expect(await counts()).toEqual(nothing);
+  });
 });
 
 describe("client onboarding permissions", () => {
@@ -275,25 +379,32 @@ describe("client onboarding permissions", () => {
     "project-p1-rate": "500",
   };
 
-  it.each(["owner", "admin", "manager"] as const)("lets a %s onboard and never writes a rate or budget", async (role) => {
-    await signInAs(role, `onboarding-${role}-actor@ulix.test`);
+  it.each(["owner", "admin", "manager"] as const)(
+    "lets a %s onboard with a budget and bill rate, and ignores unscoped money fields",
+    async (role) => {
+      await signInAs(role, `onboarding-${role}-actor@ulix.test`);
 
-    const created = await submit(
-      onboardingForm({ client: { name: `${role} client` }, projects: [{ name: "Kickoff" }], extra: injected }),
-    );
-    expect(created.summary).not.toBeNull();
+      const created = await submit(
+        onboardingForm({
+          client: { name: `${role} client` },
+          projects: [{ name: "Kickoff", budgetAmount: "8", rateAmount: "40.00", rateEffectiveFrom: "2026-04-01" }],
+          extra: injected,
+        }),
+      );
+      expect(created.summary).not.toBeNull();
 
-    const added = await submit(
-      onboardingForm({
-        existingClientId: created.summary!.client.id,
-        projects: [{ name: "Phase two" }],
-        extra: injected,
-      }),
-    );
-    expect(added.summary).not.toBeNull();
-    expect(await counts()).toEqual({ ...nothing, clients: 1, projects: 2 });
-    expect(JSON.stringify([created.summary, added.summary])).not.toMatch(/amount|currency|rate|price|budget/i);
-  });
+      const added = await submit(
+        onboardingForm({
+          existingClientId: created.summary!.client.id,
+          projects: [{ name: "Phase two" }],
+          extra: injected,
+        }),
+      );
+      expect(added.summary).not.toBeNull();
+      expect(await counts()).toEqual({ ...nothing, clients: 1, projects: 2, rates: 1, budgets: 1 });
+      expect(JSON.stringify([created.summary, added.summary])).not.toMatch(/amount|currency|rate|price|budget/i);
+    },
+  );
 
   it("answers a member with 403 and writes nothing", async () => {
     const existing = await makeClient("Target");

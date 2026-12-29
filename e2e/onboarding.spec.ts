@@ -159,6 +159,68 @@ for (const theme of themes) {
     }
   });
 
+  test(`a manager saves budget and bill rate override from onboarding (${theme})`, async ({ browser }) => {
+    const manager = await createUser("manager", theme);
+    const owner = await createUser("owner", theme);
+    const name = `Budget Rate ${theme}`;
+    const { context, page, errors } = await openAs(browser, manager.email);
+    try {
+      await page.goto("/clients");
+      await openOnboarding(page, theme);
+      await page.locator("#client-name").fill(name);
+      await page.locator("#client-currency").selectOption("LKR");
+
+      const project = page.getByRole("group", { name: "Project 1" });
+      await project.getByLabel("Name").fill("Colombo Retainer");
+      await project.getByLabel("Description").fill("Launch support.");
+      await project.locator("summary").filter({ hasText: "Budget" }).click();
+      await project.getByLabel("Budget by").selectOption("cost");
+      await expect(project.getByText("LKR", { exact: true }).first()).toBeVisible();
+      await project.locator('[id$="-budget-amount"]').fill("25000.50");
+      await project.getByLabel("Type").selectOption("monthly");
+      await project.locator('[id$="-budget-starts-on"]').fill("2026-04-01");
+      await project.locator('[id$="-budget-alert"]').fill("75");
+      await project.locator('[id$="-budget-hard-stop"]').check();
+      await project.locator("summary").filter({ hasText: "Bill rate override" }).click();
+      await project.getByLabel("Hourly rate").fill("80.25");
+      await project.locator('[id$="-rate-date"]').fill("2026-04-02");
+
+      await expect(page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Invoices" })).toHaveCount(0);
+      await expect(page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Quotations" })).toHaveCount(0);
+
+      await page.getByRole("button", { name: "Complete onboarding" }).click();
+      await expect(page.getByRole("heading", { name: "Onboarding complete" })).toBeVisible();
+
+      const saved = await prisma.project.findFirstOrThrow({
+        where: { name: "Colombo Retainer" },
+        include: { budget: true, billRates: true, client: true },
+      });
+      expect(saved.client?.currency).toBe("LKR");
+      expect(saved.budget).toMatchObject({
+        basis: "cost",
+        amount: 2500050,
+        currency: "LKR",
+        recurrence: "monthly",
+        alertPercent: 75,
+        hardStop: true,
+      });
+      expect(saved.billRates[0]).toMatchObject({ amountMinor: 8025, currency: "LKR" });
+
+      await signIn(context, prisma, owner.email);
+      await page.goto(`/projects/${saved.id}/edit`);
+      await expect(page.locator("#budget-amount")).toHaveValue("25000.50");
+      await expect(page.locator("#budget-basis")).toHaveValue("cost");
+      await expect(page.locator("#budget-recurrence")).toHaveValue("monthly");
+      await expect(page.getByText("LKR 80.25")).toBeVisible();
+      expect(errors).toEqual([]);
+    } finally {
+      await context.close();
+      await removeClients([name]);
+      await removeUser(manager.id);
+      await removeUser(owner.id);
+    }
+  });
+
   test(`an owner registers a project for an existing client (${theme})`, async ({ browser }) => {
     const owner = await createUser("owner", theme);
     const name = `Kandy Craft ${theme}`;
