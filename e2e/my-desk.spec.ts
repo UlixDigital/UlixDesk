@@ -71,11 +71,12 @@ test("personal Desk and Support Queue work in dark and light mode", async ({ bro
         await page.goto("/dashboard");
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
         const labels = (await nav.locator("a").allTextContents()).map((label) => label.trim());
-        expect(labels.slice(0, 5)).toEqual(["Overview", "Desk", "Projects", "Planner", "Support Queue"]);
-        await expect(nav.getByRole("link", { name: "Desk", exact: true })).toHaveAttribute("href", "/my-desk");
+        expect(labels.slice(0, 6)).toEqual(["Overview", "My Desk", "Projects", "Planner", "Support Queue", "Timesheets"]);
+        await expect(nav.getByRole("group", { name: "DESK" })).toBeVisible();
+        await expect(nav.getByRole("link", { name: "My Desk", exact: true })).toHaveAttribute("href", "/my-desk");
         await expect(nav.getByRole("link", { name: "Support Queue" })).toHaveAttribute("href", "/desk");
 
-        await nav.getByRole("link", { name: "Desk", exact: true }).click();
+        await nav.getByRole("link", { name: "My Desk", exact: true }).click();
         await expect(page.getByRole("heading", { name: "Desk", exact: true })).toBeVisible();
         await expect(rows).toHaveCount(3);
         for (const title of [brief.title, release.title, checkout.summary]) {
