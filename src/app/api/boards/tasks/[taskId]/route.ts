@@ -6,6 +6,10 @@ import { serializeBoardTask, updateBoardTask } from "@/lib/boards";
 
 export const dynamic = "force-dynamic";
 
+function optionalText(value: unknown) {
+  return typeof value === "string" || value === null ? value : undefined;
+}
+
 export function OPTIONS(request: Request) {
   return optionsResponse(request);
 }
@@ -30,6 +34,13 @@ export async function PATCH(request: Request, context: { params: Promise<{ taskI
     priority: typeof parsed.body.priority === "string" ? parsed.body.priority : undefined,
     assigneeIds: parsed.body.assigneeIds === undefined ? undefined : stringIds(parsed.body.assigneeIds),
     inBacklog: typeof parsed.body.inBacklog === "boolean" ? parsed.body.inBacklog : undefined,
+    detailsHtml: optionalText(parsed.body.detailsHtml),
+    websiteUrl: optionalText(parsed.body.websiteUrl),
+    dueDate: optionalText(parsed.body.dueDate),
+    reporterId: optionalText(parsed.body.reporterId),
+    reporterEmail: optionalText(parsed.body.reporterEmail),
+    customerId: optionalText(parsed.body.customerId),
+    source: optionalText(parsed.body.source),
   });
   if (!updated.ok) {
     const missing = updated.error === boardCopy.taskNotFound;

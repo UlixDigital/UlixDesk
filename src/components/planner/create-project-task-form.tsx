@@ -56,6 +56,7 @@ export function CreateProjectTaskForm({
             assigneeIds,
             inBacklog: destination === "backlog",
             boardStatus: "OPEN",
+            fromPlanner: true,
           }).then((result) => {
             setSaving(false);
             if (result.error) {

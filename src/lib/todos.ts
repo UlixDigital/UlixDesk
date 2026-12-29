@@ -7,6 +7,7 @@ import {
 } from "@/lib/todo-copy";
 import { canManageWorkspace } from "@/lib/users-validation";
 import { boardStatusForLegacyStatus } from "@/lib/board-workflow";
+import type { TaskSource } from "@/lib/task-fields";
 
 /**
  * Owners and admins see every to-do. Managers and members see to-dos they
@@ -145,6 +146,7 @@ export async function createTodo(input: {
   title: string;
   description?: string | null;
   assigneeIds?: string[] | null;
+  source?: TaskSource;
 }) {
   const title = cleanTodoTitle(input.title);
   if (!title.ok) return title;
@@ -167,6 +169,8 @@ export async function createTodo(input: {
       status: "open",
       boardStatus: "OPEN",
       createdById: input.actor.id,
+      reporterId: input.actor.id,
+      source: input.source ?? "PROJECT_TODOS",
       assignees: { create: assignees.ids.map((userId) => ({ userId })) },
     },
     include: todoInclude,
@@ -209,6 +213,7 @@ export async function updateTodo(input: {
       data: {
         title: title.title,
         description: description.description,
+        ...(description.description === existing.description ? {} : { detailsHtml: null }),
         assignees: { create: assignees.ids.map((userId) => ({ userId })) },
       },
       include: todoInclude,
@@ -376,6 +381,7 @@ export async function todoIdForTime(input: {
         title: draft,
         description: null,
         assigneeIds: null,
+        source: "TIME_TRACKER",
       });
       if (!created.ok) return created;
       todoId = created.todo.id;

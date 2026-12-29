@@ -72,10 +72,13 @@ export function validateDeskAttachment(input: {
   sizeBytes: number;
   existingCount: number;
   incomingCount?: number;
+  /** Names the record in the count limit message. */
+  subject?: "ticket" | "task";
 }): DeskAttachmentCheck {
   const incomingCount = input.incomingCount ?? 1;
   if (input.existingCount + incomingCount > DESK_ATTACHMENT_MAX_FILES) {
-    return { ok: false, error: `A ticket can have at most ${DESK_ATTACHMENT_MAX_FILES} attachments.` };
+    const subject = input.subject ?? "ticket";
+    return { ok: false, error: `A ${subject} can have at most ${DESK_ATTACHMENT_MAX_FILES} attachments.` };
   }
   if (!Number.isFinite(input.sizeBytes) || input.sizeBytes <= 0) {
     return { ok: false, error: "Choose a file to upload." };
@@ -93,4 +96,27 @@ export function validateDeskAttachment(input: {
 
 export function deskAttachmentDisposition(mimeType: string) {
   return DESK_SAFE_IMAGE_MIMES.has(mimeType) ? "inline" : "attachment";
+}
+
+/** Images open inline and everything else downloads. Used by ticket and task files. */
+export function deskAttachmentResponse(file: {
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  content: Uint8Array;
+}) {
+  const fileName = sanitizeDeskFileName(file.fileName).replace(/"/g, "");
+  // Header values must be Latin-1, so other names travel in `filename*`.
+  const ascii = fileName.replace(/[^\x20-\x7E]/g, "_");
+  const encoded = ascii === fileName ? "" : `; filename*=UTF-8''${encodeURIComponent(fileName)}`;
+  return new Response(new Uint8Array(file.content), {
+    status: 200,
+    headers: {
+      "Content-Type": file.mimeType,
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "private, no-store",
+      "Content-Disposition": `${deskAttachmentDisposition(file.mimeType)}; filename="${ascii}"${encoded}`,
+      "Content-Length": String(file.sizeBytes),
+    },
+  });
 }
