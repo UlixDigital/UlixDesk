@@ -34,7 +34,7 @@ export function buildAppNav(user: { role: string } | null | undefined): AppNavMo
 
   const admin: AppNavLink[] = [
     { href: "/clients", label: "Clients" },
-    { href: "/projects", label: "Projects" },
+    { href: "/projects", label: "Project Registry" },
   ];
 
   const groups: AppNavGroup[] = [];

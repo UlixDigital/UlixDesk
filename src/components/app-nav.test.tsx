@@ -42,7 +42,7 @@ describe("primary nav order", () => {
       "Quotations",
       "Reports",
       "Clients",
-      "Projects",
+      "Project Registry",
       "Timesheets",
       "Team",
       "Settings",

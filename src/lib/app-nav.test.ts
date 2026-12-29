@@ -7,7 +7,7 @@ describe("sidebar navigation grouping", () => {
     expect(nav.top.map((item) => item.label)).toEqual(["Overview", "Planner", "Desk"]);
     expect(nav.groups.map((group) => group.label)).toEqual(["Billing", "Admin"]);
     expect(nav.groups[0]?.items.map((item) => item.label)).toEqual(["Invoices", "Quotations", "Reports"]);
-    expect(nav.groups[1]?.items.map((item) => item.label)).toEqual(["Clients", "Projects"]);
+    expect(nav.groups[1]?.items.map((item) => item.label)).toEqual(["Clients", "Project Registry"]);
     expect(flattenAppNav(nav).map((item) => item.href)).toContain("/desk");
   });
 
@@ -24,7 +24,7 @@ describe("sidebar navigation grouping", () => {
     const labels = flattenAppNav(nav).map((item) => item.label);
     expect(labels).toContain("Desk");
     expect(labels).toContain("Clients");
-    expect(labels).toContain("Projects");
+    expect(labels).toContain("Project Registry");
     expect(labels).toContain("Reports");
     expect(labels).not.toContain("Invoices");
     expect(labels).not.toContain("Quotations");
