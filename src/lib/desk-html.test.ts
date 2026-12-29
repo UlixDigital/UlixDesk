@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deskHtmlToText, sanitizeDeskHtml } from "@/lib/desk-html";
+import { deskHtmlToText, plainTextToDeskHtml, sanitizeDeskHtml } from "@/lib/desk-html";
 
 describe("desk HTML sanitizer", () => {
   it("keeps allowed formatting", () => {
@@ -38,5 +38,9 @@ describe("desk HTML sanitizer", () => {
     expect(clean).toContain('rel="noopener noreferrer"');
     expect(clean).toContain('target="_blank"');
     expect(deskHtmlToText(clean)).toContain("Safe");
+  });
+
+  it("turns plain text into escaped paragraphs", () => {
+    expect(plainTextToDeskHtml("Line <one>\n\nLine two")).toBe("<p>Line &lt;one&gt;</p><p>Line two</p>");
   });
 });

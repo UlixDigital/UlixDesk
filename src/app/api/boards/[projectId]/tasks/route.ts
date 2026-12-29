@@ -21,6 +21,12 @@ export async function POST(request: Request, context: { params: Promise<{ projec
     projectId,
     title: typeof parsed.body.title === "string" ? parsed.body.title : "",
     description: typeof parsed.body.description === "string" ? parsed.body.description : null,
+    detailsHtml:
+      parsed.body.detailsHtml === undefined
+        ? undefined
+        : typeof parsed.body.detailsHtml === "string"
+          ? parsed.body.detailsHtml
+          : null,
     boardStatus: typeof parsed.body.boardStatus === "string" ? parsed.body.boardStatus : null,
     priority: typeof parsed.body.priority === "string" ? parsed.body.priority : null,
     assigneeIds: stringIds(parsed.body.assigneeIds),

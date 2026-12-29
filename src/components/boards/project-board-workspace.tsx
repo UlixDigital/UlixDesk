@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { createBoardTaskAction, moveBoardTaskAction, updateBoardTaskAction } from "@/app/boards/actions";
 import { assigneeInitials, BoardPriorityBadge, BoardStatusBadge } from "@/components/boards/board-badges";
+import { DeskRichTextEditor } from "@/components/desk/desk-rich-text";
 import { boardCopy } from "@/lib/board-copy";
 import {
   BOARD_EXTRA_COLUMNS,
@@ -48,7 +49,7 @@ type ViewName = "list" | "board" | "backlog";
 
 type Draft = {
   title: string;
-  description: string;
+  detailsHtml: string;
   boardStatus: BoardStatus;
   priority: BoardPriority;
   assigneeIds: string[];
@@ -58,7 +59,7 @@ type Draft = {
 
 const emptyDraft = (inBacklog: boolean, userId: string): Draft => ({
   title: "",
-  description: "",
+  detailsHtml: "",
   boardStatus: "OPEN",
   priority: "MEDIUM",
   assigneeIds: [userId],
@@ -226,7 +227,7 @@ export function ProjectBoardWorkspace({
               createBoardTaskAction({
                 projectId: project.id,
                 title: draft.title,
-                description: draft.description,
+                detailsHtml: draft.detailsHtml,
                 boardStatus: draft.inBacklog ? "OPEN" : draft.boardStatus,
                 priority: draft.priority,
                 assigneeIds: draft.assigneeIds,
@@ -517,7 +518,7 @@ function CreateTaskModal({
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-4" data-testid="board-task-modal">
       <form
-        className="w-full max-w-lg rounded-2xl border border-slate-200 bg-surface p-5 shadow-xl"
+        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-surface p-5 shadow-xl"
         onSubmit={(event) => {
           event.preventDefault();
           void onSave(draft);
@@ -538,14 +539,16 @@ function CreateTaskModal({
             required
           />
         </label>
-        <label className="mt-3 block text-sm font-medium text-ink">
-          {boardCopy.descriptionLabel}
-          <textarea
-            className={`${ui.input} mt-1 min-h-24`}
-            value={draft.description}
-            onChange={(event) => setDraft({ ...draft, description: event.target.value })}
-          />
-        </label>
+        <div className="mt-3">
+          <p className="text-sm font-medium text-ink">{boardCopy.descriptionLabel}</p>
+          <div className="mt-1">
+            <DeskRichTextEditor
+              value={draft.detailsHtml}
+              onChange={(detailsHtml) => setDraft((current) => ({ ...current, detailsHtml }))}
+              label={boardCopy.descriptionLabel}
+            />
+          </div>
+        </div>
         <label className="mt-3 block text-sm font-medium text-ink">
           {boardCopy.dueDateLabel}
           <span className="ml-2 text-xs font-normal text-slate-500">{boardCopy.dueDateOptional}</span>
