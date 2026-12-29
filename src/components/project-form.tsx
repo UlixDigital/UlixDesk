@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useState, type ReactNode } from "react";
+import { useActionState, useEffect, type ReactNode } from "react";
+import { describedBy, Field, useSyncedState } from "@/components/form-field";
+import { ProjectFields } from "@/components/project-fields";
 import { submitWithoutFormReset } from "@/components/submit-without-form-reset";
 import { StatusBadge } from "@/components/status-badge";
 import { cn } from "@/lib/cn";
 import type { ClientOption } from "@/lib/project-display";
-import { rateCopy } from "@/lib/rate-copy";
 import { ui } from "@/lib/ui";
 import type { ProjectFormState } from "@/lib/project-validation";
 
@@ -44,17 +45,8 @@ export function ProjectForm({
 }) {
   const [state, formAction, isPending] = useActionState(action, initialState);
   const serverKey = JSON.stringify(state.values);
-  const [name, setName] = useSyncedState(state.values.name, serverKey);
-  const [details, setDetails] = useSyncedState(
-    state.values.description,
-    serverKey,
-  );
   const [clientId, setClientId] = useSyncedState(
     state.values.clientId,
-    serverKey,
-  );
-  const [billable, setBillable] = useSyncedState(
-    state.values.billable,
     serverKey,
   );
   const selectedClient = clients.find((client) => client.id === clientId);
@@ -117,129 +109,52 @@ export function ProjectForm({
             {state.errors.form ?? "Check the highlighted fields and try again."}
           </div>
         ) : null}
-        <Field
-          id="project-name"
-          label="Name"
-          required
-          error={state.errors.name}
-        >
-          <input
-            id="project-name"
-            name="name"
-            type="text"
-            required
-            autoFocus={autoFocusName}
-            autoComplete="off"
-            maxLength={200}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            aria-invalid={state.errors.name ? true : undefined}
-            aria-describedby={
-              state.errors.name ? "project-name-error" : undefined
-            }
-            className={cn(ui.input, state.errors.name && ui.inputError)}
-          />
-        </Field>
-        <Field
-          id="project-description"
-          label="Description"
-          error={state.errors.description}
-          hint="Optional details about the work."
-        >
-          <textarea
-            id="project-description"
-            name="description"
-            rows={4}
-            maxLength={2000}
-            value={details}
-            onChange={(event) => setDetails(event.target.value)}
-            aria-invalid={state.errors.description ? true : undefined}
-            aria-describedby={describedBy(
-              "project-description-hint",
-              state.errors.description ? "project-description-error" : undefined,
-            )}
-            className={cn(
-              ui.input,
-              "min-h-28 resize-y",
-              state.errors.description && ui.inputError,
-            )}
-          />
-        </Field>
-        <Field
-          id="project-client"
-          label="Client"
-          error={state.errors.clientId}
-          hint={
-            selectedClient?.archived
-              ? undefined
-              : "Choose one active client, or leave this blank."
-          }
-        >
-          <select
+        <ProjectFields values={state.values} errors={state.errors} autoFocusName={autoFocusName}>
+          <Field
             id="project-client"
-            name="clientId"
-            value={clientId}
-            onChange={(event) => setClientId(event.target.value)}
-            aria-invalid={state.errors.clientId ? true : undefined}
-            aria-describedby={describedBy(
+            label="Client"
+            error={state.errors.clientId}
+            hint={
               selectedClient?.archived
-                ? "project-client-archived"
-                : "project-client-hint",
-              state.errors.clientId ? "project-client-error" : undefined,
-            )}
-            className={cn(ui.input, state.errors.clientId && ui.inputError)}
+                ? undefined
+                : "Choose one active client, or leave this blank."
+            }
           >
-            <option value="">No client</option>
-            {clients.map((client) => (
-              <option key={client.id} value={client.id}>
-                {client.archived ? `${client.name} (Archived)` : client.name}
-              </option>
-            ))}
-          </select>
-          {selectedClient?.archived ? (
-            <p
-              id="project-client-archived"
-              className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-600"
+            <select
+              id="project-client"
+              name="clientId"
+              value={clientId}
+              onChange={(event) => setClientId(event.target.value)}
+              aria-invalid={state.errors.clientId ? true : undefined}
+              aria-describedby={describedBy(
+                selectedClient?.archived
+                  ? "project-client-archived"
+                  : "project-client-hint",
+                state.errors.clientId ? "project-client-error" : undefined,
+              )}
+              className={cn(ui.input, state.errors.clientId && ui.inputError)}
             >
-              <StatusBadge status="Archived" />
-              <span>
-                This client is archived. The project keeps this link until you
-                choose an active client or clear it.
-              </span>
-            </p>
-          ) : null}
-        </Field>
-        <div>
-          <label className="flex cursor-pointer items-start gap-3">
-            <span className="relative mt-0.5 inline-flex h-6 w-11 shrink-0">
-              <input
-                id="project-billable"
-                name="billable"
-                type="checkbox"
-                value="on"
-                checked={billable}
-                onChange={(event) => setBillable(event.target.checked)}
-                className="peer sr-only"
-              />
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 rounded-full bg-slate-300 transition-colors peer-checked:bg-primary-700 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"
-              />
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-5"
-              />
-            </span>
-            <span>
-              <span className="text-sm font-medium text-slate-800">
-                Billable
-              </span>
-              <span className="mt-0.5 block text-xs text-slate-500">
-                {rateCopy.projectBillableHint}
-              </span>
-            </span>
-          </label>
-        </div>
+              <option value="">No client</option>
+              {clients.map((client) => (
+                <option key={client.id} value={client.id}>
+                  {client.archived ? `${client.name} (Archived)` : client.name}
+                </option>
+              ))}
+            </select>
+            {selectedClient?.archived ? (
+              <p
+                id="project-client-archived"
+                className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-600"
+              >
+                <StatusBadge status="Archived" />
+                <span>
+                  This client is archived. The project keeps this link until you
+                  choose an active client or clear it.
+                </span>
+              </p>
+            ) : null}
+          </Field>
+        </ProjectFields>
         <div className="flex flex-col-reverse gap-3 border-t border-slate-200 pt-5 sm:flex-row sm:justify-end">
           <Link href={cancelHref} className={ui.secondaryButton}>
             Cancel
@@ -248,70 +163,6 @@ export function ProjectForm({
         </div>
       </form>
       {after ? <div className="mt-8">{after}</div> : null}
-    </div>
-  );
-}
-
-function useSyncedState<T>(value: T, serverKey: string) {
-  const [local, setLocal] = useState(value);
-  const [seen, setSeen] = useState(serverKey);
-  if (seen !== serverKey) {
-    setSeen(serverKey);
-    setLocal(value);
-  }
-  return [local, setLocal] as const;
-}
-
-function describedBy(...ids: Array<string | undefined>) {
-  const value = ids.filter(Boolean).join(" ");
-  return value || undefined;
-}
-
-function Field({
-  id,
-  label,
-  required = false,
-  error,
-  hint,
-  children,
-}: {
-  id: string;
-  label: string;
-  required?: boolean;
-  error?: string;
-  hint?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div>
-      <div className="mb-1.5 flex items-baseline justify-between gap-3">
-        <label htmlFor={id} className="text-sm font-medium text-slate-800">
-          {label}
-          {required ? (
-            <>
-              <span className="text-rose-700" aria-hidden="true">
-                {" "}
-                *
-              </span>
-              <span className="sr-only"> (required)</span>
-            </>
-          ) : null}
-        </label>
-        {required ? null : (
-          <span className="text-xs text-slate-500">Optional</span>
-        )}
-      </div>
-      {children}
-      {hint ? (
-        <p id={`${id}-hint`} className="mt-1.5 text-xs text-slate-500">
-          {hint}
-        </p>
-      ) : null}
-      {error ? (
-        <p id={`${id}-error`} className="mt-1.5 text-sm text-rose-700">
-          {error}
-        </p>
-      ) : null}
     </div>
   );
 }
