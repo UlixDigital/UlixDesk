@@ -21,6 +21,7 @@ export type AppNavModel = {
 export function buildAppNav(user: { role: string } | null | undefined): AppNavModel {
   const top: AppNavLink[] = [];
   if (can(user, "viewDashboard")) top.push({ href: "/dashboard", label: "Overview" });
+  if (can(user, "useBoards")) top.push({ href: "/boards", label: "Projects" });
   if (can(user, "usePlanner")) top.push({ href: "/planner", label: "Planner" });
   if (can(user, "useDesk")) top.push({ href: "/desk", label: "Desk" });
 

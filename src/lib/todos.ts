@@ -6,6 +6,7 @@ import {
   todoCopy,
 } from "@/lib/todo-copy";
 import { canManageWorkspace } from "@/lib/users-validation";
+import { boardStatusForLegacyStatus } from "@/lib/board-workflow";
 
 /**
  * Owners and admins see every to-do. Managers and members see to-dos they
@@ -164,6 +165,7 @@ export async function createTodo(input: {
       title: title.title,
       description: description.description,
       status: "open",
+      boardStatus: "OPEN",
       createdById: input.actor.id,
       assignees: { create: assignees.ids.map((userId) => ({ userId })) },
     },
@@ -224,7 +226,10 @@ export async function setTodoStatus(input: {
   if (!existing) return { ok: false as const, error: todoCopy.notFound };
   const row = await prisma.todo.update({
     where: { id: existing.id },
-    data: { status: input.status },
+    data: {
+      status: input.status,
+      boardStatus: boardStatusForLegacyStatus(input.status, existing.boardStatus),
+    },
     include: todoInclude,
   });
   return { ok: true as const, todo: toRecord(row) };

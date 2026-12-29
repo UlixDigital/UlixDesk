@@ -11,6 +11,7 @@ import {
   listPlannerProjects,
   listRecentPlannerBoards,
 } from "@/lib/planner";
+import { listActiveUsers } from "@/lib/users";
 
 export const dynamic = "force-dynamic";
 
@@ -30,12 +31,13 @@ export default async function PlannerPage({
     const query = next.toString();
     redirect(query ? `/planner/${boardId}?${query}` : `/planner/${boardId}`);
   }
-  const [boards, recent, inbox, projects, invitees, gmail] = await Promise.all([
+  const [boards, recent, inbox, projects, invitees, people, gmail] = await Promise.all([
     listPlannerBoards(user),
     listRecentPlannerBoards(user),
     listPlannerInbox(user),
     listPlannerProjects(),
     listPlannerInvitees(user),
+    listActiveUsers(),
     loadPlannerGmailState(user, params.gmailSetup),
   ]);
   return (
@@ -47,6 +49,7 @@ export default async function PlannerPage({
       inbox={inbox.map(serializeInbox)}
       projects={projects}
       invitees={invitees}
+      people={people.map((person) => ({ id: person.id, name: person.name }))}
       gmailConfigured={gmail.gmailConfigured}
       gmailAccounts={gmail.gmailAccounts}
       gmailNotice={params.gmail ?? null}

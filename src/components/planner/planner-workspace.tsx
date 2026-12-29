@@ -27,6 +27,7 @@ import {
 } from "@/app/planner/actions";
 import { InboxIcon, PlannerIcon, SwitchBoardsIcon } from "@/components/icons";
 import { CardDetailModal } from "@/components/planner/card-detail-modal";
+import { CreateProjectTaskForm } from "@/components/planner/create-project-task-form";
 import { GmailReader } from "@/components/planner/gmail-reader";
 import { PlannerHeadlineFields, PlannerDescriptionField, fieldClass, selectClass } from "@/components/planner/planner-fields";
 import { cn } from "@/lib/cn";
@@ -106,6 +107,7 @@ export function PlannerWorkspace({
   inbox,
   projects,
   invitees,
+  people,
   gmailConfigured,
   gmailAccounts,
   gmailNotice,
@@ -117,6 +119,7 @@ export function PlannerWorkspace({
   inbox: InboxView[];
   projects: PlannerProjectOption[];
   invitees: PlannerMemberOption[];
+  people: Array<{ id: string; name: string }>;
   gmailConfigured: boolean;
   gmailAccounts: GmailAccountView[];
   gmailNotice: string | null;
@@ -193,6 +196,7 @@ export function PlannerWorkspace({
             userId={userId}
             invitees={invitees}
             projects={projects}
+            people={people}
             onRun={run}
             onError={setError}
             onCreateBoard={() => setSwitchOpen(true)}
@@ -844,6 +848,7 @@ function BoardPane({
   userId,
   invitees,
   projects,
+  people,
   onRun,
   onError,
   onCreateBoard,
@@ -852,6 +857,7 @@ function BoardPane({
   userId: string;
   invitees: PlannerMemberOption[];
   projects: PlannerProjectOption[];
+  people: Array<{ id: string; name: string }>;
   onRun: (action: () => Promise<{ error: string | null; boardId?: string }>) => Promise<unknown>;
   onError: (error: string | null) => void;
   onCreateBoard: () => void;
@@ -860,6 +866,7 @@ function BoardPane({
   const [listDraft, setListDraft] = useState<ListDraft>(emptyListDraft);
   const [shareOpen, setShareOpen] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
+  const [creatingProjectTask, setCreatingProjectTask] = useState(false);
   const [lists, setLists] = useState(board?.lists ?? []);
   const isCreator = board?.createdById === userId;
 
@@ -912,7 +919,17 @@ function BoardPane({
         <button type="button" className={headerBtn} onClick={() => setActionsOpen((open) => !open)}>
           {plannerCopy.boardActions}
         </button>
+        <button type="button" className={headerBtn} onClick={() => setCreatingProjectTask(true)}>
+          + Project task
+        </button>
       </header>
+      {creatingProjectTask ? (
+        <CreateProjectTaskForm
+          projects={projects}
+          people={people}
+          onClose={() => setCreatingProjectTask(false)}
+        />
+      ) : null}
       {shareOpen && isCreator ? <SharePanel board={board} invitees={invitees} onRun={onRun} /> : null}
       {actionsOpen ? <RenameBoardForm board={board} onRun={onRun} /> : null}
       <div className="flex min-h-0 flex-1 items-start gap-3 overflow-x-auto p-3 pb-2" data-testid="planner-lists">
@@ -924,6 +941,7 @@ function BoardPane({
             listCount={lists.length}
             lists={lists}
             projects={projects}
+            people={people}
             onRun={onRun}
             onToggleComplete={toggleCardComplete}
           />
@@ -1085,6 +1103,7 @@ function ListColumn({
   listCount,
   lists,
   projects,
+  people,
   onRun,
   onToggleComplete,
 }: {
@@ -1093,6 +1112,7 @@ function ListColumn({
   listCount: number;
   lists: BoardView["lists"];
   projects: PlannerProjectOption[];
+  people: Array<{ id: string; name: string }>;
   onRun: (action: () => Promise<{ error: string | null }>) => Promise<unknown>;
   onToggleComplete: (cardId: string, completed: boolean) => Promise<void>;
 }) {
@@ -1107,6 +1127,7 @@ function ListColumn({
   const [draft, setDraft] = useState<CardDraft>(emptyDraft);
   const [editing, setEditing] = useState<PlannerCardRecord | null>(null);
   const [viewingId, setViewingId] = useState<string | null>(null);
+  const [creatingFromCard, setCreatingFromCard] = useState<PlannerCardRecord | null>(null);
   const viewing = list.cards.find((card) => card.id === viewingId);
 
   function onDrop(event: DragEvent<HTMLElement>) {
@@ -1289,6 +1310,20 @@ function ListColumn({
             await onRun(() => deleteCardAction(viewing.id));
             setViewingId(null);
           }}
+          onCreateProjectTask={() => {
+            setCreatingFromCard(viewing);
+            setViewingId(null);
+          }}
+        />
+      ) : null}
+      {creatingFromCard ? (
+        <CreateProjectTaskForm
+          projects={projects}
+          people={people}
+          initialTitle={creatingFromCard.title}
+          initialDescription={creatingFromCard.shortDescription ?? ""}
+          initialProjectId={creatingFromCard.projectId ?? list.projectId ?? ""}
+          onClose={() => setCreatingFromCard(null)}
         />
       ) : null}
       {editing ? (

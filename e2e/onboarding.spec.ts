@@ -66,7 +66,7 @@ for (const theme of themes) {
       await page.goto("/clients");
       const nav = page.getByRole("navigation", { name: "Primary" });
       await expect(nav.getByRole("link", { name: "Project Registry" })).toHaveAttribute("href", "/projects");
-      await expect(nav.getByRole("link", { name: "Projects", exact: true })).toHaveCount(0);
+      await expect(nav.locator('a[href="/boards"]')).toHaveText("Projects");
       await openOnboarding(page, theme);
       await expect(page.getByRole("radio", { name: "Create new client" })).toBeChecked();
       await expect(page.locator("#client-currency")).toHaveValue("USD");

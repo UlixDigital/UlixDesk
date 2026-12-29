@@ -27,6 +27,7 @@ export default async function PlannerBoardPage({
       inbox={loaded.inbox.map(serializeInbox)}
       projects={loaded.projects}
       invitees={loaded.invitees}
+      people={loaded.people}
       gmailConfigured={loaded.gmailConfigured}
       gmailAccounts={loaded.gmailAccounts}
       gmailNotice={query.gmail ?? null}
