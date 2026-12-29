@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { LocalDateTime } from "@/components/local-date-time";
+import { linkEmailMessage, type EmailOutcome } from "@/lib/email-copy";
 import { ui } from "@/lib/ui";
 
 type Invite = {
@@ -37,6 +38,7 @@ export function DeskCustomersPanel({
   const [company, setCompany] = useState("");
   const [error, setError] = useState("");
   const [inviteUrl, setInviteUrl] = useState("");
+  const [emailMessage, setEmailMessage] = useState("");
   const [copied, setCopied] = useState(false);
   const [pending, setPending] = useState(false);
 
@@ -45,6 +47,7 @@ export function DeskCustomersPanel({
     setPending(true);
     setError("");
     setCopied(false);
+    setEmailMessage("");
     const response = await fetch("/api/desk/customers/invites", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -57,6 +60,7 @@ export function DeskCustomersPanel({
       return;
     }
     setInviteUrl(payload.inviteUrl);
+    setEmailMessage(linkEmailMessage(payload.emailStatus as EmailOutcome, payload.invite.email));
     setName("");
     setEmail("");
     setCompany("");
@@ -100,7 +104,7 @@ export function DeskCustomersPanel({
       <form onSubmit={inviteCustomer} className="rounded-xl border border-slate-200 bg-surface p-5">
         <h2 className="text-sm font-semibold text-ink">Invite customer</h2>
         <p className="mt-1 text-sm text-slate-600">
-          Creates a single-use invite link. Email sending is on hold, so copy the link and share it yourself.
+          Creates a single-use invite link and emails it when email is set up. You can always copy the link.
         </p>
         {error ? (
           <p role="alert" className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">
@@ -132,6 +136,9 @@ export function DeskCustomersPanel({
         </button>
         {inviteUrl ? (
           <div className="mt-4 rounded-lg border border-slate-200 bg-page p-3">
+            <p role="status" className="mb-2 text-sm text-slate-600">
+              {emailMessage}
+            </p>
             <p className="break-all text-sm text-ink">{inviteUrl}</p>
             <button type="button" className={`${ui.secondaryButton} mt-3`} onClick={copyLink}>
               {copied ? "Copied" : "Copy invite link"}

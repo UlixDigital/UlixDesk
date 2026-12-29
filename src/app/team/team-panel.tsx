@@ -25,6 +25,7 @@ const initial: TeamState = {
   error: null,
   link: null,
   linkNote: null,
+  emailNote: null,
   name: "",
   email: "",
   role: "member",
@@ -44,6 +45,7 @@ export function TeamPanel({
   const roles = assignableRoles(actorRole);
   const link = created.link ?? reset.link;
   const linkNote = created.link ? created.linkNote : reset.link ? reset.linkNote : null;
+  const emailNote = created.link ? created.emailNote : reset.link ? reset.emailNote : null;
   const error = created.error ?? reset.error;
 
   return (
@@ -61,6 +63,7 @@ export function TeamPanel({
       {link ? (
         <div role="status" className="mt-4 rounded-lg border border-primary-200 bg-primary-50 px-4 py-3 text-sm text-accent">
           <p className="font-medium">{linkNote}</p>
+          {emailNote ? <p className="mt-1">{emailNote}</p> : null}
           <p className="mt-2 break-all font-mono text-xs">{link}</p>
         </div>
       ) : null}

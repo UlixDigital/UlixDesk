@@ -104,7 +104,13 @@ export async function resetTeamPassword(input: {
     return { ok: false as const, error: authCopy.cannotManageOwner };
   }
   const token = await issueSetupToken(target.id);
-  return { ok: true as const, token, email: target.email };
+  return {
+    ok: true as const,
+    token,
+    email: target.email,
+    name: target.name,
+    deactivated: Boolean(target.deactivatedAt),
+  };
 }
 
 export async function setTeamRole(input: {

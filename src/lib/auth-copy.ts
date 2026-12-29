@@ -32,7 +32,7 @@ export const authCopy = {
   savingPassword: "Saving…",
   teamTitle: "Team",
   teamIntro:
-    "Add a staff member and give them a set-password link. UlixDesk does not email the link. Copy it and give it to them.",
+    "Add a staff member and give them a set-password link. UlixDesk emails it when email is set up, and you can always copy it.",
   addMember: "Add team member",
   adding: "Adding…",
   nameLabel: "Name",
