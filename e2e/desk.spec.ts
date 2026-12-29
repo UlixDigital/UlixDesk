@@ -8,7 +8,7 @@ const PNG_1X1 = Buffer.from(
   "base64",
 );
 
-test("sidebar groups Billing and Admin and shows Desk for every role", async ({ browser }) => {
+test("sidebar groups Billing and Admin and shows Support Queue for every role", async ({ browser }) => {
   const prisma = new PrismaClient();
   const manager = await prisma.user.create({
     data: { email: "desk-manager@ulix.test", name: "Desk Manager", role: "manager", passwordHash: "unused" },
@@ -25,7 +25,7 @@ test("sidebar groups Billing and Admin and shows Desk for every role", async ({ 
     const ownerPage = await ownerContext.newPage();
     await ownerPage.goto("/dashboard");
     const ownerNav = ownerPage.getByRole("navigation", { name: "Primary" });
-    await expect(ownerNav.getByRole("link", { name: "Desk" })).toBeVisible();
+    await expect(ownerNav.getByRole("link", { name: "Support Queue" })).toBeVisible();
     await expect(ownerNav.getByRole("group", { name: "Billing" })).toBeVisible();
     await expect(ownerNav.getByRole("group", { name: "Admin" })).toBeVisible();
     await expect(ownerNav.getByRole("link", { name: "Invoices" })).toBeVisible();
@@ -35,7 +35,7 @@ test("sidebar groups Billing and Admin and shows Desk for every role", async ({ 
     const managerPage = await managerContext.newPage();
     await managerPage.goto("/dashboard");
     const managerNav = managerPage.getByRole("navigation", { name: "Primary" });
-    await expect(managerNav.getByRole("link", { name: "Desk" })).toBeVisible();
+    await expect(managerNav.getByRole("link", { name: "Support Queue" })).toBeVisible();
     await expect(managerNav.getByRole("link", { name: "Reports" })).toBeVisible();
     await expect(managerNav.getByRole("link", { name: "Invoices" })).toHaveCount(0);
     await expect(managerNav.getByRole("link", { name: "Quotations" })).toHaveCount(0);
@@ -44,11 +44,11 @@ test("sidebar groups Billing and Admin and shows Desk for every role", async ({ 
     const memberPage = await memberContext.newPage();
     await memberPage.goto("/clients");
     const memberNav = memberPage.getByRole("navigation", { name: "Primary" });
-    await expect(memberNav.getByRole("link", { name: "Desk" })).toBeVisible();
+    await expect(memberNav.getByRole("link", { name: "Support Queue" })).toBeVisible();
     await expect(memberNav.getByRole("link", { name: "Invoices" })).toHaveCount(0);
     await expect(memberNav.getByRole("link", { name: "Quotations" })).toHaveCount(0);
-    await memberNav.getByRole("link", { name: "Desk" }).click();
-    await expect(memberPage.getByRole("heading", { name: "Desk", exact: true })).toBeVisible();
+    await memberNav.getByRole("link", { name: "Support Queue" }).click();
+    await expect(memberPage.getByRole("heading", { name: "Support Queue", exact: true })).toBeVisible();
   } finally {
     await ownerContext.close();
     await managerContext.close();
@@ -69,7 +69,7 @@ test("creates, filters, assigns, downloads, and transitions a Desk ticket", asyn
     await signIn(context, prisma);
     const page = await context.newPage();
     await page.goto("/desk");
-    await expect(page.getByRole("heading", { name: "Desk", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Support Queue", exact: true })).toBeVisible();
     await page.getByRole("link", { name: "New ticket" }).click();
     await expect(page.getByRole("heading", { name: "New ticket" })).toBeVisible();
 
@@ -92,7 +92,7 @@ test("creates, filters, assigns, downloads, and transitions a Desk ticket", asyn
     await expect(page.getByRole("img", { name: "checkout.png" })).toBeVisible();
     await expect(page.getByRole("link", { name: "checkout.png" })).toBeVisible();
 
-    await page.getByRole("link", { name: "Desk", exact: true }).first().click();
+    await page.getByRole("main").getByRole("link", { name: "Support Queue" }).click();
     await page.getByPlaceholder("Search DESK key, summary, or email").fill("Checkout");
     await page.getByRole("button", { name: "Search" }).click();
     await expect(page.getByRole("link", { name: "Checkout button does nothing" })).toBeVisible();

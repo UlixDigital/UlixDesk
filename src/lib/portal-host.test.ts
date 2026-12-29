@@ -32,6 +32,7 @@ describe("support host routing", () => {
   it("blocks staff routes on the support host", () => {
     expect(supportHostDecision("/dashboard")).toEqual({ type: "not-found", api: false });
     expect(supportHostDecision("/desk")).toEqual({ type: "not-found", api: false });
+    expect(supportHostDecision("/my-desk")).toEqual({ type: "not-found", api: false });
     expect(supportHostDecision("/api/desk/tickets")).toEqual({ type: "not-found", api: true });
     expect(supportHostDecision("/api/portal/tickets")).toEqual({ type: "allow" });
     expect(supportHostDecision("/portal/login")).toEqual({ type: "allow" });
