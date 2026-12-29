@@ -3,12 +3,15 @@ import {
   NOTE_MAX,
   timeCopy,
 } from "@/lib/time-copy";
+import { wholeSecondSpan } from "@/lib/duration";
 import {
   addCalendarDays,
+  clockWithSeconds,
   isRealCalendarDate,
   isRealClockTime,
   isValidTimeZone,
   zonedDateTimeToUtc,
+  zonedParts,
 } from "@/lib/time-zone";
 
 export type TimeEntryFormValues = {
@@ -107,7 +110,7 @@ export function resolveManualEndDate(input: {
     isRealCalendarDate(date) &&
     isRealClockTime(startTime) &&
     isRealClockTime(endTime) &&
-    endTime < startTime
+    clockWithSeconds(endTime) < clockWithSeconds(startTime)
   ) {
     return addCalendarDays(date, 1);
   }
@@ -127,7 +130,7 @@ export function manualEntryEndsNextDay(input: {
   if (!isRealCalendarDate(date) || !isRealClockTime(startTime) || !isRealClockTime(endTime)) {
     return false;
   }
-  if (endTime >= startTime) return false;
+  if (clockWithSeconds(endTime) >= clockWithSeconds(startTime)) return false;
   return resolveManualEndDate(input) === addCalendarDays(date, 1);
 }
 
@@ -166,6 +169,35 @@ export function intervalErrorMessage(error: IntervalError) {
   return timeCopy.futureEnd;
 }
 
+export type StoredInterval = { startedAt: Date; endedAt: Date };
+
+/** The date and `HH:MM:SS` fields the edit form shows for a saved entry. */
+export function entryClockValues(entry: StoredInterval, timeZone: string) {
+  const span = wholeSecondSpan(entry.startedAt, entry.endedAt);
+  const start = zonedParts(span.startedAt, timeZone);
+  const end = zonedParts(span.endedAt, timeZone);
+  return {
+    date: start.date,
+    endDate: end.date,
+    startTime: `${start.time}:${start.second}`,
+    endTime: `${end.time}:${end.second}`,
+  };
+}
+
+function sameClockValues(
+  entry: StoredInterval,
+  input: { date: string; endDate: string; startTime: string; endTime: string },
+  timeZone: string,
+) {
+  const shown = entryClockValues(entry, timeZone);
+  return (
+    input.date === shown.date &&
+    input.endDate === shown.endDate &&
+    clockWithSeconds(input.startTime) === shown.startTime &&
+    clockWithSeconds(input.endTime) === shown.endTime
+  );
+}
+
 export function intervalsOverlap(
   startA: Date,
   endA: Date,
@@ -178,6 +210,8 @@ export function intervalsOverlap(
 export function validateTimeEntryInput(
   input: TimeEntryFormValues,
   now: Date,
+  /** The saved entry being edited. */
+  original?: StoredInterval,
 ):
   | { ok: true; data: NormalizedTimeEntry }
   | { ok: false; errors: TimeEntryFieldErrors; values: TimeEntryFormValues } {
@@ -232,8 +266,15 @@ export function validateTimeEntryInput(
     !errors.startTime &&
     !errors.endTime
   ) {
-    startedAt = zonedDateTimeToUtc(date, startTime, input.timeZone);
-    endedAt = zonedDateTimeToUtc(endDate, endTime, input.timeZone);
+    // Untouched times keep the stored instants, so editing a note or project
+    // never rewrites them or shortens a very short run.
+    if (original && sameClockValues(original, { date, endDate, startTime, endTime }, input.timeZone)) {
+      startedAt = original.startedAt;
+      endedAt = original.endedAt;
+    } else {
+      startedAt = zonedDateTimeToUtc(date, startTime, input.timeZone);
+      endedAt = zonedDateTimeToUtc(endDate, endTime, input.timeZone);
+    }
     if (!startedAt) errors.startTime = timeCopy.invalidTime;
     if (!endedAt) errors.endTime = timeCopy.invalidTime;
   }

@@ -46,12 +46,16 @@ export async function saveTimeEntryAction(
   const gate = await gateMutation();
   if (!gate.ok) return { errors: { form: gate.error }, values };
   const now = new Date();
-  const result = validateTimeEntryInput(values, now);
-  if (!result.ok) return { errors: result.errors, values: result.values };
-
   const id = String(formData.get("id") ?? "");
   const scope = can(gate.user, "editAllTime") ? null : gate.user.id;
   const existing = id ? await getTimeEntry(id, scope) : null;
+  const result = validateTimeEntryInput(
+    values,
+    now,
+    existing?.endedAt ? { startedAt: existing.startedAt, endedAt: existing.endedAt } : undefined,
+  );
+  if (!result.ok) return { errors: result.errors, values: result.values };
+
   if (id && (!existing || !existing.endedAt)) {
     return { errors: { form: timeCopy.entryGone }, values };
   }

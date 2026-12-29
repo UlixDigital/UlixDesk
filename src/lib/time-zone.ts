@@ -37,12 +37,19 @@ export function isRealCalendarDate(date: string) {
   );
 }
 
+/** `HH:MM`, or `HH:MM:SS` from a time input that shows seconds. */
 export function isRealClockTime(time: string) {
-  const match = /^(\d{2}):(\d{2})$/.exec(time);
+  const match = /^(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(time);
   if (!match) return false;
   const hour = Number(match[1]);
   const minute = Number(match[2]);
-  return hour <= 23 && minute <= 59;
+  const second = Number(match[3] ?? 0);
+  return hour <= 23 && minute <= 59 && second <= 59;
+}
+
+/** `09:30` becomes `09:30:00`, so clock times compare correctly as strings. */
+export function clockWithSeconds(time: string) {
+  return time.length === 5 ? `${time}:00` : time;
 }
 
 /** Weekday of a civil date. The same calendar date is the same weekday everywhere. */
@@ -155,14 +162,14 @@ export function zonedDateTimeToUtc(
     return null;
   }
   const [year, month, day] = date.split("-").map(Number);
-  const [hour, minute] = time.split(":").map(Number);
-  const desiredUtc = Date.UTC(year, month - 1, day, hour, minute, 0);
+  const [hour, minute, second = 0] = time.split(":").map(Number);
+  const desiredUtc = Date.UTC(year, month - 1, day, hour, minute, second);
   let instant = desiredUtc - timeZoneOffsetMs(desiredUtc, timeZone);
   instant = desiredUtc - timeZoneOffsetMs(instant, timeZone);
 
   const matches = (ms: number) => {
     const parts = zonedParts(new Date(ms), timeZone);
-    return parts.date === date && parts.time === time;
+    return parts.date === date && `${parts.time}:${parts.second}` === clockWithSeconds(time);
   };
 
   const hits = [instant - 3_600_000, instant, instant + 3_600_000].filter(matches);

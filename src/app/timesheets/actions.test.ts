@@ -149,6 +149,49 @@ describe("time entry actions", () => {
     ).rejects.toThrow("REDIRECT:/timesheets?date=2026-01-15&notice=overlap");
   });
 
+  it("saves a short timer entry without rewriting or zeroing its times", async () => {
+    const project = await createProject({
+      name: "Website",
+      description: null,
+      clientId: null,
+      billable: true,
+    });
+    const entry = await prisma.timeEntry.create({
+      data: {
+        projectId: project.id,
+        userId,
+        startedAt: new Date("2026-01-15T14:36:12.417Z"),
+        endedAt: new Date("2026-01-15T14:36:17.717Z"),
+        billable: true,
+        source: "timer",
+      },
+    });
+    const fields = {
+      id: entry.id,
+      projectId: project.id,
+      date: "2026-01-15",
+      startTime: "20:06:12",
+      endTime: "20:06:17",
+      billable: "true",
+      note: "Renamed",
+      timeZone: "Asia/Colombo",
+    };
+
+    await expect(saveTimeEntryAction(initialState, form(fields))).rejects.toThrow(
+      "REDIRECT:/timesheets?date=2026-01-15",
+    );
+    const renamed = await prisma.timeEntry.findUniqueOrThrow({ where: { id: entry.id } });
+    expect(renamed.note).toBe("Renamed");
+    expect(renamed.startedAt).toEqual(entry.startedAt);
+    expect(renamed.endedAt).toEqual(entry.endedAt);
+
+    await expect(
+      saveTimeEntryAction(initialState, form({ ...fields, endTime: "20:06:30" })),
+    ).rejects.toThrow("REDIRECT:/timesheets?date=2026-01-15");
+    const longer = await prisma.timeEntry.findUniqueOrThrow({ where: { id: entry.id } });
+    expect(longer.endedAt!.getTime() - longer.startedAt.getTime()).toBe(18_000);
+  });
+
   it("refuses a new entry on an archived project", async () => {
     const project = await createProject({
       name: "Old",

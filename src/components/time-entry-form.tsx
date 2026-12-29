@@ -103,6 +103,8 @@ export function TimeEntryForm({
     }
   }, [state]);
 
+  // Editing shows seconds, so a short timer run keeps distinct From and To times.
+  const clockStep = mode === "edit" ? 1 : 60;
   const resolvedEndDate = resolveManualEndDate({
     date,
     endDate,
@@ -257,7 +259,7 @@ export function TimeEntryForm({
               name="startTime"
               type="time"
               required
-              step={60}
+              step={clockStep}
               value={startTime}
               onChange={(event) => setStartTime(event.target.value)}
               aria-invalid={state.errors.startTime ? true : undefined}
@@ -271,7 +273,7 @@ export function TimeEntryForm({
               name="endTime"
               type="time"
               required
-              step={60}
+              step={clockStep}
               value={endTime}
               onChange={(event) => setEndTime(event.target.value)}
               aria-invalid={state.errors.endTime ? true : undefined}

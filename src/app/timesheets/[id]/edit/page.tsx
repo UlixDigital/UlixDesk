@@ -12,7 +12,8 @@ import { getTimeEntry, listOverlapCandidates, listProjectChoices } from "@/lib/t
 import { listPickerTodos } from "@/lib/todos";
 import { todoCopy } from "@/lib/todo-copy";
 import { timesheetsHref } from "@/lib/timesheet";
-import { isRealCalendarDate, todayInTimeZone, zonedParts } from "@/lib/time-zone";
+import { entryClockValues } from "@/lib/time-validation";
+import { isRealCalendarDate, todayInTimeZone } from "@/lib/time-zone";
 import { ui } from "@/lib/ui";
 
 type EditPageProps = {
@@ -83,10 +84,9 @@ export default async function EditTimeEntryPage({
           label: entry.todo.archivedAt ? todoCopy.archived : todoCopy.done,
         }
       : null;
-  const start = zonedParts(entry.startedAt, timeZone);
-  const end = zonedParts(entry.endedAt, timeZone);
+  const clock = entryClockValues({ startedAt: entry.startedAt, endedAt: entry.endedAt }, timeZone);
   const requestedDate = (query.date ?? "").trim();
-  const returnDate = isRealCalendarDate(requestedDate) ? requestedDate : start.date;
+  const returnDate = isRealCalendarDate(requestedDate) ? requestedDate : clock.date;
 
   return (
     <div>
@@ -106,10 +106,10 @@ export default async function EditTimeEntryPage({
           errors: {},
           values: {
             projectId: entry.projectId,
-            date: start.date,
-            endDate: end.date === start.date ? "" : end.date,
-            startTime: start.time,
-            endTime: end.time,
+            date: clock.date,
+            endDate: clock.endDate === clock.date ? "" : clock.endDate,
+            startTime: clock.startTime,
+            endTime: clock.endTime,
             billable: entry.billable,
             note: entry.note ?? "",
             todoId: entry.todoId ?? "",

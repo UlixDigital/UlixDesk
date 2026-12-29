@@ -3,6 +3,7 @@ import { timeCopy } from "@/lib/time-copy";
 import {
   billableDefault,
   emptyTimeEntryFormValues,
+  entryClockValues,
   intervalError,
   intervalsOverlap,
   manualEntryEndsNextDay,
@@ -329,5 +330,87 @@ describe("validateTimeEntryInput", () => {
     expect(billableDefault(projects, "b")).toBe(false);
     expect(billableDefault(projects, "a")).toBe(true);
     expect(billableDefault(projects, "")).toBe(true);
+  });
+});
+
+describe("editing a short entry", () => {
+  const zone = "Asia/Colombo";
+  /** A 5.3s timer run at 20:06 Colombo, stored with milliseconds. */
+  const stored = {
+    startedAt: new Date("2026-10-08T14:36:12.417Z"),
+    endedAt: new Date("2026-10-08T14:36:17.717Z"),
+  };
+  const shown = () => {
+    const clock = entryClockValues(stored, zone);
+    return values({
+      timeZone: zone,
+      date: clock.date,
+      endDate: clock.endDate === clock.date ? "" : clock.endDate,
+      startTime: clock.startTime,
+      endTime: clock.endTime,
+    });
+  };
+
+  it("shows distinct From and To times with seconds", () => {
+    expect(entryClockValues(stored, zone)).toEqual({
+      date: "2026-10-08",
+      endDate: "2026-10-08",
+      startTime: "20:06:12",
+      endTime: "20:06:17",
+    });
+  });
+
+  it("keeps the stored instants when the times are not changed", () => {
+    const result = validateTimeEntryInput({ ...shown(), note: "Renamed" }, now, stored);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.startedAt).toEqual(stored.startedAt);
+    expect(result.data.endedAt).toEqual(stored.endedAt);
+  });
+
+  it("accepts a run that starts and ends inside one clock second when unchanged", () => {
+    const blink = {
+      startedAt: new Date("2026-10-08T14:36:12.100Z"),
+      endedAt: new Date("2026-10-08T14:36:12.900Z"),
+    };
+    const result = validateTimeEntryInput(
+      values({ timeZone: zone, date: "2026-10-08", startTime: "20:06:12", endTime: "20:06:12" }),
+      now,
+      blink,
+    );
+    expect(result.ok && result.data.endedAt).toEqual(blink.endedAt);
+  });
+
+  it("saves edited seconds, and reads HH:MM as zero seconds", () => {
+    const edited = validateTimeEntryInput({ ...shown(), endTime: "20:06:45" }, now, stored);
+    expect(edited.ok).toBe(true);
+    if (!edited.ok) return;
+    expect(edited.data.startedAt.toISOString()).toBe("2026-10-08T14:36:12.000Z");
+    expect(edited.data.endedAt.toISOString()).toBe("2026-10-08T14:36:45.000Z");
+
+    const minutes = validateTimeEntryInput(
+      values({ date: "2026-10-08", startTime: "09:00", endTime: "09:00:05" }),
+      now,
+    );
+    expect(minutes.ok).toBe(true);
+    if (!minutes.ok) return;
+    expect(minutes.data.endedAt.getTime() - minutes.data.startedAt.getTime()).toBe(5_000);
+  });
+
+  it("compares HH:MM and HH:MM:SS as clock times, not as strings", () => {
+    const sameInstant = { date: "2026-10-08", endDate: "", startTime: "20:06:00", endTime: "20:06" };
+    expect(manualEntryEndsNextDay(sameInstant)).toBe(false);
+    const result = validateTimeEntryInput(values(sameInstant), now);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors.endTime).toBe(timeCopy.endAfterStart);
+    expect(manualEntryEndsNextDay({ ...sameInstant, startTime: "20:06:01" })).toBe(true);
+  });
+
+  it("rejects impossible seconds", () => {
+    const result = validateTimeEntryInput(values({ startTime: "09:00:60" }), now);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors.startTime).toBe(timeCopy.invalidTime);
   });
 });
