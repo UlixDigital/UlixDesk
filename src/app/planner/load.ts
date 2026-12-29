@@ -12,6 +12,7 @@ import {
 } from "@/lib/planner";
 import { gmailSignInConfigured, gmailUnconfiguredPreview } from "@/lib/planner-gmail-config";
 import { listPlannerGmailAccounts, schedulePlannerGmailRefresh, syncUnsyncedPlannerGmail } from "@/lib/planner-gmail";
+import { listActiveUsers } from "@/lib/users";
 import type { PlannerGmailAccountRecord } from "@/lib/planner-gmail";
 import type { PlannerInboxRecord } from "@/lib/planner";
 
@@ -57,13 +58,24 @@ export async function loadPlannerBoardPage(boardId: string, gmailSetup?: string)
   const board = await getPlannerBoard(user, boardId);
   if (!board) return null;
   await recordPlannerBoardView(user, boardId);
-  const [boards, recent, inbox, projects, invitees, gmail] = await Promise.all([
+  const [boards, recent, inbox, projects, invitees, people, gmail] = await Promise.all([
     listPlannerBoards(user),
     listRecentPlannerBoards(user),
     listPlannerInbox(user),
     listPlannerProjects(),
     listPlannerInvitees(user),
+    listActiveUsers(),
     loadPlannerGmailState(user, gmailSetup),
   ]);
-  return { user, board, boards, recent, inbox, projects, invitees, ...gmail };
+  return {
+    user,
+    board,
+    boards,
+    recent,
+    inbox,
+    projects,
+    invitees,
+    people: people.map((person) => ({ id: person.id, name: person.name })),
+    ...gmail,
+  };
 }

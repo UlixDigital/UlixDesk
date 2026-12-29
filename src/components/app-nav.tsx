@@ -20,6 +20,7 @@ import { cn } from "@/lib/cn";
 
 const icons: Record<string, ComponentType<SVGProps<SVGSVGElement>>> = {
   "/dashboard": DashboardIcon,
+  "/boards": FolderIcon,
   "/planner": PlannerIcon,
   "/desk": DeskIcon,
   "/clients": BuildingIcon,

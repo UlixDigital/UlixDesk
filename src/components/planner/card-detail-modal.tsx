@@ -28,6 +28,7 @@ export function CardDetailModal({
   onEdit,
   onToggleComplete,
   onDelete,
+  onCreateProjectTask,
 }: {
   card: PlannerCardRecord;
   listTitle: string;
@@ -35,6 +36,7 @@ export function CardDetailModal({
   onEdit: () => void;
   onToggleComplete: () => void;
   onDelete: () => Promise<void>;
+  onCreateProjectTask: () => void;
 }) {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -104,6 +106,9 @@ export function CardDetailModal({
             ) : null}
             <button type="button" className={secondaryBtn} aria-pressed={card.completed} onClick={onToggleComplete}>
               {card.completed ? plannerCopy.markIncomplete : plannerCopy.markComplete}
+            </button>
+            <button type="button" className={secondaryBtn} onClick={onCreateProjectTask}>
+              Create project task
             </button>
             <button type="button" className={primaryBtn} onClick={onEdit}>
               {plannerCopy.edit}

@@ -41,9 +41,9 @@ test("every role sees Planner and can open the workspace", async ({ browser }) =
       await expect(nav.getByRole("link", { name: "Planner" })).toBeVisible();
       const labels = (await nav.locator("a").allTextContents()).map((label) => label.trim());
       if (person.role === "member") {
-        expect(labels[0]).toBe("Planner");
+        expect(labels.slice(0, 2)).toEqual(["Projects", "Planner"]);
       } else {
-        expect(labels.slice(0, 2)).toEqual(["Overview", "Planner"]);
+        expect(labels.slice(0, 3)).toEqual(["Overview", "Projects", "Planner"]);
       }
       await openPlanner(page);
       await context.close();

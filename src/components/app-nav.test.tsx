@@ -32,10 +32,11 @@ describe("primary nav order", () => {
     await act(async () => {
       root.render(createElement(AppNav, { role: "owner", showTeam: true, showFinancials: true, showDashboard: true }));
     });
-    expect(labels(container).slice(0, 3)).toEqual(["Overview", "Planner", "Desk"]);
+    expect(labels(container).slice(0, 4)).toEqual(["Overview", "Projects", "Planner", "Desk"]);
     expect(groupLabels(container)).toEqual(["Billing", "Admin"]);
     expect(labels(container)).toEqual([
       "Overview",
+      "Projects",
       "Planner",
       "Desk",
       "Invoices",
@@ -65,7 +66,8 @@ describe("primary nav order", () => {
         }),
       );
     });
-    expect(labels(container)[0]).toBe("Planner");
+    expect(labels(container)[0]).toBe("Projects");
+    expect(labels(container)).toContain("Planner");
     expect(labels(container)).toContain("Desk");
     expect(labels(container)).not.toContain("Overview");
     expect(labels(container)).not.toContain("Dashboard");
@@ -91,7 +93,7 @@ describe("primary nav order", () => {
         }),
       );
     });
-    expect(labels(container).slice(0, 3)).toEqual(["Overview", "Planner", "Desk"]);
+    expect(labels(container).slice(0, 4)).toEqual(["Overview", "Projects", "Planner", "Desk"]);
     expect(labels(container)).not.toContain("Invoices");
     expect(labels(container)).not.toContain("Quotations");
     expect(labels(container)).toContain("Reports");

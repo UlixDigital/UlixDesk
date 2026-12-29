@@ -238,6 +238,9 @@ model TimeEntry {
 /// while time entries still point here.
 /// Project has no manager relation. `manager` is a workspace role on User,
 /// not an assignment on this to-do or its project.
+/// Project boards reuse this row. `boardStatus` is one of the ten Desk
+/// statuses. `COMPLETED` and `CANCELLED` keep `status` at done so Timesheets
+/// and the Chrome extension stay on the open/done model.
 model Todo {
   id          String         @id @default(cuid())
   projectId   String
@@ -246,6 +249,12 @@ model Todo {
   description String?
   /// open or done.
   status      String         @default("open")
+  /// Desk workflow status used by Project boards.
+  boardStatus String         @default("OPEN")
+  /// True when the task sits in the project Backlog instead of the board.
+  inBacklog   Boolean        @default(false)
+  /// LOW, MEDIUM, HIGH, or URGENT.
+  priority    String         @default("MEDIUM")
   archivedAt  DateTime?
   createdById String
   createdBy   User           @relation("TodoAuthor", fields: [createdById], references: [id], onDelete: Restrict)
@@ -258,6 +267,9 @@ model Todo {
   @@index([createdById])
   @@index([status])
   @@index([archivedAt])
+  @@index([boardStatus])
+  @@index([inBacklog])
+  @@index([priority])
 }
 
 /// A person assigned to a to-do. The creator is assigned unless an owner or
