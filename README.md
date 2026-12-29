@@ -363,6 +363,14 @@ A click on Add client, Add project, Add time, or the header timer before hydrati
 - Void and reopen stay blocked while any payment exists. A paid invoice cannot be voided or reopened until its payments are removed, which returns it to open.
 - Client invoices and invoice aging reports, with CSV and PDF export and saved reports. Drafts and void invoices are excluded. Aging buckets are Current, 1-30, 31-60, 61-90, and 90+ days past the due date, totaled per currency. A past as-of date counts only payments on or before that date. Members do not see these reports.
 
+## Client Onboarding
+
+- **Client Onboarding** at `/onboarding`, under Admin, is for owners, admins, and managers. Members get a 403 on the page and on its save action.
+- One form creates a client, or picks an active one, and registers 1 to 20 projects for it. Everything is saved in one transaction, so an invalid field saves nothing.
+- The fields and validation are the ones on the create forms for clients and projects. It sets no rates or budgets; owners and admins add those on the edit pages.
+- Managers can create a client here. The Clients create, edit, and archive pages are still limited to owners and admins.
+- The sidebar label for `/projects` is **Project Registry**.
+
 ## To-dos
 
 - Each project has a To-dos tab: add, edit, assign, mark done, reopen, archive, and delete when the to-do has no time. The timer, manual entries, and entry edits can set one. Done and archived to-dos stay on old entries and leave the picker.

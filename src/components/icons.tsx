@@ -33,6 +33,18 @@ export function PlusIcon(props: IconProps) {
   );
 }
 
+export function OnboardingIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M9.75 11.75a3.25 3.25 0 1 0 0-6.5 3.25 3.25 0 0 0 0 6.5ZM3.75 19.25v-.5a3.25 3.25 0 0 1 3.25-3.25h5.5a3.25 3.25 0 0 1 3.25 3.25v.5M18.25 8v6M15.25 11h6"
+      />
+    </svg>
+  );
+}
+
 export function FolderIcon(props: IconProps) {
   return (
     <svg {...base(props)}>

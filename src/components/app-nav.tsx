@@ -12,6 +12,7 @@ import {
   DocumentIcon,
   FolderIcon,
   KeyIcon,
+  OnboardingIcon,
   PlannerIcon,
   UsersIcon,
 } from "@/components/icons";
@@ -24,6 +25,7 @@ const icons: Record<string, ComponentType<SVGProps<SVGSVGElement>>> = {
   "/desk": DeskIcon,
   "/clients": BuildingIcon,
   "/projects": FolderIcon,
+  "/onboarding": OnboardingIcon,
   "/timesheets": ClockIcon,
   "/reports": ChartIcon,
   "/invoices": DocumentIcon,

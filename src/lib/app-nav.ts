@@ -36,6 +36,7 @@ export function buildAppNav(user: { role: string } | null | undefined): AppNavMo
     { href: "/clients", label: "Clients" },
     { href: "/projects", label: "Project Registry" },
   ];
+  if (can(user, "onboardClients")) admin.push({ href: "/onboarding", label: "Client Onboarding" });
 
   const groups: AppNavGroup[] = [];
   if (billing.length) groups.push({ id: "billing", label: "Billing", items: billing });

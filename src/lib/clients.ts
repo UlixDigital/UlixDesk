@@ -1,4 +1,4 @@
-import type { Client, ClientEmail } from "@prisma/client";
+import type { Client, ClientEmail, Prisma } from "@prisma/client";
 import type { ClientStatus } from "@/lib/client-display";
 import { isCurrencyCode } from "@/lib/currencies";
 import { prisma } from "@/lib/db";
@@ -100,10 +100,10 @@ export async function getClient(id: string) {
   return row ? toClientRecord(row) : null;
 }
 
-export async function createClient(data: ClientWrite) {
+export async function createClient(data: ClientWrite, db: Prisma.TransactionClient = prisma) {
   const currency =
     data.currency && isCurrencyCode(data.currency) ? data.currency : await getWorkspaceCurrency();
-  const created = await prisma.client.create({
+  const created = await db.client.create({
     data: {
       name: data.name,
       address: data.address,
