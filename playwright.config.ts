@@ -42,6 +42,13 @@ export default defineConfig({
       ULIXDESK_GMAIL_MOCK: "1",
       GOOGLE_OAUTH_CLIENT_ID: "e2e-gmail-client",
       GOOGLE_OAUTH_CLIENT_SECRET: "e2e-gmail-secret",
+      // Blank, so SMTP settings in the shell can never send real mail from a test run.
+      INVOICE_SMTP_HOST: "",
+      INVOICE_SMTP_PORT: "",
+      INVOICE_SMTP_USER: "",
+      INVOICE_SMTP_PASS: "",
+      INVOICE_SMTP_FROM: "",
+      INVOICE_SMTP_FROM_NAME: "",
       ...(process.env.ULIXDESK_INVOICE_MAIL_CAPTURE === "1" ? { ULIXDESK_INVOICE_MAIL_CAPTURE: "1" } : {}),
       ULIXDESK_ENVIRONMENT: "test",
       ULIXDESK_BOOTSTRAP_EMAIL: e2eEmail,

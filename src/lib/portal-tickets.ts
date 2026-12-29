@@ -5,6 +5,8 @@ import { validateDeskAttachment, type DeskAttachmentCheck } from "@/lib/desk-att
 import { validateDeskCreate, type DeskFieldInput } from "@/lib/desk-validation";
 import { listPortalTicketComments } from "@/lib/desk-comments";
 import type { PortalCustomer } from "@/lib/portal-session";
+import { notifyStaffOfPortalTicket } from "@/lib/email-notifications";
+import { afterResponse } from "@/lib/mailer";
 
 export async function listPortalTickets(customerId: string) {
   const tickets = await prisma.deskTicket.findMany({
@@ -100,6 +102,7 @@ export async function createPortalTicket(customer: PortalCustomer, input: DeskFi
       status: "OPEN",
     },
   });
+  await afterResponse(() => notifyStaffOfPortalTicket(ticket.id));
   return { ok: true as const, ticket };
 }
 

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { sendPortalInviteEmail } from "@/lib/email-notifications";
 import { hashPassword, verifyPassword, dummyPasswordHash } from "@/lib/password";
 import { PORTAL_PASSWORD_MIN } from "@/lib/portal-copy";
 import {
@@ -24,8 +25,10 @@ export function portalInviteUrl(origin: string, rawToken: string) {
   return `${base}/portal/invite/${rawToken}`;
 }
 
+/** The invite link is emailed, so a configured origin wins over the request's Host. */
 export function requestOrigin(request: Request) {
-  const configured = (process.env.PORTAL_PUBLIC_URL ?? "").trim();
+  const configured =
+    (process.env.PORTAL_PUBLIC_URL ?? "").trim() || (process.env.ULIXDESK_PUBLIC_ORIGIN ?? "").trim();
   if (configured) return configured.replace(/\/$/, "");
   const url = new URL(request.url);
   const host = request.headers.get("host")?.trim() || url.host;
@@ -67,11 +70,20 @@ export async function createDeskCustomerInvite(
     },
   });
 
+  const inviteUrl = portalInviteUrl(origin, rawToken);
+  const emailStatus = await sendPortalInviteEmail({
+    email: invite.email,
+    name: invite.name,
+    url: inviteUrl,
+    expiresAt: invite.expiresAt,
+  });
+
   return {
     ok: true as const,
     invite: serializeInvite(invite),
-    inviteUrl: portalInviteUrl(origin, rawToken),
+    inviteUrl,
     rawToken,
+    emailStatus,
   };
 }
 

@@ -1,5 +1,8 @@
 import { publicOrigin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { emailCopy } from "@/lib/email-copy";
+import { emailFlowEnabled } from "@/lib/email-settings";
+import { typedMessageHtml } from "@/lib/email-templates";
 import { invoiceCopy } from "@/lib/invoice-copy";
 import { clientLinkKeyMessage, clientLinkUrl, ensureClientLink, readClientLink } from "@/lib/invoice-link";
 import {
@@ -48,6 +51,10 @@ export async function sendInvoice(input: {
   confirmTime: boolean;
 }) {
   if (!canManageWorkspace(input.actor.role)) return denied();
+  // Checked before anything changes, so a paused send never issues or marks a draft.
+  if (!(await emailFlowEnabled("invoices"))) {
+    return { ok: false as const, error: emailCopy.invoicesPaused, paused: true as const };
+  }
   if (!invoiceMailCanSend()) return { ok: false as const, error: invoiceCopy.mailUnconfigured, unconfigured: true as const };
 
   const to = parseRecipientList(input.to, "to");
@@ -124,6 +131,7 @@ export async function sendInvoice(input: {
     to: to.emails,
     cc: ccOnly,
     subject: message.subject,
+    html: typedMessageHtml({ subject: message.subject, body: message.body, actionLabel: "View invoice", url }),
     text: message.body.includes(url) ? message.body : `${message.body}\n\nView the invoice: ${url}`,
     attachments: [
       {

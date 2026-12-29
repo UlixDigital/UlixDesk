@@ -309,7 +309,7 @@ A click on Add client, Add project, Add time, or the header timer before hydrati
 ## What shipped in Slice 5
 
 - Staff login with Argon2id passwords, server-side sessions, logout, and login rate limits. Owners and admins manage clients, projects, and the team. Members track their own time. Each person has their own running timer.
-- Team page: add a person, copy a one-time set-password link, reset that link, change a role, and deactivate or restore. UlixDesk does not send email.
+- Team page: add a person, copy a one-time set-password link, reset that link, change a role, and deactivate or restore.
 - Extension tokens belong to the signed-in user. PostgreSQL replaces SQLite. The production image, Caddy, backups, and GitHub workflows are described in [docs/DEPLOY.md](docs/DEPLOY.md).
 - The extension popup says “That project no longer exists. Choose another project.” when the server returns `PROJECT_NOT_FOUND`. `GET /api/projects` says “This origin isn't allowed to access UlixDesk.” for a forbidden origin. Invalid JSON on timer start uses the `INVALID_JSON` code. `http://[::1]:3000` counts as the same origin as the other loopback names on that port.
 
@@ -377,6 +377,21 @@ A click on Add client, Add project, Add time, or the header timer before hydrati
 - A member sees to-dos they created or are assigned to. Owners and admins see every to-do. There is no manager role, and a project has no manager. A member can rename, describe, archive, and delete only to-dos they created. On someone else's to-do they can mark it done or reopen it, and log time against it. Assignees stay as an owner or admin set them.
 - Time reports can group and filter by to-do. Work session CSV includes a To-do column. Members still see no money.
 
+## Email notifications
+
+Email uses the SMTP settings `INVOICE_SMTP_*` (see [docs/DEPLOY.md](docs/DEPLOY.md#email-smtp)). Owners and admins turn each flow on or off under **Settings → Email Notifications**, with no redeploy. All four start on. The card shows `Configured: <from address>` or `Not configured`, and **Send test email** sends one message to the signed-in person, at most once every 30 seconds.
+
+| Flow | When on | When off |
+| --- | --- | --- |
+| Invoices & Quotations | **Send** emails the Client, with the PDF attached | **Send email** is disabled and the server refuses. A draft stays a draft |
+| Customer Support Portal Invites | A new invite is emailed, and the copy link is still shown | Copy link only |
+| Support Ticket & Customer Comment Updates | Customers get **Customer Comments**. The assignee, or `INVOICE_SMTP_FROM` when unassigned, gets new portal tickets and customer replies | Saved, not emailed |
+| Team Member Invites & Password Resets | The set-password link is emailed, and the copy link is still shown | Copy link only |
+
+- **Internal Notes are never emailed.** Project task comments are never emailed, whichever tab they are on.
+- A mail problem never blocks the action. The invite, account, ticket, or comment is saved, and invite and team screens say to copy the link.
+- Links in ticket emails come from `ULIXDESK_PUBLIC_ORIGIN`, and customer links prefer `PORTAL_PUBLIC_URL`. With neither set, ticket emails carry no link.
+
 ## Deferred
 
 - Chrome Web Store publishing
@@ -386,5 +401,4 @@ A click on Add client, Add project, Add time, or the header timer before hydrati
 - Pay rates
 - Import, duplicate, and transfer
 - Invoicing, auto-invoicing, invoice notes, tax, and net terms
-- Email delivery for invites
 - Client logins, public signup, and SSO

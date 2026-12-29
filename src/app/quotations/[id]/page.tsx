@@ -8,6 +8,7 @@ import { QuotationHistory } from "@/components/quotation-history";
 import { QuotationSendDialog } from "@/components/quotation-send-dialog";
 import { publicOrigin } from "@/lib/auth";
 import { clientLinkUrl } from "@/lib/invoice-link";
+import { emailFlowEnabled } from "@/lib/email-settings";
 import { invoiceMailConfigured } from "@/lib/invoice-mail";
 import {
   formatInvoiceDate,
@@ -149,6 +150,7 @@ export default async function QuotationDetailPage({ params, searchParams }: Page
             quotationId={quotation.id}
             draft={quotation.status === "draft"}
             mailConfigured={invoiceMailConfigured()}
+            emailPaused={!(await emailFlowEnabled("invoices"))}
             defaultTo={quotation.client.emails.map((email) => email.email).join(", ")}
             defaultSubject={defaults.subject}
             defaultBody={defaults.body}

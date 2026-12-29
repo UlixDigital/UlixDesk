@@ -2,6 +2,8 @@ import { prisma } from "@/lib/db";
 import { deskHtmlToText, sanitizeDeskHtml } from "@/lib/desk-html";
 import { findDeskTicket } from "@/lib/desk";
 import { DESK_TERMINAL_STATUSES } from "@/lib/desk-workflow";
+import { notifyCustomerOfStaffComment, notifyStaffOfCustomerReply } from "@/lib/email-notifications";
+import { afterResponse } from "@/lib/mailer";
 
 export const DESK_COMMENT_MAX = 20_000;
 
@@ -116,6 +118,9 @@ export async function addStaffDeskComment(
     where: { id: ticket.id },
     data: { updatedAt: new Date() },
   });
+  if (comment.visibility === "PUBLIC") {
+    await afterResponse(() => notifyCustomerOfStaffComment(comment.id));
+  }
   return { ok: true as const, comment: serializeDeskComment(comment) };
 }
 
@@ -157,6 +162,7 @@ export async function addCustomerDeskComment(
     });
     return created;
   });
+  await afterResponse(() => notifyStaffOfCustomerReply(comment.id));
 
   return { ok: true as const, comment: serializeDeskComment(comment) };
 }

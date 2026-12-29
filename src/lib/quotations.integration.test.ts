@@ -3,6 +3,8 @@ import { GET as quotationPdf } from "@/app/quotations/[id]/pdf/route";
 import { GET as publicPdf } from "@/app/q/[token]/pdf/route";
 import { GET as exportCsv } from "@/app/quotations/export/route";
 import { prisma } from "@/lib/db";
+import { emailCopy } from "@/lib/email-copy";
+import { setEmailFlowEnabled } from "@/lib/email-settings";
 import { allocateInvoiceNumber } from "@/lib/invoices";
 import { setInvoiceMailTransportForTests, type InvoiceMailMessage } from "@/lib/invoice-mail";
 import { quotationCopy } from "@/lib/quotation-copy";
@@ -282,6 +284,34 @@ describe("quotation share link and email", () => {
 
     await revokeQuotationLink({ actor, id: created.id });
     expect(await findPublicQuotation(rotated.token)).toBeNull();
+  });
+
+  it("refuses to send, and leaves the draft, while quotation email is paused in Settings", async () => {
+    const owner = await createTestUser("owner", "quote-paused@ulix.test");
+    const actor = { id: owner.id, role: owner.role };
+    const client = await clientFor();
+    const created = await draftWithLine(actor, client.id);
+    const captured: InvoiceMailMessage[] = [];
+    setInvoiceMailTransportForTests({
+      async send(message) {
+        captured.push(message);
+      },
+    });
+    expect((await setEmailFlowEnabled(actor, "invoices", false)).ok).toBe(true);
+    expect(
+      await sendQuotation({
+        actor,
+        id: created.id,
+        to: "billing@wsi.test",
+        cc: "",
+        subject: "Quotation",
+        body: "Please review.",
+        confirmSend: true,
+      }),
+    ).toEqual({ ok: false, paused: true, error: emailCopy.invoicesPaused });
+    expect((await getQuotation(owner.role, created.id))?.status).toBe("draft");
+    expect(await prisma.quotationEmail.count()).toBe(0);
+    expect(captured).toEqual([]);
   });
 
   it("refuses email unless the test transport is installed", async () => {

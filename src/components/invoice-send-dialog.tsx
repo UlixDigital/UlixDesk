@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { sendInvoiceAction, type SendInvoiceState } from "@/app/invoices/actions";
 import { CopyLinkButton } from "@/components/copy-link-button";
+import { emailCopy } from "@/lib/email-copy";
 import { invoiceCopy } from "@/lib/invoice-copy";
 import { ui } from "@/lib/ui";
 
@@ -12,6 +13,7 @@ export function InvoiceSendDialog({
   invoiceId,
   draft,
   mailConfigured,
+  emailPaused,
   clientUrl,
   defaultTo,
   defaultCc,
@@ -21,6 +23,7 @@ export function InvoiceSendDialog({
   invoiceId: string;
   draft: boolean;
   mailConfigured: boolean;
+  emailPaused: boolean;
   clientUrl: string | null;
   defaultTo: string;
   defaultCc: string;
@@ -29,7 +32,8 @@ export function InvoiceSendDialog({
 }) {
   const [open, setOpen] = useState(false);
   const [state, action, pending] = useActionState(sendInvoiceAction, idle);
-  const unconfigured = !mailConfigured || state.unconfigured === true;
+  const paused = emailPaused || state.paused === true;
+  const unconfigured = !paused && (!mailConfigured || state.unconfigured === true);
   return (
     <section>
       <button type="button" className={ui.primaryButton} onClick={() => setOpen(true)}>
@@ -50,6 +54,15 @@ export function InvoiceSendDialog({
               Close
             </button>
           </div>
+          {paused ? (
+            <p
+              id="invoice-mail-paused"
+              role="status"
+              className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:text-amber-400"
+            >
+              {emailCopy.invoicesPaused}
+            </p>
+          ) : null}
           {unconfigured ? (
             <p
               id="invoice-mail-unconfigured"
@@ -59,7 +72,7 @@ export function InvoiceSendDialog({
               {invoiceCopy.mailUnconfigured}
             </p>
           ) : null}
-          {state.error && !unconfigured ? (
+          {state.error && !unconfigured && !paused ? (
             <p role="alert" className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
               {state.error}
             </p>
@@ -123,7 +136,7 @@ export function InvoiceSendDialog({
             ) : (
               <input type="hidden" name="confirmIssue" value="yes" />
             )}
-            <button type="submit" className={ui.primaryButton} disabled={pending || unconfigured}>
+            <button type="submit" className={ui.primaryButton} disabled={pending || unconfigured || paused}>
               {pending ? invoiceCopy.sending : state.confirmDiffs?.length ? invoiceCopy.sendUpdated : invoiceCopy.sendButton}
             </button>
           </form>

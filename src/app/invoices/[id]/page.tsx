@@ -9,6 +9,7 @@ import { PaymentHistory, RecordPaymentForm } from "@/components/invoice-payments
 import { InvoiceSendDialog } from "@/components/invoice-send-dialog";
 import { InvoiceStatusActions } from "@/components/invoice-status-actions";
 import { publicOrigin } from "@/lib/auth";
+import { emailFlowEnabled } from "@/lib/email-settings";
 import { isOverdue } from "@/lib/invoice-balance";
 import { invoiceCopy, invoiceStatusLabel, showInvoiceHistoryPanels } from "@/lib/invoice-copy";
 import { clientLinkKeyMessage, clientLinkUrl, readClientLink } from "@/lib/invoice-link";
@@ -60,6 +61,7 @@ export default async function InvoiceDetailPage({ params, searchParams }: PagePr
   const issueDate = invoiceDateKey(invoice.issueDate);
   const dueDate = invoiceDateKey(invoice.dueDate);
   const settings = await getInvoiceSettings();
+  const emailPaused = !(await emailFlowEnabled("invoices"));
   const today = todayInTimeZone(settings.timeZone);
   const dueMinor = amountDueMinor(invoice.totalMinor, invoice.paidMinor);
   const overdue = isOverdue({ dueDate, today, dueMinor });
@@ -175,6 +177,7 @@ export default async function InvoiceDetailPage({ params, searchParams }: PagePr
             clientUrl={clientUrl}
             keyMessage={keyMessage}
             mailConfigured={invoiceMailConfigured()}
+            emailPaused={emailPaused}
             defaultTo={invoice.client.emails.map((email) => email.email).join(", ")}
             defaultSubject={defaults.subject}
             defaultBody={defaults.body}
@@ -296,6 +299,7 @@ export default async function InvoiceDetailPage({ params, searchParams }: PagePr
             clientUrl={clientUrl}
             keyMessage={keyMessage}
             mailConfigured={invoiceMailConfigured()}
+            emailPaused={emailPaused}
             defaultTo={invoice.client.emails.map((email) => email.email).join(", ")}
             defaultSubject={defaults.subject}
             defaultBody={defaults.body}
@@ -333,6 +337,7 @@ function InvoiceFollowUp({
   clientUrl,
   keyMessage,
   mailConfigured,
+  emailPaused,
   defaultTo,
   defaultSubject,
   defaultBody,
@@ -352,6 +357,7 @@ function InvoiceFollowUp({
   clientUrl: string | null;
   keyMessage: string | null;
   mailConfigured: boolean;
+  emailPaused: boolean;
   defaultTo: string;
   defaultSubject: string;
   defaultBody: string;
@@ -392,6 +398,7 @@ function InvoiceFollowUp({
           invoiceId={invoiceId}
           draft={status === "draft"}
           mailConfigured={mailConfigured}
+          emailPaused={emailPaused}
           clientUrl={clientUrl}
           defaultTo={defaultTo}
           defaultCc=""

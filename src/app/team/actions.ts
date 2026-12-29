@@ -1,14 +1,17 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { authCopy } from "@/lib/auth-copy";
+import { SETUP_TTL_MS, authCopy } from "@/lib/auth-copy";
 import { gateManager, publicOrigin } from "@/lib/auth";
+import { linkEmailMessage } from "@/lib/email-copy";
+import { sendTeamLinkEmail } from "@/lib/email-notifications";
 import { setupLink, createTeamMember, resetTeamPassword, setTeamRole, setUserActive } from "@/lib/users";
 
 export type TeamState = {
   error: string | null;
   link: string | null;
   linkNote: string | null;
+  emailNote: string | null;
   name: string;
   email: string;
   role: string;
@@ -27,15 +30,24 @@ export async function createTeamMemberAction(
   };
   const gate = await gateManager();
   if (!gate.ok) {
-    return { error: gate.error === authCopy.manageDenied ? authCopy.teamDenied : gate.error, link: null, linkNote: null, ...values };
+    return { error: gate.error === authCopy.manageDenied ? authCopy.teamDenied : gate.error, link: null, linkNote: null, emailNote: null, ...values };
   }
   const created = await createTeamMember({ actor: gate.user, ...values });
-  if (!created.ok) return { error: created.error, link: null, linkNote: null, ...values };
+  if (!created.ok) return { error: created.error, link: null, linkNote: null, emailNote: null, ...values };
   revalidatePath("/team");
+  const link = setupLink(await publicOrigin(), created.token);
+  const outcome = await sendTeamLinkEmail({
+    kind: "invite",
+    email: created.user.email,
+    name: created.user.name,
+    url: link,
+    expiresAt: new Date(Date.now() + SETUP_TTL_MS),
+  });
   return {
     error: null,
-    link: setupLink(await publicOrigin(), created.token),
+    link,
     linkNote: authCopy.linkOnce,
+    emailNote: linkEmailMessage(outcome, created.user.email),
     ...empty,
   };
 }
@@ -46,17 +58,29 @@ export async function resetPasswordAction(
 ): Promise<TeamState> {
   const gate = await gateManager();
   if (!gate.ok) {
-    return { error: gate.error, link: null, linkNote: null, ...empty };
+    return { error: gate.error, link: null, linkNote: null, emailNote: null, ...empty };
   }
   const result = await resetTeamPassword({
     actor: gate.user,
     userId: String(formData.get("userId") ?? ""),
   });
-  if (!result.ok) return { error: result.error, link: null, linkNote: null, ...empty };
+  if (!result.ok) return { error: result.error, link: null, linkNote: null, emailNote: null, ...empty };
+  const link = setupLink(await publicOrigin(), result.token);
+  // A deactivated account cannot use the link, so it is not emailed one.
+  const outcome = result.deactivated
+    ? "skipped"
+    : await sendTeamLinkEmail({
+        kind: "reset",
+        email: result.email,
+        name: result.name,
+        url: link,
+        expiresAt: new Date(Date.now() + SETUP_TTL_MS),
+      });
   return {
     error: null,
-    link: setupLink(await publicOrigin(), result.token),
+    link,
     linkNote: authCopy.resetLink,
+    emailNote: linkEmailMessage(outcome, result.email),
     ...empty,
   };
 }

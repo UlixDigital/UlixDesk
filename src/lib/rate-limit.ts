@@ -74,6 +74,20 @@ export function resetLoginRateLimits() {
   passwordBuckets.clear();
 }
 
+export const TEST_EMAIL_COOLDOWN_MS = 30_000;
+const testEmailReadyAt = new Map<string, number>();
+
+/** One test email per user every 30 seconds, so a double click cannot send two. */
+export function takeTestEmailSlot(userId: string, now = Date.now()) {
+  if (now < (testEmailReadyAt.get(userId) ?? 0)) return false;
+  testEmailReadyAt.set(userId, now + TEST_EMAIL_COOLDOWN_MS);
+  return true;
+}
+
+export function resetTestEmailSlots() {
+  testEmailReadyAt.clear();
+}
+
 /** Public invoice page and PDF. One bucket per client address. */
 export const PUBLIC_INVOICE_WINDOW_MS = 60_000;
 const PUBLIC_INVOICE_DEFAULT_MAX = 60;

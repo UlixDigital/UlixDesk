@@ -172,6 +172,7 @@ export type SendInvoiceState = {
   notice: string | null;
   confirmDiffs?: string[] | null;
   unconfigured?: boolean;
+  paused?: boolean;
 };
 
 export async function sendInvoiceAction(_previous: SendInvoiceState, formData: FormData): Promise<SendInvoiceState> {
@@ -190,6 +191,9 @@ export async function sendInvoiceAction(_previous: SendInvoiceState, formData: F
   });
   if (!result.ok && "unconfigured" in result && result.unconfigured) {
     return { error: result.error, notice: null, unconfigured: true };
+  }
+  if (!result.ok && "paused" in result && result.paused) {
+    return { error: result.error, notice: null, paused: true };
   }
   if (!result.ok && "confirm" in result && result.confirm) {
     return { error: null, notice: null, confirmDiffs: result.diffs };

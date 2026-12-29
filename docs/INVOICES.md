@@ -112,6 +112,8 @@ Sending uses SMTP with nodemailer. For Google Workspace, set:
 | `INVOICE_SMTP_FROM` | the Gmail account, or a verified alias on that account |
 | `INVOICE_SMTP_FROM_NAME` | optional display name |
 
+The same settings send the other notifications in **Settings → Email Notifications**. Turning **Invoices & Quotations** off there disables **Send email** and refuses a direct send, before a draft is issued.
+
 Port 587 uses STARTTLS (`requireTLS`). Any of host, port, user, password, or from left blank means email is not configured. The invoice page says so, the send button stays disabled, and Copy link still works. Tests never open an SMTP socket. They install a capture transport, and Vitest refuses a real connection even if those variables are set.
 
 The form accepts several To and Cc addresses (comma, semicolon, or whitespace). To is required. The subject and message are editable. The defaults include the invoice number, amount due, due date, and client link. The PDF is attached. Each attempt is stored: time, sender, To, Cc, subject, and success or the error.

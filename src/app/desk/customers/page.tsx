@@ -21,7 +21,7 @@ export default async function DeskCustomersPage() {
       </p>
       <h1 className="mt-3 text-2xl font-semibold text-ink">{deskCopy.customers}</h1>
       <p className="mt-1 text-sm text-slate-600">
-        Invite customers to the support portal. Email sending is on hold, so copy each invite link.
+        Invite customers to the support portal.
       </p>
       <div className="mt-6">
         <DeskCustomersPanel invites={invites} customers={customers} />

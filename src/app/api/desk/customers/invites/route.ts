@@ -18,5 +18,6 @@ export async function POST(request: Request) {
   if (!parsed.ok) return jsonApi(request, apiError(parsed.error, apiCodes.INVALID_JSON), 400);
   const created = await createDeskCustomerInvite(user.id, parsed.body, requestOrigin(request));
   if (!created.ok) return jsonApi(request, apiError(created.error, apiCodes.DESK_INVALID), 400);
-  return jsonApi(request, { invite: created.invite, inviteUrl: created.inviteUrl }, 201);
+  const { invite, inviteUrl, emailStatus } = created;
+  return jsonApi(request, { invite, inviteUrl, emailStatus }, 201);
 }

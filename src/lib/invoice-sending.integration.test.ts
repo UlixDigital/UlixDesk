@@ -6,6 +6,8 @@ import {
   voidInvoiceAction,
 } from "@/app/invoices/actions";
 import { prisma } from "@/lib/db";
+import { emailCopy } from "@/lib/email-copy";
+import { setEmailFlowEnabled } from "@/lib/email-settings";
 import { invoiceCopy } from "@/lib/invoice-copy";
 import { readClientLink, revokeClientLink, rotateClientLink } from "@/lib/invoice-link";
 import { isSliceConflict } from "@/lib/invoice-lock";
@@ -436,6 +438,8 @@ describe("sending an invoice", () => {
     expect(captured[0]?.attachments[0]?.filename).toBe(`Invoice-${invoice.number}.pdf`);
     expect(captured[0]?.attachments[0]?.content.subarray(0, 5).toString()).toBe("%PDF-");
     expect(captured[0]?.text).toContain("/v/");
+    expect(captured[0]?.html).toContain("Please pay.");
+    expect(captured[0]?.html).toContain("View invoice</a>");
     const row = await prisma.invoiceEmail.findFirstOrThrow({ where: { invoiceId: invoice.id } });
     expect(row.success).toBe(true);
     expect(row.sentById).toBe(owner.id);
@@ -534,6 +538,38 @@ describe("sending an invoice", () => {
     } finally {
       setInvoiceMailTransportForTests(null);
     }
+  });
+
+  it("refuses to send, and leaves the draft, while invoice email is paused in Settings", async () => {
+    const { owner, client } = await workspace();
+    const actor = { id: owner.id, role: owner.role };
+    const invoice = await draftInvoice(actor, client.id);
+    const captured: InvoiceMailMessage[] = [];
+    setInvoiceMailTransportForTests({
+      async send(message) {
+        captured.push(message);
+      },
+    });
+    expect((await setEmailFlowEnabled(actor, "invoices", false)).ok).toBe(true);
+    const input = {
+      actor,
+      id: invoice.id,
+      to: "billing@wsi.test",
+      cc: "",
+      subject: "Invoice",
+      body: "Hello",
+      confirmIssue: true,
+      confirmTime: false,
+    };
+    expect(await sendInvoice(input)).toEqual({ ok: false, paused: true, error: emailCopy.invoicesPaused });
+    expect((await getInvoice(owner.role, invoice.id))?.status).toBe("draft");
+    expect(await prisma.invoiceStatusEvent.count()).toBe(0);
+    expect(await prisma.invoiceEmail.count()).toBe(0);
+    expect(captured).toEqual([]);
+
+    expect((await setEmailFlowEnabled(actor, "invoices", true)).ok).toBe(true);
+    expect((await sendInvoice(input)).ok).toBe(true);
+    expect(captured).toHaveLength(1);
   });
 
   it("does not send or issue when email is not configured", async () => {
