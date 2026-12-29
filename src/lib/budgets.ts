@@ -22,6 +22,7 @@ import {
 } from "@/lib/budget-period";
 import { getWorkspaceCurrency, getWorkspaceTimeZone, listAllBillRates } from "@/lib/bill-rates";
 import { prisma } from "@/lib/db";
+import { wholeSecondSpan } from "@/lib/duration";
 import { formatMoneyNumber, parseRateInput } from "@/lib/money";
 import { rateCopy } from "@/lib/rate-copy";
 import { pickRate, utcDateKey, type BillRateRecord } from "@/lib/rates";
@@ -178,9 +179,10 @@ function slicesFor(
       },
       timeZone,
     );
+    const span = wholeSecondSpan(row.startedAt, row.endedAt);
     const slice: BudgetEntrySlice = {
-      startedAtMs: row.startedAt.getTime(),
-      endedAtMs: row.endedAt.getTime(),
+      startedAtMs: span.startedAt.getTime(),
+      endedAtMs: span.endedAt.getTime(),
       billable: row.billable && row.project.billable,
       rateMinor: rate?.amountMinor ?? null,
       rateCurrency: rate?.currency ?? null,
@@ -483,9 +485,10 @@ function entrySlice(
     },
     timeZone,
   );
+  const span = wholeSecondSpan(entry.startedAt, entry.endedAt);
   return {
-    startedAtMs: entry.startedAt.getTime(),
-    endedAtMs: entry.endedAt.getTime(),
+    startedAtMs: span.startedAt.getTime(),
+    endedAtMs: span.endedAt.getTime(),
     billable: entry.billable && project.billable,
     rateMinor: rate?.amountMinor ?? null,
     rateCurrency: rate?.currency ?? null,

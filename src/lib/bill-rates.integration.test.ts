@@ -69,6 +69,43 @@ describe("bill rate storage", () => {
     expect(await summarizeBillableMoney({ clientId: client.id }, "member")).toBeNull();
   });
 
+  it("bills a timer run for the whole seconds a timesheet shows", async () => {
+    const owner = await createTestUser("owner", "seconds@ulix.test");
+    const client = await createClient({
+      name: "Acme",
+      address: null,
+      phone: null,
+      emails: [],
+      currency: "USD",
+    });
+    const project = await createProject({
+      name: "Website",
+      description: null,
+      clientId: client.id,
+      billable: true,
+    });
+    await saveClientRate({
+      clientId: client.id,
+      amountRaw: "75",
+      effectiveFrom: "2026-01-01",
+      createdById: owner.id,
+    });
+    await prisma.timeEntry.create({
+      data: {
+        projectId: project.id,
+        userId: owner.id,
+        startedAt: new Date("2026-02-01T09:00:00.417Z"),
+        endedAt: new Date("2026-02-01T09:00:05.817Z"),
+        billable: true,
+        source: "timer",
+      },
+    });
+    expect(await summarizeBillableMoney({ projectId: project.id }, "owner")).toEqual({
+      totals: [{ currency: "USD", amountMinor: 10 }],
+      unrated: false,
+    });
+  });
+
   it("keeps the rate that was in effect, with project over member over client", async () => {
     const owner = await createTestUser("owner", "owner@ulix.test");
     const member = await createTestUser("member", "ada@ulix.test");

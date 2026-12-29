@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { wholeSecondsMs } from "@/lib/duration";
 import { boardCopy } from "@/lib/board-copy";
 import { resolveDeskReporter } from "@/lib/desk";
 import { deskHtmlToText, isSafeHttpUrl, sanitizeDeskHtml } from "@/lib/desk-html";
@@ -83,7 +84,7 @@ export function canUseBoards(actor: BoardActor | null | undefined) {
 export function completedTrackedMs(entries: Array<{ startedAt: Date; endedAt: Date | null }>) {
   return entries.reduce((sum, entry) => {
     if (!entry.endedAt) return sum;
-    return sum + Math.max(0, entry.endedAt.getTime() - entry.startedAt.getTime());
+    return sum + wholeSecondsMs(entry.startedAt, entry.endedAt);
   }, 0);
 }
 

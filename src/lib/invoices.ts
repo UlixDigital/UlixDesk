@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { DEFAULT_CURRENCY, isCurrencyCode } from "@/lib/currencies";
 import { prisma } from "@/lib/db";
+import { wholeSecondSpan } from "@/lib/duration";
 import { invoiceCopy } from "@/lib/invoice-copy";
 import {
   civilDate,
@@ -1044,13 +1045,14 @@ function rowsToSlices(
       note: null,
       rate: null,
     };
+    const span = wholeSecondSpan(row.startedAt, row.endedAt);
     for (const slice of slicesForEntry(source, rangeStart, rangeEnd, timeZone)) {
       const sliceStartMs = Math.max(
-        row.startedAt.getTime(),
+        span.startedAt.getTime(),
         zonedDayStart(slice.date, timeZone).getTime(),
         rangeStart.getTime(),
       );
-      const sliceEndMs = Math.min(row.endedAt.getTime(), zonedDayEnd(slice.date, timeZone).getTime(), rangeEnd.getTime());
+      const sliceEndMs = Math.min(span.endedAt.getTime(), zonedDayEnd(slice.date, timeZone).getTime(), rangeEnd.getTime());
       if (sliceEndMs <= sliceStartMs) continue;
       const rateAt = new Date(sliceStartMs);
       const rate = pickRate(
@@ -1064,7 +1066,9 @@ function rowsToSlices(
       else if (rate.currency !== currency) unratedReason = "currency";
       else rateMinor = rate.amountMinor;
       for (const piece of freeWindows(sliceStartMs, sliceEndMs, taken.get(row.id) ?? [])) {
-        if (piece.end <= piece.start) continue;
+        // Invoices issued before whole-second billing reserved windows on milliseconds.
+        // What they leave of a second is not new time.
+        if (piece.end - piece.start < 1000) continue;
         slices.push({
           timeEntryId: row.id,
           projectId: row.projectId,

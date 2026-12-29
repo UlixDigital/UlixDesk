@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { buildActivityTree, type ActivitySlice } from "@/lib/activity-grouping";
 import { toCsv } from "@/lib/csv";
+import { wholeSecondSpan, wholeSecondsMs } from "@/lib/duration";
 import { prisma } from "@/lib/db";
 import { formatMoney, formatMoneyNumber, sumMoney, type MoneyTotal } from "@/lib/money";
 import { amountColumnLabel, reportCopy } from "@/lib/report-copy";
@@ -143,8 +144,9 @@ export function slicesForEntry(
   timeZone: string,
 ): ReportSlice[] {
   const slices: ReportSlice[] = [];
-  let cursor = Math.max(entry.startedAt.getTime(), rangeStart.getTime());
-  const end = Math.min(entry.endedAt.getTime(), rangeEnd.getTime());
+  const span = wholeSecondSpan(entry.startedAt, entry.endedAt);
+  let cursor = Math.max(span.startedAt.getTime(), rangeStart.getTime());
+  const end = Math.min(span.endedAt.getTime(), rangeEnd.getTime());
   const base = named(entry);
   while (cursor < end) {
     const date = zonedParts(new Date(cursor), timeZone).date;
@@ -574,7 +576,7 @@ function buildSessions(
     if (selected.has("start")) cells.start = formatChangeWhen(entry.startedAt, input.timeZone);
     if (selected.has("end")) cells.end = formatChangeWhen(entry.endedAt, input.timeZone);
     if (selected.has("duration")) {
-      cells.duration = formatTrackedDuration(entry.endedAt.getTime() - entry.startedAt.getTime());
+      cells.duration = formatTrackedDuration(wholeSecondsMs(entry.startedAt, entry.endedAt));
     }
     if (selected.has("project")) cells.project = name.projectName;
     if (selected.has("todo")) cells.todo = name.todoTitle || "—";
@@ -593,7 +595,7 @@ function buildSessions(
       if (column.id === "start") return formatChangeWhen(entry.startedAt, input.timeZone);
       if (column.id === "end") return formatChangeWhen(entry.endedAt, input.timeZone);
       if (column.id === "duration") {
-        return decimalHours(entry.endedAt.getTime() - entry.startedAt.getTime());
+        return decimalHours(wholeSecondsMs(entry.startedAt, entry.endedAt));
       }
       if (column.id === "project") return name.projectName;
       if (column.id === "todo") return entry.todoTitle?.trim() ?? "";
