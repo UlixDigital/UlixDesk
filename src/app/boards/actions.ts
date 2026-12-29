@@ -46,6 +46,7 @@ export async function createBoardTaskAction(input: {
   projectId: string;
   title: string;
   description?: string | null;
+  detailsHtml?: string | null;
   boardStatus?: string | null;
   priority?: string | null;
   assigneeIds?: string[] | null;
@@ -60,6 +61,7 @@ export async function createBoardTaskAction(input: {
     projectId: input.projectId,
     title: input.title,
     description: clipDescription(input.description),
+    detailsHtml: input.detailsHtml,
     boardStatus: input.boardStatus,
     priority: input.priority,
     assigneeIds: input.assigneeIds,

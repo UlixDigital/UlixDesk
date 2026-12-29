@@ -71,6 +71,28 @@ describe("project board API auth", () => {
     expect(createdBody.task.status).toBe("open");
     expect(createdBody.task.dueDate).toBe("2027-01-15");
 
+    const rich = await createTask(
+      new Request(`http://127.0.0.1:3000/api/boards/${project.id}/tasks`, {
+        method: "POST",
+        headers: headers(member.cookie, true),
+        body: JSON.stringify({
+          title: "Rich API task",
+          detailsHtml:
+            '<p>Keep <strong>this</strong></p><script>alert(1)</script><img src=x onerror="alert(1)"><a href="javascript:alert(1)">bad</a>',
+        }),
+      }),
+      { params: Promise.resolve({ projectId: project.id }) },
+    );
+    expect(rich.status).toBe(201);
+    const richBody = (await rich.json()) as { task: { id: string; description: string | null } };
+    expect(richBody.task.description).toBe("Keep this\nbad");
+    const storedRich = await prisma.todo.findUniqueOrThrow({ where: { id: richBody.task.id } });
+    expect(storedRich.detailsHtml).toContain("<strong>this</strong>");
+    expect(storedRich.detailsHtml).not.toContain("script");
+    expect(storedRich.detailsHtml).not.toContain("onerror");
+    expect(storedRich.detailsHtml).not.toContain("javascript:");
+    expect(storedRich.description).toBe("Keep this\nbad");
+
     const patched = await patchTask(
       new Request(`http://127.0.0.1:3000/api/boards/tasks/${createdBody.task.id}`, {
         method: "PATCH",

@@ -161,4 +161,42 @@ describe("project board tasks", () => {
     });
     expect(invalid.ok).toBe(false);
   });
+
+  it("sanitizes rich-text descriptions and stores HTML plus a plain-text summary", async () => {
+    const owner = await createTestUser("owner", "board-richtext@ulix.test");
+    const project = await createProject({ name: "Rich text", description: null, clientId: null, billable: true });
+    const created = await createBoardTask({
+      actor: owner,
+      projectId: project.id,
+      title: "Formatted brief",
+      detailsHtml: [
+        "<p>Ship the <strong>brief</strong></p>",
+        "<ul><li>Draft copy</li><li>Review links</li></ul>",
+        '<p><a href="https://example.com/brief">Open brief</a></p>',
+        "<script>alert(1)</script>",
+        '<img src=x onerror="alert(1)">',
+        '<a href="javascript:alert(1)">bad</a>',
+        '<a href="https://example.com/safe" onclick="alert(1)">safe</a>',
+      ].join(""),
+      dueDate: "2027-01-15",
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    expect(created.task.description).toContain("Ship the brief");
+    expect(created.task.description).toContain("Draft copy");
+    expect(created.task.description).not.toContain("<strong>");
+    expect(created.task.dueDate).toBe("2027-01-15");
+
+    const stored = await prisma.todo.findUniqueOrThrow({ where: { id: created.task.id } });
+    expect(stored.detailsHtml).toContain("<strong>brief</strong>");
+    expect(stored.detailsHtml).toContain("<ul><li>Draft copy</li><li>Review links</li></ul>");
+    expect(stored.detailsHtml).toContain('href="https://example.com/brief"');
+    expect(stored.detailsHtml).toContain('href="https://example.com/safe"');
+    expect(stored.detailsHtml).not.toContain("script");
+    expect(stored.detailsHtml).not.toContain("onerror");
+    expect(stored.detailsHtml).not.toContain("javascript:");
+    expect(stored.detailsHtml).not.toContain("onclick");
+    expect(stored.detailsHtml).not.toContain("<img");
+    expect(stored.description).toBe(created.task.description);
+  });
 });

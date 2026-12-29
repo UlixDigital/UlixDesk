@@ -196,6 +196,8 @@ export async function createBoardTask(input: {
   projectId: string;
   title: string;
   description?: string | null;
+  /** Rich text from Create task. It replaces `description` with its plain text. */
+  detailsHtml?: string | null;
   boardStatus?: string | null;
   priority?: string | null;
   assigneeIds?: string[] | null;
@@ -206,8 +208,18 @@ export async function createBoardTask(input: {
   if (!canUseBoards(input.actor)) return { ok: false as const, error: boardCopy.notFound };
   const title = cleanTodoTitle(input.title);
   if (!title.ok) return title;
-  const description = cleanTodoDescription(input.description);
-  if (!description.ok) return description;
+  let description: string | null;
+  let detailsHtml: string | null = null;
+  if (input.detailsHtml !== undefined) {
+    const details = cleanDetails(input.detailsHtml);
+    if (!details.ok) return details;
+    description = details.description;
+    detailsHtml = details.detailsHtml;
+  } else {
+    const cleaned = cleanTodoDescription(input.description);
+    if (!cleaned.ok) return cleaned;
+    description = cleaned.description;
+  }
   const project = await prisma.project.findFirst({
     where: { id: input.projectId, archivedAt: null },
     select: { id: true },
@@ -225,7 +237,8 @@ export async function createBoardTask(input: {
     data: {
       projectId: project.id,
       title: title.title,
-      description: description.description,
+      description,
+      detailsHtml,
       status: legacyStatusForBoardStatus(boardStatus),
       boardStatus,
       inBacklog: Boolean(input.inBacklog),

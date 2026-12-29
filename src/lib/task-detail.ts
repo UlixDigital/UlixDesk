@@ -12,7 +12,7 @@ import { prisma } from "@/lib/db";
 import { listDeskReporterCustomers } from "@/lib/desk";
 import { validateDeskAttachment } from "@/lib/desk-attachments";
 import { sanitizeDeskComment } from "@/lib/desk-comments";
-import { sanitizeDeskHtml } from "@/lib/desk-html";
+import { plainTextToDeskHtml, sanitizeDeskHtml } from "@/lib/desk-html";
 import { taskCopy } from "@/lib/task-copy";
 import { taskKey } from "@/lib/task-fields";
 import { canEditTodo } from "@/lib/todos";
@@ -89,12 +89,7 @@ export function formatTaskDateTime(date: Date, timeZone: string) {
 
 /** Older tasks have plain text only, so it is shown as paragraphs. */
 export function plainTextToDetailsHtml(text: string | null) {
-  if (!text) return "";
-  const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  return escaped
-    .split(/\n{2,}/)
-    .map((block) => `<p>${block.replace(/\n/g, "<br>")}</p>`)
-    .join("");
+  return plainTextToDeskHtml(text);
 }
 
 function openTask(id: string) {

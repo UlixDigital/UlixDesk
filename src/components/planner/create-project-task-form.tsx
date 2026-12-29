@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useState } from "react";
 import { createBoardTaskAction } from "@/app/boards/actions";
+import { DeskRichTextEditor } from "@/components/desk/desk-rich-text";
 import { boardCopy } from "@/lib/board-copy";
 import { BOARD_PRIORITIES, boardPriorityMeta, type BoardPriority } from "@/lib/board-workflow";
+import { plainTextToDeskHtml } from "@/lib/desk-html";
 import type { PlannerProjectOption } from "@/lib/planner";
 
 const fieldClass =
@@ -29,7 +31,7 @@ export function CreateProjectTaskForm({
   onClose: () => void;
 }) {
   const [title, setTitle] = useState(initialTitle);
-  const [description, setDescription] = useState(initialDescription);
+  const [detailsHtml, setDetailsHtml] = useState(() => plainTextToDeskHtml(initialDescription));
   const [projectId, setProjectId] = useState(initialProjectId);
   const [priority, setPriority] = useState<BoardPriority>("MEDIUM");
   const [destination, setDestination] = useState<"board" | "backlog">("board");
@@ -44,14 +46,14 @@ export function CreateProjectTaskForm({
       data-testid="create-project-task-form"
     >
       <form
-        className="w-full max-w-lg rounded-2xl border border-[var(--planner-card-border)] bg-[var(--planner-modal)] p-5 text-[var(--planner-text)] shadow-2xl"
+        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[var(--planner-card-border)] bg-[var(--planner-modal)] p-5 text-[var(--planner-text)] shadow-2xl"
         onSubmit={(event) => {
           event.preventDefault();
           setSaving(true);
           void createBoardTaskAction({
             projectId,
             title,
-            description,
+            detailsHtml,
             priority,
             assigneeIds,
             inBacklog: destination === "backlog",
@@ -103,14 +105,16 @@ export function CreateProjectTaskForm({
               {boardCopy.titleLabel}
               <input className={fieldClass} value={title} onChange={(event) => setTitle(event.target.value)} required />
             </label>
-            <label className="mt-3 block text-sm font-medium">
-              {boardCopy.descriptionLabel}
-              <textarea
-                className={`${fieldClass} min-h-24`}
-                value={description}
-                onChange={(event) => setDescription(event.target.value)}
-              />
-            </label>
+            <div className="mt-3">
+              <p className="text-sm font-medium">{boardCopy.descriptionLabel}</p>
+              <div className="mt-1">
+                <DeskRichTextEditor
+                  value={detailsHtml}
+                  onChange={setDetailsHtml}
+                  label={boardCopy.descriptionLabel}
+                />
+              </div>
+            </div>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <label className="block text-sm font-medium">
                 {boardCopy.priorityLabel}

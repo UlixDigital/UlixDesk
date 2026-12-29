@@ -212,3 +212,13 @@ export function isSafeHttpUrl(value: string) {
     return false;
   }
 }
+
+/** Older plain-text descriptions are shown as paragraphs in the rich-text editor. */
+export function plainTextToDeskHtml(text: string | null | undefined) {
+  if (!text) return "";
+  const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return escaped
+    .split(/\n{2,}/)
+    .map((block) => `<p>${block.replace(/\n/g, "<br>")}</p>`)
+    .join("");
+}

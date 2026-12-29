@@ -110,6 +110,28 @@ describe("task detail defaults", () => {
       ["Quick to-do", "PROJECT_TODOS"],
     ]);
   });
+
+  it("creates a task from rich text and keeps a sanitized HTML copy", async () => {
+    const { project } = await seed();
+    await signInAs("member", "planner-source@ulix.test");
+    const created = await createBoardTaskAction({
+      projectId: project.id,
+      title: "Rich create",
+      detailsHtml:
+        '<p>Ship the <strong>brief</strong></p><ul><li>Draft copy</li></ul><script>alert(1)</script><img src=x onerror="alert(1)"><a href="javascript:alert(1)">bad</a>',
+      dueDate: "2027-01-15",
+    });
+    expect(created.error).toBeNull();
+    const stored = await prisma.todo.findFirstOrThrow({ where: { projectId: project.id, title: "Rich create" } });
+    expect(stored.detailsHtml).toContain("<strong>brief</strong>");
+    expect(stored.detailsHtml).toContain("<ul><li>Draft copy</li></ul>");
+    expect(stored.detailsHtml).not.toContain("script");
+    expect(stored.detailsHtml).not.toContain("onerror");
+    expect(stored.detailsHtml).not.toContain("javascript:");
+    expect(stored.description).toContain("Ship the brief");
+    expect(stored.description).toContain("Draft copy");
+    expect(stored.dueDate?.toISOString().slice(0, 10)).toBe("2027-01-15");
+  });
 });
 
 describe("task detail updates", () => {
