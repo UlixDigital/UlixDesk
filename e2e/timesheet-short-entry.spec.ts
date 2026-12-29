@@ -8,6 +8,13 @@ test("a few-second entry stays intact through the edit form", async ({ browser }
   test.setTimeout(180_000);
   const prisma = new PrismaClient();
   const owner = await prisma.user.findUniqueOrThrow({ where: { email: e2eEmail } });
+  // Specs share one database and some of them change the workspace timezone.
+  const settings = await prisma.workspaceSettings.findUnique({ where: { id: "workspace" } });
+  await prisma.workspaceSettings.upsert({
+    where: { id: "workspace" },
+    create: { id: "workspace", timeZone: "Asia/Colombo" },
+    update: { timeZone: "Asia/Colombo" },
+  });
   const project = await prisma.project.create({ data: { name: "Short Entry Project", billable: true } });
   const todo = await prisma.todo.create({
     data: { projectId: project.id, title: "Build the hero", createdById: owner.id, status: "done" },
@@ -68,6 +75,9 @@ test("a few-second entry stays intact through the edit form", async ({ browser }
     await prisma.timeEntry.deleteMany({ where: { projectId: project.id } });
     await prisma.project.delete({ where: { id: project.id } });
     await prisma.user.update({ where: { id: owner.id }, data: { themePreference: "dark" } });
+    if (settings) {
+      await prisma.workspaceSettings.update({ where: { id: "workspace" }, data: { timeZone: settings.timeZone } });
+    }
     await prisma.$disconnect();
   }
 });
