@@ -114,7 +114,9 @@ test("project boards work in dark and light mode", async ({ browser }) => {
       await modal.getByRole("button", { name: "Save task" }).click();
       await expect(page.getByRole("button", { name: "New QA pass" })).toBeVisible();
       await page.locator("tr", { hasText: "New QA pass" }).getByLabel("Status").selectOption("COMPLETED");
-      await expect(page.locator("[data-testid='board-list-view'] tbody tr").last()).toContainText("New QA pass");
+      // Completed rows sit at the bottom, newest first, so it lands just above the older one.
+      await expect(rows.nth(-2)).toContainText("New QA pass");
+      await expect(rows.last()).toContainText("Finished launch");
       expect(errors, errors.join("\n")).toEqual([]);
     } finally {
       await context.close();
