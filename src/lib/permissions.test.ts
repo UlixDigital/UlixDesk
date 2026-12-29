@@ -18,6 +18,7 @@ const allowed: Record<Permission, readonly string[]> = {
   usePlanner: ["owner", "admin", "manager", "member"],
   useDesk: ["owner", "admin", "manager", "member"],
   useBoards: ["owner", "admin", "manager", "member"],
+  useMyDesk: ["owner", "admin", "manager", "member"],
 };
 
 describe("can", () => {
