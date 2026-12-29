@@ -23,7 +23,7 @@ Say so in the team channel and stop using the broken page. The team can step pro
 
 ### How to add a team member
 
-Sign in as an owner or an admin. Open **Team**. Enter the person's name and email, choose Member (or Admin, or Owner if you are an owner), and press **Add team member**. UlixDesk does not email them. Copy the set-password link that appears and send it yourself. The link works once and expires in 72 hours. They open it, choose a password, and then sign in.
+Sign in as an owner or an admin. Open **Team**. Enter the person's name and email, choose Member (or Admin, or Owner if you are an owner), and press **Add team member**. When email is set up and **Team Member Invites & Password Resets** is on in Settings, UlixDesk emails the set-password link. It is also shown on the page, so you can copy it and send it yourself. The link works once and expires in 72 hours. They open it, choose a password, and then sign in.
 
 To replace a forgotten password, press **Reset password** on that person and send the new link. The old link stops working. Using the new link revokes that person's extension sign-ins and access tokens. **Deactivate** signs them out and stops their extension sign-ins and access tokens. **Restore access** lets them sign in again. Old extension sign-ins and access tokens stay revoked, so they sign in from the extension again.
 
@@ -171,15 +171,17 @@ npm run dev
 
 Sign in at `http://127.0.0.1:3000/login` with the bootstrap email and password.
 
-### Invoice email
+### Email (SMTP)
 
-Leave `INVOICE_SMTP_HOST`, `INVOICE_SMTP_PORT`, `INVOICE_SMTP_USER`, `INVOICE_SMTP_PASS`, `INVOICE_SMTP_FROM`, and `INVOICE_SMTP_FROM_NAME` blank until sending should work. Blank values keep **Send email** disabled. Copy link still works.
+One set of SMTP settings sends invoices, quotations, portal invites, ticket updates, and team links. Owners and admins pause or resume each flow under **Settings → Email Notifications**, which also has **Send test email**. No redeploy is needed for that.
+
+Leave `INVOICE_SMTP_HOST`, `INVOICE_SMTP_PORT`, `INVOICE_SMTP_USER`, `INVOICE_SMTP_PASS`, `INVOICE_SMTP_FROM`, and `INVOICE_SMTP_FROM_NAME` blank until sending should work. Blank values keep **Send email** disabled and send nothing else. Copy link still works.
 
 #### Gmail SMTP for Anupa
 
-Use these steps to send invoices from a Gmail account. Do staging first. Google Workspace uses the same host and port when an admin allows app passwords.
+Use these steps to send from a Gmail account. Do staging first. Google Workspace uses the same host and port when an admin allows app passwords.
 
-1. Sign in to the Google account that should send the invoices.
+1. Sign in to the Google account that should send the email.
 2. Turn on 2-Step Verification if it is off. Google will not create an app password until that is on. In Google Account, open **Security**, then **2-Step Verification**.
 3. Open **App passwords** (Google Account → Security → App passwords). If it is missing, 2-Step Verification is off, or a Workspace admin has turned app passwords off.
 4. Create an app password named `UlixDesk`. Copy the 16-character password. Google shows it once. Do not commit it.
@@ -194,7 +196,7 @@ INVOICE_SMTP_FROM=the-gmail-address@gmail.com
 INVOICE_SMTP_FROM_NAME=Ulix Digital
 ```
 
-`INVOICE_SMTP_USER` is the Gmail account. `INVOICE_SMTP_PASS` is the app password, not the normal Google password. Port `587` uses STARTTLS. `INVOICE_SMTP_FROM` must be that same Gmail account, or a verified alias on that account (Gmail **Send mail as**). Gmail rejects a From address the account cannot send as. `INVOICE_SMTP_FROM_NAME` is optional.
+`INVOICE_SMTP_USER` is the Gmail account. `INVOICE_SMTP_PASS` is the app password, not the normal Google password. Port `587` uses STARTTLS. `INVOICE_SMTP_FROM` must be that same Gmail account, or a verified alias on that account (Gmail **Send mail as**). Gmail rejects a From address the account cannot send as. To send as `support@ulixdigital.com` while signing in as `anupa@ulixdigital.com`, set `INVOICE_SMTP_USER=anupa@ulixdigital.com` and `INVOICE_SMTP_FROM=support@ulixdigital.com`, and add the alias under **Send mail as** first. Unassigned ticket notifications go to the From address. `INVOICE_SMTP_FROM_NAME` is optional.
 
 6. Recreate the app container so it reads the file. From `/opt/ulixdesk`:
 
