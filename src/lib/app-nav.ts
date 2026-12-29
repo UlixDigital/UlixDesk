@@ -6,7 +6,7 @@ export type AppNavLink = {
 };
 
 export type AppNavGroup = {
-  id: "billing" | "admin";
+  id: "desk" | "financials" | "admin";
   label: string;
   items: AppNavLink[];
 };
@@ -21,32 +21,36 @@ export type AppNavModel = {
 export function buildAppNav(user: { role: string } | null | undefined): AppNavModel {
   const top: AppNavLink[] = [];
   if (can(user, "viewDashboard")) top.push({ href: "/dashboard", label: "Overview" });
-  if (can(user, "useMyDesk")) top.push({ href: "/my-desk", label: "Desk" });
-  if (can(user, "useBoards")) top.push({ href: "/boards", label: "Projects" });
-  if (can(user, "usePlanner")) top.push({ href: "/planner", label: "Planner" });
-  if (can(user, "useDesk")) top.push({ href: "/desk", label: "Support Queue" });
 
-  const billing: AppNavLink[] = [];
+  const desk: AppNavLink[] = [];
+  if (can(user, "useMyDesk")) desk.push({ href: "/my-desk", label: "My Desk" });
+  if (can(user, "useBoards")) desk.push({ href: "/boards", label: "Projects" });
+  if (can(user, "usePlanner")) desk.push({ href: "/planner", label: "Planner" });
+  if (can(user, "useDesk")) desk.push({ href: "/desk", label: "Support Queue" });
+  // Timesheets stay available to every signed-in role, matching the current sidebar.
+  desk.push({ href: "/timesheets", label: "Timesheets" });
+
+  const financials: AppNavLink[] = [];
   if (can(user, "viewFinancials")) {
-    billing.push({ href: "/invoices", label: "Invoices" });
-    billing.push({ href: "/quotations", label: "Quotations" });
+    financials.push({ href: "/invoices", label: "Invoices" });
+    financials.push({ href: "/quotations", label: "Quotations" });
   }
-  // Reports stay available to every signed-in role, matching the current sidebar.
-  billing.push({ href: "/reports", label: "Reports" });
 
   const admin: AppNavLink[] = [
     { href: "/clients", label: "Clients" },
     { href: "/projects", label: "Project Registry" },
   ];
   if (can(user, "onboardClients")) admin.push({ href: "/onboarding", label: "Client Onboarding" });
+  if (can(user, "manageTeam")) admin.push({ href: "/team", label: "Team" });
+  // Reports stay available to every signed-in role, matching the current sidebar.
+  admin.push({ href: "/reports", label: "Reports" });
 
   const groups: AppNavGroup[] = [];
-  if (billing.length) groups.push({ id: "billing", label: "Billing", items: billing });
-  if (admin.length) groups.push({ id: "admin", label: "Admin", items: admin });
+  if (desk.length) groups.push({ id: "desk", label: "DESK", items: desk });
+  if (financials.length) groups.push({ id: "financials", label: "FINANCIALS", items: financials });
+  if (admin.length) groups.push({ id: "admin", label: "ADMIN", items: admin });
 
-  const bottom: AppNavLink[] = [{ href: "/timesheets", label: "Timesheets" }];
-  if (can(user, "manageTeam")) bottom.push({ href: "/team", label: "Team" });
-  bottom.push({ href: "/settings", label: "Settings" });
+  const bottom: AppNavLink[] = [{ href: "/settings", label: "Settings" }];
 
   return { top, groups, bottom };
 }

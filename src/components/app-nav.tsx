@@ -96,17 +96,28 @@ export function AppNav({
           : "member");
   const model = buildAppNav({ role: inferredRole });
   const top = model.top.filter((item) => {
-    if (item.href === "/planner") return showPlanner;
     if (item.href === "/dashboard") return showDashboard ?? inferredRole !== "member";
     return true;
   });
+  const groups = model.groups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => {
+        if (item.href === "/planner") return showPlanner;
+        if (item.href === "/invoices" || item.href === "/quotations") {
+          return showFinancials ?? (inferredRole === "owner" || inferredRole === "admin");
+        }
+        return true;
+      }),
+    }))
+    .filter((group) => group.items.length > 0);
 
   return (
     <nav aria-label="Primary" className="flex flex-col gap-1 px-3 pb-4">
       {top.map((item) => (
         <NavLink key={item.href} item={item} pathname={pathname} onNavigate={onNavigate} />
       ))}
-      {model.groups.map((group) => (
+      {groups.map((group) => (
         <div key={group.id} className="mt-3" role="group" aria-label={group.label}>
           <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
             {group.label}

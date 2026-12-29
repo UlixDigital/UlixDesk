@@ -2,38 +2,72 @@ import { describe, expect, it } from "vitest";
 import { buildAppNav, flattenAppNav } from "@/lib/app-nav";
 
 describe("sidebar navigation grouping", () => {
-  it("gives owners Billing and Admin groups plus Desk and Support Queue", () => {
+  it("gives owners DESK, FINANCIALS, and ADMIN groups plus My Desk and Support Queue", () => {
     const nav = buildAppNav({ role: "owner" });
-    expect(nav.top.map((item) => item.label)).toEqual(["Overview", "Desk", "Projects", "Planner", "Support Queue"]);
-    expect(nav.groups.map((group) => group.label)).toEqual(["Billing", "Admin"]);
-    expect(nav.groups[0]?.items.map((item) => item.label)).toEqual(["Invoices", "Quotations", "Reports"]);
-    expect(nav.groups[1]?.items.map((item) => item.label)).toEqual([
+    expect(nav.top.map((item) => item.label)).toEqual(["Overview"]);
+    expect(nav.groups.map((group) => group.label)).toEqual(["DESK", "FINANCIALS", "ADMIN"]);
+    expect(nav.groups[0]?.items.map((item) => item.label)).toEqual([
+      "My Desk",
+      "Projects",
+      "Planner",
+      "Support Queue",
+      "Timesheets",
+    ]);
+    expect(nav.groups[1]?.items.map((item) => item.label)).toEqual(["Invoices", "Quotations"]);
+    expect(nav.groups[2]?.items.map((item) => item.label)).toEqual([
       "Clients",
       "Project Registry",
       "Client Onboarding",
+      "Team",
+      "Reports",
     ]);
-    expect(nav.top.map((item) => item.href)).toEqual(["/dashboard", "/my-desk", "/boards", "/planner", "/desk"]);
+    expect(nav.bottom.map((item) => item.label)).toEqual(["Settings"]);
+    expect(nav.top.map((item) => item.href)).toEqual(["/dashboard"]);
+    expect(nav.groups[0]?.items.map((item) => item.href)).toEqual([
+      "/my-desk",
+      "/boards",
+      "/planner",
+      "/desk",
+      "/timesheets",
+    ]);
   });
 
-  it("lets managers see Reports only under Billing", () => {
+  it("hides FINANCIALS from managers and keeps Reports under ADMIN", () => {
     const nav = buildAppNav({ role: "manager" });
-    expect(nav.groups.find((group) => group.id === "billing")?.items.map((item) => item.label)).toEqual(["Reports"]);
+    expect(nav.groups.map((group) => group.label)).toEqual(["DESK", "ADMIN"]);
+    expect(nav.groups.find((group) => group.id === "financials")).toBeUndefined();
     expect(flattenAppNav(nav).map((item) => item.label)).not.toContain("Invoices");
     expect(flattenAppNav(nav).map((item) => item.label)).not.toContain("Quotations");
-    expect(nav.top.map((item) => item.label)).toEqual(["Overview", "Desk", "Projects", "Planner", "Support Queue"]);
+    expect(nav.top.map((item) => item.label)).toEqual(["Overview"]);
+    expect(nav.groups.find((group) => group.id === "desk")?.items.map((item) => item.label)).toEqual([
+      "My Desk",
+      "Projects",
+      "Planner",
+      "Support Queue",
+      "Timesheets",
+    ]);
     expect(nav.groups.find((group) => group.id === "admin")?.items).toEqual([
       { href: "/clients", label: "Clients" },
       { href: "/projects", label: "Project Registry" },
       { href: "/onboarding", label: "Client Onboarding" },
+      { href: "/reports", label: "Reports" },
     ]);
+    expect(flattenAppNav(nav).map((item) => item.label)).not.toContain("Team");
   });
 
-  it("hides invoice pages from members and still shows Desk, Support Queue, Clients, and Reports", () => {
+  it("hides invoice pages from members and still shows My Desk, Support Queue, Clients, and Reports", () => {
     const nav = buildAppNav({ role: "member" });
     const labels = flattenAppNav(nav).map((item) => item.label);
     expect(labels).toContain("Clients");
     expect(labels).toContain("Projects");
-    expect(nav.top.map((item) => item.label)).toEqual(["Desk", "Projects", "Planner", "Support Queue"]);
+    expect(nav.top.map((item) => item.label)).toEqual([]);
+    expect(nav.groups.find((group) => group.id === "desk")?.items.map((item) => item.label)).toEqual([
+      "My Desk",
+      "Projects",
+      "Planner",
+      "Support Queue",
+      "Timesheets",
+    ]);
     expect(labels).toContain("Project Registry");
     expect(labels).not.toContain("Client Onboarding");
     expect(labels).toContain("Reports");
@@ -41,12 +75,22 @@ describe("sidebar navigation grouping", () => {
     expect(labels).not.toContain("Quotations");
     expect(labels).not.toContain("Overview");
     expect(labels).not.toContain("Team");
-    expect(nav.groups.find((group) => group.id === "billing")?.items.map((item) => item.label)).toEqual(["Reports"]);
+    expect(nav.groups.map((group) => group.label)).toEqual(["DESK", "ADMIN"]);
+    expect(nav.groups.find((group) => group.id === "admin")?.items.map((item) => item.label)).toEqual([
+      "Clients",
+      "Project Registry",
+      "Reports",
+    ]);
   });
 
   it("matches admin visibility to owner except the stored role name", () => {
     expect(flattenAppNav(buildAppNav({ role: "admin" })).map((item) => item.label)).toEqual(
       flattenAppNav(buildAppNav({ role: "owner" })).map((item) => item.label),
     );
+    expect(buildAppNav({ role: "admin" }).groups.map((group) => group.label)).toEqual([
+      "DESK",
+      "FINANCIALS",
+      "ADMIN",
+    ]);
   });
 });
