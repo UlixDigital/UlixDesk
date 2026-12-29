@@ -14,6 +14,7 @@ import {
   MIN_TIMER_MS,
   NOTE_MAX,
   type TimerFailureCode,
+  type TimerNoteFailureCode,
 } from "@/lib/time-copy";
 import type { TimesheetEntry } from "@/lib/timesheet";
 import { resolveTodoForEntry, TodoUnavailableError } from "@/lib/todos";
@@ -594,6 +595,8 @@ type StopTimerOptions = Partial<ChangeContext> & {
   endedAt?: Date;
   /** Auto-stop matches only while the stored heartbeat is still this old. */
   heartbeatNotAfter?: Date;
+  /** The timer the caller is looking at. Any other running timer is left alone. */
+  entryId?: string;
 };
 
 export async function stopTimer(
@@ -616,6 +619,9 @@ export async function stopTimer(
         if (row?.timeEntry.endedAt) {
           await tx.runningTimer.delete({ where: { id: userId } });
         }
+        return { ok: false as const, code: "not-running" as const };
+      }
+      if (change?.entryId && row.timeEntry.id !== change.entryId) {
         return { ok: false as const, code: "not-running" as const };
       }
 
@@ -785,18 +791,92 @@ async function stopExpiredExtensionTimers(now: Date, timeoutMs: number): Promise
   return settled;
 }
 
-/** Manual stop at `now`, unless the extension heartbeat already expired. */
+/**
+ * Manual stop at `now`, unless the extension heartbeat already expired.
+ * With `entryId`, repeating the stop returns the saved entry unchanged.
+ */
 export async function finishTimer(
   now: Date,
   userId: string,
-  change?: Partial<ChangeContext>,
-) {
+  change?: Partial<ChangeContext> & { entryId?: string },
+): ReturnType<typeof stopTimer> {
+  const entryId = change?.entryId;
   const settled = await settleExpiredExtensionTimers(now);
-  const mine = settled.find((item) => item.userId === userId);
+  const mine = settled.find(
+    (item) => item.userId === userId && (!entryId || item.entry.id === entryId),
+  );
   if (mine) {
-    return { ok: true as const, entry: mine.entry, capped: mine.capped, overlap: mine.overlap };
+    return { ok: true, entry: mine.entry, capped: mine.capped, overlap: mine.overlap };
   }
-  return stopTimer(now, userId, change);
+  const result = await stopTimer(now, userId, change);
+  if (result.ok || result.code !== "not-running" || !entryId) return result;
+
+  const row = await prisma.timeEntry.findFirst({
+    where: { id: entryId, userId, source: "timer", endedAt: { not: null } },
+    include: entryInclude,
+  });
+  if (!row) return result;
+  const entry = toRecord(row);
+  return { ok: true, entry, capped: durationMs(entry) >= MAX_ENTRY_MS, overlap: false };
+}
+
+/**
+ * Writes the note typed after stopping. Start, end, and project are not touched.
+ * `baseNote` is the note the person started editing from, so a note changed
+ * somewhere else in the meantime is not overwritten.
+ */
+export async function saveStoppedTimerNote(input: {
+  entryId: string;
+  userId: string;
+  note: string;
+  baseNote: string;
+  now: Date;
+  source?: ChangeContext["source"];
+}): Promise<{ ok: true; entry: TimeEntryRecord } | { ok: false; code: TimerNoteFailureCode }> {
+  const next = normalizeNote(input.note) || null;
+  const base = normalizeNote(input.baseNote) || null;
+  if (next && next.length > NOTE_MAX) return { ok: false, code: "note-too-long" };
+  const context = changeContext(input.userId, input.now, { source: input.source });
+
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const existing = await tx.timeEntry.findFirst({
+        where: { id: input.entryId, userId: input.userId },
+        include: entryInclude,
+      });
+      if (!existing) return { ok: false as const, code: "entry-gone" as const };
+      if (!existing.endedAt) return { ok: false as const, code: "still-running" as const };
+      const current = normalizeNote(existing.note ?? "") || null;
+      if (next === current || next === base) {
+        return { ok: true as const, entry: toRecord(existing) };
+      }
+      if (current !== base) return { ok: false as const, code: "note-conflict" as const };
+      if (await timeEntryIsLocked(tx, existing.id)) {
+        return { ok: false as const, code: "invoiced" as const };
+      }
+      const saved = await tx.timeEntry.updateMany({
+        where: { id: existing.id, note: existing.note },
+        data: { note: next },
+      });
+      if (saved.count !== 1) return { ok: false as const, code: "note-conflict" as const };
+      const updated = await tx.timeEntry.findUniqueOrThrow({
+        where: { id: existing.id },
+        include: entryInclude,
+      });
+      await recordTimeChange(tx, {
+        ...context,
+        timeEntryId: updated.id,
+        action: "edited",
+        entryUserId: updated.userId,
+        before: timeChangeSnapshot(existing, existing.project.client?.id ?? null),
+        after: timeChangeSnapshot(updated, updated.project.client?.id ?? null),
+      });
+      return { ok: true as const, entry: toRecord(updated) };
+    });
+  } catch (error) {
+    if (isInvoicedTimeError(error)) return { ok: false, code: "invoiced" };
+    throw error;
+  }
 }
 
 /** Marks the running timer as seen by the Chrome extension. Expired timers stay stopped. */

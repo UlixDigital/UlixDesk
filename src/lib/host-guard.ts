@@ -9,6 +9,7 @@ export const TOKEN_API_PATHS = [
   "/api/timer/start",
   "/api/timer/stop",
   "/api/timer/heartbeat",
+  "/api/timer/note",
 ] as const;
 
 const BEARER_TOKEN = /^Bearer\s+\S+$/i;

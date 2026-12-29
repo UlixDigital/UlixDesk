@@ -6,14 +6,16 @@ import { gateMutation } from "@/lib/auth";
 import { BudgetReachedError } from "@/lib/budgets";
 import { isInvoicedTimeError } from "@/lib/invoice-lock";
 import { can } from "@/lib/permissions";
-import { timeCopy, timerFailureMessage } from "@/lib/time-copy";
+import { timeCopy, timerFailureMessage, timerNoteFailureMessage } from "@/lib/time-copy";
 import { TodoUnavailableError, todoIdForTime } from "@/lib/todos";
 import {
   createManualEntry,
   deleteTimeEntry,
   getTimeEntry,
   projectSelectionError,
+  durationMs,
   finishTimer,
+  saveStoppedTimerNote,
   startTimer,
   updateManualEntry,
 } from "@/lib/time-entries";
@@ -25,10 +27,22 @@ import {
   type TimeEntryFormState,
 } from "@/lib/time-validation";
 
+export type StoppedTimer = {
+  entryId: string;
+  projectName: string;
+  clientName: string | null;
+  todoTitle: string | null;
+  durationMs: number;
+  note: string;
+};
+
 export type TimerActionState = {
   error: string | null;
   warnings: string[];
+  stopped?: StoppedTimer;
 };
+
+export type TimerNoteResult = { ok: true; durationMs: number } | { ok: false; error: string };
 
 function revalidateTimeViews(clientId: string | null) {
   revalidatePath("/timesheets", "layout");
@@ -213,6 +227,8 @@ export async function startTimerAction(
     todoId: chosen.todoId,
   });
   if (!result.ok) {
+    // The header is behind the server. Refresh it so the running timer shows.
+    if (result.code === "already-running") revalidateTimeViews(null);
     return { error: timerFailureMessage(result.code), warnings: [] };
   }
   revalidateTimeViews(result.timer.project.client?.id ?? null);
@@ -223,8 +239,6 @@ export async function stopTimerAction(
   _previous: TimerActionState,
   formData: FormData,
 ): Promise<TimerActionState> {
-  // useActionState always passes the form body. Stopping does not read it.
-  void formData;
   const gate = await gateMutation();
   if (!gate.ok) return { error: gate.error, warnings: [] };
   const now = new Date();
@@ -232,13 +246,48 @@ export async function stopTimerAction(
     actorId: gate.user.id,
     source: "web",
     changedAt: now,
+    entryId: String(formData.get("entryId") ?? "") || undefined,
   });
   if (!result.ok) {
+    if (result.code === "not-running") revalidateTimeViews(null);
     return { error: timerFailureMessage(result.code), warnings: [] };
   }
   revalidateTimeViews(result.entry.project.client?.id ?? null);
   const warnings: string[] = [];
   if (result.capped) warnings.push(timeCopy.timerCapped);
   if (result.overlap) warnings.push(timeCopy.overlap);
-  return { error: null, warnings };
+  return {
+    error: null,
+    warnings,
+    stopped: {
+      entryId: result.entry.id,
+      projectName: result.entry.project.name,
+      clientName: result.entry.project.client?.name ?? null,
+      todoTitle: result.entry.todo?.title ?? null,
+      durationMs: durationMs(result.entry),
+      note: result.entry.note ?? "",
+    },
+  };
+}
+
+export async function saveTimerNoteAction(formData: FormData): Promise<TimerNoteResult> {
+  const gate = await gateMutation();
+  if (!gate.ok) return { ok: false, error: gate.error };
+  let result: Awaited<ReturnType<typeof saveStoppedTimerNote>>;
+  try {
+    result = await saveStoppedTimerNote({
+      entryId: String(formData.get("entryId") ?? ""),
+      userId: gate.user.id,
+      note: String(formData.get("note") ?? ""),
+      baseNote: String(formData.get("baseNote") ?? ""),
+      now: new Date(),
+      source: "web",
+    });
+  } catch (error) {
+    console.error("Failed to save the timer note", error);
+    return { ok: false, error: timeCopy.noteSaveFailed };
+  }
+  if (!result.ok) return { ok: false, error: timerNoteFailureMessage(result.code) };
+  revalidateTimeViews(result.entry.project.client?.id ?? null);
+  return { ok: true, durationMs: durationMs(result.entry) };
 }
