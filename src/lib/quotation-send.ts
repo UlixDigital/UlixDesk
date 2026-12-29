@@ -1,5 +1,8 @@
 import { publicOrigin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { emailCopy } from "@/lib/email-copy";
+import { emailFlowEnabled } from "@/lib/email-settings";
+import { typedMessageHtml } from "@/lib/email-templates";
 import { clientLinkUrl } from "@/lib/invoice-link";
 import {
   deliverInvoiceMail,
@@ -97,6 +100,10 @@ export async function sendQuotation(input: {
   confirmSend: boolean;
 }) {
   if (!canManageWorkspace(input.actor.role)) return denied();
+  // Checked before anything changes, so a paused send never issues or marks a draft.
+  if (!(await emailFlowEnabled("invoices"))) {
+    return { ok: false as const, error: emailCopy.invoicesPaused, paused: true as const };
+  }
   if (!invoiceMailCanSend()) return { ok: false as const, error: quotationCopy.mailUnconfigured, unconfigured: true as const };
 
   const to = parseRecipientList(input.to, "to");
@@ -138,6 +145,7 @@ export async function sendQuotation(input: {
     to: to.emails,
     cc: ccOnly,
     subject: message.subject,
+    html: typedMessageHtml({ subject: message.subject, body: message.body, actionLabel: "View quotation", url }),
     text: message.body.includes(url) ? message.body : `${message.body}\n\nView the quotation: ${url}`,
     attachments: [
       {

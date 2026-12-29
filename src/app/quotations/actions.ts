@@ -22,6 +22,7 @@ export type QuotationFormState = {
   error: string | null;
   notice: string | null;
   unconfigured?: boolean;
+  paused?: boolean;
 };
 
 function gateError(error: string) {
@@ -156,6 +157,9 @@ export async function sendQuotationAction(
   });
   if (!result.ok && "unconfigured" in result && result.unconfigured) {
     return { error: result.error, notice: null, unconfigured: true };
+  }
+  if (!result.ok && "paused" in result && result.paused) {
+    return { error: result.error, notice: null, paused: true };
   }
   if (!result.ok) return { error: result.error, notice: null };
   revalidatePath("/quotations");

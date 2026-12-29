@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { sendQuotationAction, type QuotationFormState } from "@/app/quotations/actions";
+import { emailCopy } from "@/lib/email-copy";
 import { quotationCopy } from "@/lib/quotation-copy";
 import { ui } from "@/lib/ui";
 
@@ -11,6 +12,7 @@ export function QuotationSendDialog({
   quotationId,
   draft,
   mailConfigured,
+  emailPaused,
   defaultTo,
   defaultSubject,
   defaultBody,
@@ -18,13 +20,15 @@ export function QuotationSendDialog({
   quotationId: string;
   draft: boolean;
   mailConfigured: boolean;
+  emailPaused: boolean;
   defaultTo: string;
   defaultSubject: string;
   defaultBody: string;
 }) {
   const [open, setOpen] = useState(false);
   const [state, action, pending] = useActionState(sendQuotationAction, idle);
-  const unconfigured = !mailConfigured || state.unconfigured === true;
+  const paused = emailPaused || state.paused === true;
+  const unconfigured = !paused && (!mailConfigured || state.unconfigured === true);
   return (
     <section>
       <button type="button" className={ui.primaryButton} onClick={() => setOpen(true)}>
@@ -33,12 +37,21 @@ export function QuotationSendDialog({
       {open ? (
         <div id="quotation-send-dialog" className="mt-4 rounded-xl border border-slate-200 bg-surface p-4 shadow-sm">
           <h2 className="text-sm font-semibold text-ink">{quotationCopy.sendTitle}</h2>
+          {paused ? (
+            <p
+              id="quotation-mail-paused"
+              role="status"
+              className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:text-amber-400"
+            >
+              {emailCopy.invoicesPaused}
+            </p>
+          ) : null}
           {unconfigured ? (
             <p role="status" className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
               {quotationCopy.mailUnconfigured}
             </p>
           ) : null}
-          {state.error && !state.unconfigured ? (
+          {state.error && !state.unconfigured && !paused ? (
             <p role="alert" className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
               {state.error}
             </p>
@@ -70,7 +83,7 @@ export function QuotationSendDialog({
             ) : (
               <input type="hidden" name="confirmSend" value="on" />
             )}
-            <button type="submit" className={ui.primaryButton} disabled={pending || unconfigured}>
+            <button type="submit" className={ui.primaryButton} disabled={pending || unconfigured || paused}>
               {pending ? quotationCopy.sending : quotationCopy.sendButton}
             </button>
           </form>
