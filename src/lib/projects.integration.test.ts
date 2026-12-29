@@ -8,6 +8,7 @@ import {
   getProject,
   listClientChoices,
   listProjects,
+  listProjectsPage,
   listProjectsForClient,
   restoreProject,
   updateProject,
@@ -182,6 +183,35 @@ describe("project records", () => {
     expect(await listProjects("archived", "", acme.id)).toHaveLength(1);
     expect(await listProjects("active", "missing", acme.id)).toEqual([]);
     expect(await countProjectsByStatus()).toEqual({ active: 2, archived: 1 });
+  });
+
+  it("pages the registry 25 at a time and keeps search on later pages", async () => {
+    for (let index = 1; index <= 26; index += 1) {
+      await createProject({
+        name: `Pager ${String(index).padStart(2, "0")}`,
+        description: null,
+        clientId: null,
+        billable: true,
+      });
+    }
+    await createProject({
+      name: "Other work",
+      description: null,
+      clientId: null,
+      billable: true,
+    });
+
+    const first = await listProjectsPage("active", "Pager", "", 1);
+    expect(first.total).toBe(26);
+    expect(first.page).toBe(1);
+    expect(first.pageCount).toBe(2);
+    expect(first.items).toHaveLength(25);
+    expect(first.items[0]?.name).toBe("Pager 01");
+    expect(first.items[24]?.name).toBe("Pager 25");
+
+    const second = await listProjectsPage("active", "Pager", "", 2);
+    expect(second.items.map((project) => project.name)).toEqual(["Pager 26"]);
+    expect(second.page).toBe(2);
   });
 
   it("excludes archived clients from the picker and keeps an existing link", async () => {

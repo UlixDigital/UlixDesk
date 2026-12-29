@@ -125,7 +125,7 @@ function OnboardingRound({
         ) : null}
 
         <section aria-labelledby="onboarding-client-heading" className={cn(cardClass, "space-y-5")}>
-          <SectionHeading id="onboarding-client-heading" step={1} title="Client">
+          <SectionHeading id="onboarding-client-heading" label="Client details" title="Client details">
             Create a new client, or register work for one you already have.
           </SectionHeading>
           <fieldset>
@@ -137,7 +137,7 @@ function OnboardingRound({
           </fieldset>
           {/* Both panels stay mounted so switching back keeps what was typed. */}
           <div className="space-y-5" hidden={mode !== "new"}>
-            <ClientFields values={state.values.client} errors={errors.client ?? {}} autoFocusName />
+            <ClientFields values={state.values.client} errors={errors.client ?? {}} autoFocusName newClient />
           </div>
           <div className="space-y-4" hidden={mode !== "existing"}>
             <Field
@@ -176,7 +176,7 @@ function OnboardingRound({
         </section>
 
         <section aria-labelledby="onboarding-projects-heading" className={cn(cardClass, "space-y-5")}>
-          <SectionHeading id="onboarding-projects-heading" step={2} title="Project registration">
+          <SectionHeading id="onboarding-projects-heading" label="Projects" title="Projects">
             Register one or more projects. Each one is linked to the client above. Budget and bill rate
             override are optional.
           </SectionHeading>
@@ -476,18 +476,18 @@ function ProjectRateFields({
 
 function SectionHeading({
   id,
-  step,
+  label,
   title,
   children,
 }: {
   id: string;
-  step: number;
+  label: string;
   title: string;
   children: ReactNode;
 }) {
   return (
     <div>
-      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Step {step} of 2</p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p>
       <h2 id={id} className="mt-1 text-lg font-semibold text-ink">
         {title}
       </h2>
@@ -568,7 +568,12 @@ function Confirmation({ summary, onRestart }: { summary: OnboardingSummary; onRe
         <div>
           <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Client</h2>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <p className="break-words text-base font-semibold text-ink">{summary.client.name}</p>
+            <Link
+              href={`/clients/${summary.client.id}/edit`}
+              className="break-words text-base font-semibold text-ink hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              {summary.client.name}
+            </Link>
             <span className="rounded-full bg-primary-50 px-2.5 py-1 text-xs font-semibold text-accent ring-1 ring-primary-100">
               {summary.client.isNew ? "New client" : "Existing client"}
             </span>
@@ -582,7 +587,23 @@ function Confirmation({ summary, onRestart }: { summary: OnboardingSummary; onRe
             {summary.projects.map((project) => (
               <li key={project.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
                 <span className="min-w-0 break-words text-sm font-medium text-ink">{project.name}</span>
-                <span className="text-xs text-slate-500">{project.billable ? "Billable" : "Non-billable"}</span>
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs text-slate-500">{project.billable ? "Billable" : "Non-billable"}</span>
+                  <Link
+                    href={`/boards/${project.id}`}
+                    className="text-sm font-medium text-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                  >
+                    Board
+                    <span className="sr-only"> for {project.name}</span>
+                  </Link>
+                  <Link
+                    href={`/projects/${project.id}/edit`}
+                    className="text-sm font-medium text-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                  >
+                    Settings
+                    <span className="sr-only"> for {project.name}</span>
+                  </Link>
+                </span>
               </li>
             ))}
           </ul>

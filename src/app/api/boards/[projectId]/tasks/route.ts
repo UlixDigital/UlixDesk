@@ -25,6 +25,7 @@ export async function POST(request: Request, context: { params: Promise<{ projec
     priority: typeof parsed.body.priority === "string" ? parsed.body.priority : null,
     assigneeIds: stringIds(parsed.body.assigneeIds),
     inBacklog: parsed.body.inBacklog === true,
+    dueDate: typeof parsed.body.dueDate === "string" ? parsed.body.dueDate : parsed.body.dueDate === null ? null : undefined,
     source: "API",
   });
   if (!created.ok) {

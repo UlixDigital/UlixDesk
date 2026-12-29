@@ -2,6 +2,8 @@ import { countLabel } from "@/lib/client-display";
 
 export type ProjectStatus = "active" | "archived";
 
+export const PROJECT_PAGE_SIZE = 25;
+
 export type ProjectEmptyKind =
   | "no-projects"
   | "no-active"
@@ -16,6 +18,29 @@ export type ClientOption = {
 
 export function parseProjectStatus(value: string | undefined): ProjectStatus {
   return value === "archived" ? "archived" : "active";
+}
+
+export function parseProjectPage(value: string | undefined): number {
+  const page = Number.parseInt(value ?? "1", 10);
+  return Number.isFinite(page) && page > 0 ? page : 1;
+}
+
+export function paginateItems<T>(items: T[], page: number, pageSize = PROJECT_PAGE_SIZE) {
+  const total = items.length;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize) || 1);
+  const current = Math.min(Math.max(1, page), pageCount);
+  const start = (current - 1) * pageSize;
+  return {
+    items: items.slice(start, start + pageSize),
+    total,
+    page: current,
+    pageCount,
+    pageSize,
+  };
+}
+
+export function projectPageLabel(page: number, pageCount: number) {
+  return `Page ${page} of ${pageCount}`;
 }
 
 export function projectCountLabel(count: number) {
@@ -41,12 +66,14 @@ export function projectsHref(
   status: ProjectStatus,
   query = "",
   clientId = "",
+  page = 1,
 ) {
   const params = new URLSearchParams();
   if (status === "archived") params.set("status", "archived");
   const trimmed = query.trim();
   if (trimmed) params.set("q", trimmed);
   if (clientId) params.set("client", clientId);
+  if (page > 1) params.set("page", String(page));
   const qs = params.toString();
   return qs ? `/projects?${qs}` : "/projects";
 }

@@ -3,17 +3,19 @@ import Link from "next/link";
 import { PlusIcon } from "@/components/icons";
 import { ProjectEmptyState } from "@/components/project-empty-state";
 import { ProjectFilters } from "@/components/project-filters";
+import { ProjectPagination } from "@/components/project-pagination";
 import { ProjectsList } from "@/components/projects-list";
 import { cn } from "@/lib/cn";
 import {
   emptyProjectStateKind,
   matchingProjectsLabel,
+  parseProjectPage,
   parseProjectStatus,
   projectCountLabel,
   projectsHref,
   type ClientOption,
 } from "@/lib/project-display";
-import { countProjectsByStatus, listClientsForFilter, loadProjectLists } from "@/lib/projects";
+import { countProjectsByStatus, listClientsForFilter, listProjectsPage } from "@/lib/projects";
 import { getCurrentUser } from "@/lib/session";
 import { can } from "@/lib/permissions";
 import { ui } from "@/lib/ui";
@@ -25,26 +27,27 @@ export const metadata: Metadata = {
 export default async function ProjectsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; q?: string; client?: string }>;
+  searchParams: Promise<{ status?: string; q?: string; client?: string; page?: string }>;
 }) {
   const params = await searchParams;
   const status = parseProjectStatus(params.status);
   const query = (params.q ?? "").trim();
   const requestedClientId = (params.client ?? "").trim();
+  const requestedPage = parseProjectPage(params.page);
   const filterClients = await listClientsForFilter();
   const selectedClient =
     filterClients.find((client) => client.id === requestedClientId) ?? null;
   const clientId = selectedClient?.id ?? "";
-  const [lists, totals] = await Promise.all([
-    loadProjectLists(query, clientId),
+  const [paged, totals] = await Promise.all([
+    listProjectsPage(status, query, clientId, requestedPage),
     countProjectsByStatus(),
   ]);
-  const projects = lists[status];
+  const projects = paged.items;
   const empty = emptyProjectStateKind({
     status,
     query,
     clientId,
-    visibleCount: projects.length,
+    visibleCount: paged.total,
     otherCount: status === "active" ? totals.archived : totals.active,
   });
   const actor = await getCurrentUser();
@@ -100,9 +103,9 @@ export default async function ProjectsPage({
         </nav>
       </div>
 
-      {(query || selectedClient) && projects.length > 0 ? (
+      {(query || selectedClient) && paged.total > 0 ? (
         <p role="status" className="mt-4 text-sm text-slate-600">
-          {matchingProjectsLabel(projects.length, query, selectedClient?.name)}
+          {matchingProjectsLabel(paged.total, query, selectedClient?.name)}
         </p>
       ) : null}
 
@@ -114,13 +117,23 @@ export default async function ProjectsPage({
           status={status}
         />
       ) : (
-        <ProjectsList
-          projects={projects}
-          archived={status === "archived"}
-          canManage={canManage}
-          canArchive={canArchive}
-          canEditClients={canEditClients}
-        />
+        <>
+          <ProjectsList
+            projects={projects}
+            archived={status === "archived"}
+            canManage={canManage}
+            canArchive={canArchive}
+            canEditClients={canEditClients}
+          />
+          <ProjectPagination
+            status={status}
+            query={query}
+            clientId={clientId}
+            page={paged.page}
+            pageCount={paged.pageCount}
+            total={paged.total}
+          />
+        </>
       )}
     </div>
   );

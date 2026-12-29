@@ -102,7 +102,12 @@ export function ClientForm({
               "Check the highlighted fields and try again."}
           </div>
         ) : null}
-        <ClientFields values={state.values} errors={state.errors} autoFocusName={autoFocusName} />
+        <ClientFields
+          values={state.values}
+          errors={state.errors}
+          autoFocusName={autoFocusName}
+          newClient={!clientId}
+        />
         <div className="flex flex-col-reverse gap-3 border-t border-slate-200 pt-5 sm:flex-row sm:justify-end">
           <Link href={cancelHref} className={ui.secondaryButton}>
             Cancel

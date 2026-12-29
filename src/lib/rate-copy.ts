@@ -4,6 +4,7 @@ export const rateCopy = {
   currencyLabel: "Currency",
   currencyHint:
     "Hourly bill rates for this client use this currency. New clients start with the workspace default.",
+  currencyNewHint: "Hourly bill rates for this client will use this currency.",
   currencyKeepHint:
     "Rates already saved keep their currency. New rates use the currency you save here.",
   currencyRequired: "Choose a currency.",
@@ -38,6 +39,10 @@ export const rateCopy = {
   projectRateTitle: "Bill rate override",
   projectRateBody:
     "Optional. This rate is in the client's currency and wins over the member rate and the client rate.",
+  projectCurrentRate: "Current rate",
+  projectNoCurrentRate: "No bill rate override yet.",
+  projectAddOverride: "Add a new rate override",
+  projectSaveOverride: "Save new rate override",
   projectNeedsClient:
     "Link a client before setting a bill rate. A project with no client has no currency, so its time has no bill amount.",
   projectNonBillable:

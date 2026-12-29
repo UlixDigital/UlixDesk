@@ -62,10 +62,10 @@ export function AppSidebar({
   }, [open]);
 
   return (
-    // Desktop pins this column to the viewport. self-start stops the grid
-    // item stretching with the page, and the max height lets a tall nav
-    // scroll inside the column. Below md the header stays in normal flow.
-    <aside className="app-sidebar border-b border-slate-200 bg-sidebar text-ink md:relative md:sticky md:top-0 md:flex md:h-screen md:max-h-screen md:min-h-0 md:flex-col md:self-start md:overflow-x-hidden md:overflow-y-auto md:overscroll-y-contain md:border-r md:border-b-0">
+    // Desktop pins this column to the viewport. The nav list scrolls on its
+    // own so the footer (theme, user, Sign out) stays visible. Below md the
+    // header stays in normal flow.
+    <aside className="app-sidebar border-b border-slate-200 bg-sidebar text-ink md:relative md:sticky md:top-0 md:flex md:h-screen md:max-h-screen md:min-h-0 md:flex-col md:self-start md:overflow-hidden md:border-r md:border-b-0">
       <div className="flex items-center justify-between gap-3 px-4 py-4 md:block md:px-5 md:py-5 md:pr-10">
         <Link
           href={homeHref}
@@ -88,23 +88,25 @@ export function AppSidebar({
       <div
         id={panelId}
         ref={panelRef}
-        className={open ? "flex flex-col md:flex-1" : "hidden md:flex md:flex-1 md:flex-col"}
+        className={open ? "flex min-h-0 flex-1 flex-col" : "hidden md:flex md:min-h-0 md:flex-1 md:flex-col"}
       >
-        <AppNav
-          role={roleKey}
-          showTeam={showTeam}
-          showFinancials={showFinancials}
-          showDashboard={showDashboard}
-          showPlanner={showPlanner}
-          onNavigate={() => setOpen(false)}
-        />
-        <div className="mt-2 border-t border-slate-200 px-3 py-4 md:mt-auto">
-          <div className="px-3 pb-3">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
+          <AppNav
+            role={roleKey}
+            showTeam={showTeam}
+            showFinancials={showFinancials}
+            showDashboard={showDashboard}
+            showPlanner={showPlanner}
+            onNavigate={() => setOpen(false)}
+          />
+        </div>
+        <div className="mt-2 shrink-0 border-t border-slate-200 px-3 py-2 md:mt-0">
+          <div className="px-3 pb-2">
             <ThemeToggle compact />
           </div>
           <p className="px-3 text-sm font-medium text-ink">{name}</p>
           <p className="px-3 text-xs text-slate-500">{role}</p>
-          <form action={logoutAction} className="mt-3">
+          <form action={logoutAction} className="mt-2">
             <button
               type="submit"
               className="w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-600 hover:bg-primary-50 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"

@@ -50,6 +50,7 @@ export async function createBoardTaskAction(input: {
   priority?: string | null;
   assigneeIds?: string[] | null;
   inBacklog?: boolean;
+  dueDate?: string | null;
   fromPlanner?: boolean;
 }): Promise<BoardActionState> {
   const gate = await actor();
@@ -63,6 +64,7 @@ export async function createBoardTaskAction(input: {
     priority: input.priority,
     assigneeIds: input.assigneeIds,
     inBacklog: input.inBacklog,
+    dueDate: input.dueDate,
     source: input.fromPlanner ? "PLANNER" : "PROJECT_BOARD",
   });
   if (!created.ok) return { error: created.error, notice: null };

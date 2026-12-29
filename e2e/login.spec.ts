@@ -110,21 +110,22 @@ test("the desktop sidebar stays put and scrolls its own overflow", async ({ page
   });
   expect(placed.position).toBe("sticky");
   expect(placed.top).toBe("0px");
-  expect(placed.overflowY).toBe("auto");
+  expect(placed.overflowY).toBe("hidden");
 
   await page.setViewportSize({ width: 1280, height: 420 });
-  const overflow = await aside.evaluate((el) => ({
+  const navScroller = aside.locator(".overflow-y-auto").first();
+  const overflow = await navScroller.evaluate((el) => ({
     scrollHeight: el.scrollHeight,
+    clientHeight: el.clientHeight,
+  }));
+  expect(overflow.scrollHeight).toBeGreaterThan(overflow.clientHeight);
+  const asideBox = await aside.evaluate((el) => ({
     clientHeight: el.clientHeight,
     innerHeight: window.innerHeight,
   }));
-  expect(overflow.scrollHeight).toBeGreaterThan(overflow.clientHeight);
-  expect(overflow.clientHeight).toBeLessThanOrEqual(overflow.innerHeight);
+  expect(asideBox.clientHeight).toBeLessThanOrEqual(asideBox.innerHeight);
 
   const signOut = page.getByRole("button", { name: "Sign out" });
-  await aside.evaluate((el) => {
-    el.scrollTop = el.scrollHeight;
-  });
   await expect(signOut).toBeInViewport();
 
   await page.setViewportSize({ width: 1280, height: 720 });

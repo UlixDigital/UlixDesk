@@ -104,10 +104,20 @@ describe("dashboard view", () => {
     expect(text).toContain("Homepage hero");
     expect(text).toContain("Current project activity");
     expect(text).toContain("Last updated just now");
+    expect(text).toContain("This week by day");
     expect(view.container.querySelector("a[href='/reports']")?.textContent).toBe("View report");
     expect(text).not.toMatch(/\d+(\.\d+)?\s*%/);
     expect(text).not.toMatch(/\b(idle|productivity|screenshot|organization)\b/i);
     expect(text).not.toMatch(/\$|\bUSD\b/);
+    await view.unmount();
+  });
+
+  it("reads Last updated just now on first load even when generatedAt is already stale", async () => {
+    const stale = payload();
+    stale.generatedAt = new Date(Date.now() - 12_000).toISOString();
+    const view = await render(createElement(DashboardView, { initial: stale }));
+    expect(view.container.textContent).toContain("Last updated just now");
+    expect(view.container.textContent).not.toContain("Last updated 12 seconds ago");
     await view.unmount();
   });
 

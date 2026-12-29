@@ -54,14 +54,22 @@ describe("project board API auth", () => {
       new Request(`http://127.0.0.1:3000/api/boards/${project.id}/tasks`, {
         method: "POST",
         headers: headers(member.cookie, true),
-        body: JSON.stringify({ title: "Member task", boardStatus: "AI_REVIEW", priority: "URGENT" }),
+        body: JSON.stringify({
+          title: "Member task",
+          boardStatus: "AI_REVIEW",
+          priority: "URGENT",
+          dueDate: "2027-01-15",
+        }),
       }),
       { params: Promise.resolve({ projectId: project.id }) },
     );
     expect(created.status).toBe(201);
-    const createdBody = (await created.json()) as { task: { id: string; boardStatus: string; status: string } };
+    const createdBody = (await created.json()) as {
+      task: { id: string; boardStatus: string; status: string; dueDate: string | null };
+    };
     expect(createdBody.task.boardStatus).toBe("AI_REVIEW");
     expect(createdBody.task.status).toBe("open");
+    expect(createdBody.task.dueDate).toBe("2027-01-15");
 
     const patched = await patchTask(
       new Request(`http://127.0.0.1:3000/api/boards/tasks/${createdBody.task.id}`, {

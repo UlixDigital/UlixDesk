@@ -23,12 +23,14 @@ import {
   listRateHistory,
   summarizeBillableMoney,
 } from "@/lib/bill-rates";
-import { rateCopy } from "@/lib/rate-copy";
+import { formatMoney } from "@/lib/money";
+import { collapseRateHistory, currentRateIds } from "@/lib/rate-history";
+import { rateCopy, rateHistoryLine } from "@/lib/rate-copy";
 import { projectsHref, type ClientOption } from "@/lib/project-display";
 import { getProject, listClientChoices } from "@/lib/projects";
 import { prisma } from "@/lib/db";
 import { trackedMsForProject } from "@/lib/time-entries";
-import { todayInTimeZone } from "@/lib/time-zone";
+import { formatCivilDate, todayInTimeZone } from "@/lib/time-zone";
 
 type EditPageProps = {
   params: Promise<{ id: string }>;
@@ -62,7 +64,7 @@ export default async function EditProjectPage({ params }: EditPageProps) {
       userId: user.id,
     });
     return (
-      <div>
+      <div className="mx-auto w-full max-w-2xl">
         <ProjectTabs projectId={project.id} current="details" />
         <p className="text-sm text-slate-500">
           <Link href="/projects" className="hover:text-accent">
@@ -100,7 +102,7 @@ export default async function EditProjectPage({ params }: EditPageProps) {
     }));
     const archived = project.archivedAt !== null;
     return (
-      <div>
+      <div className="mx-auto w-full max-w-2xl">
         <ProjectTabs projectId={project.id} current="details" />
         <ProjectForm
           key={project.id}
@@ -157,9 +159,12 @@ export default async function EditProjectPage({ params }: EditPageProps) {
     archived: client.archivedAt !== null,
   }));
   const archived = project.archivedAt !== null;
+  const collapsedRates = collapseRateHistory(projectRates);
+  const currentIds = new Set(currentRateIds(collapsedRates, today));
+  const currentRate = collapsedRates.find((row) => currentIds.has(row.id)) ?? null;
 
   return (
-    <div>
+    <div className="mx-auto w-full max-w-2xl">
       <ProjectTabs projectId={project.id} current="details" />
       <ProjectForm
       key={project.id}
@@ -221,12 +226,33 @@ export default async function EditProjectPage({ params }: EditPageProps) {
                 {project.billable ? null : (
                   <p className="mt-2 text-sm text-slate-600">{rateCopy.projectNonBillable}</p>
                 )}
+                <div className="mt-4 rounded-lg border border-slate-200 bg-page px-3 py-3">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    {rateCopy.projectCurrentRate}
+                  </p>
+                  {currentRate ? (
+                    <p className="mt-1 text-sm font-medium text-ink">
+                      {rateHistoryLine(
+                        formatMoney(currentRate.amountMinor, currentRate.currency),
+                        formatCivilDate(currentRate.effectiveFrom, {
+                          month: "short",
+                          day: "numeric",
+                          year: "numeric",
+                        }),
+                      )}
+                    </p>
+                  ) : (
+                    <p className="mt-1 text-sm text-slate-600">{rateCopy.projectNoCurrentRate}</p>
+                  )}
+                </div>
+                <h3 className="mt-5 text-sm font-semibold text-ink">{rateCopy.projectAddOverride}</h3>
                 <BillRateForm
                   action={saveProjectRateAction}
                   today={today}
                   currency={billingClient.currency}
                   timeZone={timeZone}
                   projectId={project.id}
+                  submitLabel={rateCopy.projectSaveOverride}
                 />
                 <RateHistory rows={projectRates} empty={rateCopy.historyEmpty} today={today} />
               </>
