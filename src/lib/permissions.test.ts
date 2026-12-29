@@ -13,6 +13,7 @@ const allowed: Record<Permission, readonly string[]> = {
   manageTeam: ["owner", "admin"],
   manageSettings: ["owner", "admin"],
   manageClients: ["owner", "admin"],
+  onboardClients: ["owner", "admin", "manager"],
   viewDashboard: ["owner", "admin", "manager"],
   usePlanner: ["owner", "admin", "manager", "member"],
   useDesk: ["owner", "admin", "manager", "member"],

@@ -1,7 +1,7 @@
 /**
  * Workspace permissions. Owner and admin keep every existing ability.
- * Manager sits between admin and member: projects and everyone's time, no money,
- * and no team, settings, rates, or invoice configuration.
+ * Manager sits between admin and member: projects, client onboarding, and everyone's
+ * time, no money, and no team, settings, rates, or invoice configuration.
  * Member stays limited to their own time and never sees money.
  */
 export const permissions = [
@@ -13,6 +13,7 @@ export const permissions = [
   "manageTeam",
   "manageSettings",
   "manageClients",
+  "onboardClients",
   "viewDashboard",
   "usePlanner",
   "useDesk",
@@ -30,6 +31,8 @@ const grantedTo: Record<Permission, readonly string[]> = {
   manageTeam: ["owner", "admin"],
   manageSettings: ["owner", "admin"],
   manageClients: ["owner", "admin"],
+  // Creates a client with its first projects. Editing and archiving stay on manageClients.
+  onboardClients: ["owner", "admin", "manager"],
   viewDashboard: ["owner", "admin", "manager"],
   usePlanner: ["owner", "admin", "manager", "member"],
   useDesk: ["owner", "admin", "manager", "member"],

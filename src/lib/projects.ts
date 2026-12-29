@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import type { ProjectStatus } from "@/lib/project-display";
 import type { NormalizedProject } from "@/lib/project-validation";
 import { prisma } from "@/lib/db";
@@ -121,8 +122,8 @@ export async function getProject(id: string) {
   return row ? toProjectRecord(row) : null;
 }
 
-export async function createProject(data: NormalizedProject) {
-  const created = await prisma.project.create({
+export async function createProject(data: NormalizedProject, db: Prisma.TransactionClient = prisma) {
+  const created = await db.project.create({
     data: {
       name: data.name,
       description: data.description,

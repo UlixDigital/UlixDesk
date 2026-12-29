@@ -143,6 +143,16 @@ export async function gateProjectEditor(): Promise<
   return gate;
 }
 
+/** Client onboarding. Anyone without the permission, members included, gets HTTP 403. */
+export async function gateOnboarding(): Promise<
+  { ok: true; user: CurrentUser } | { ok: false; error: string }
+> {
+  const gate = await gateMutation();
+  if (!gate.ok) return gate;
+  if (!can(gate.user, "onboardClients")) forbidden();
+  return gate;
+}
+
 /**
  * Managers receive HTTP 403 for a permission they do not have.
  * Members keep the caller's existing denial, so their pages stay unchanged.

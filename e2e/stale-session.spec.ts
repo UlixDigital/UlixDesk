@@ -20,6 +20,7 @@ const pages = [
   "/projects",
   "/projects/new",
   "/projects/missing-project/edit",
+  "/onboarding",
   "/timesheets",
   "/timesheets/new",
   "/timesheets/missing-entry/edit",
