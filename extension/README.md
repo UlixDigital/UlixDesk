@@ -32,6 +32,10 @@ Use `patch`, `minor`, `major`, or an exact version such as `1.0.0`. It writes `e
 
 `releasedAt` starts the 3-day update window and defaults to now. If the release ships later, pass that time: `--released-at 2027-01-05T09:00:00Z`. The server reads `release.json` when it is built, so a release takes effect on deploy.
 
+## Stop and save
+
+**Stop** saves the time at once and shows it with a notes box. **Save and exit** adds the note to that entry, and then the Start form comes back. Notes are kept in `chrome.storage.local` while you type, so closing the popup does not lose them. If UlixDesk cannot be reached, the popup says so and keeps both the timer and the text.
+
 ## Updates
 
 The popup asks the server for the latest release when it opens, and the background asks every 30 minutes. The answer is kept in `chrome.storage.local`, so the popup shows it straight away and the window still runs out while the server is unreachable.
