@@ -12,6 +12,7 @@ export type InvoiceMailMessage = {
   cc: string[];
   subject: string;
   text: string;
+  html?: string;
   attachments: Array<{ filename: string; content: Buffer; contentType: string }>;
 };
 
@@ -178,6 +179,10 @@ function smtpTransport(config: InvoiceSmtpConfig): InvoiceMailTransport {
     secure: config.port === 465,
     requireTLS: config.port === 587,
     auth: { user: config.user, pass: config.pass },
+    // An unreachable server must not hold a request open for nodemailer's multi-minute defaults.
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 20_000,
   });
   return {
     async send(message) {
@@ -187,6 +192,7 @@ function smtpTransport(config: InvoiceSmtpConfig): InvoiceMailTransport {
         cc: message.cc.length > 0 ? message.cc : undefined,
         subject: message.subject,
         text: message.text,
+        html: message.html,
         attachments: message.attachments.map((attachment) => ({
           filename: attachment.filename,
           content: attachment.content,
@@ -197,10 +203,17 @@ function smtpTransport(config: InvoiceSmtpConfig): InvoiceMailTransport {
   };
 }
 
+/** An SMTP server can echo the login back, so the encoded forms of the password are removed too. */
 export function safeMailError(error: unknown) {
-  const pass = process.env.INVOICE_SMTP_PASS ?? "";
+  const pass = (process.env.INVOICE_SMTP_PASS ?? "").trim();
+  const user = (process.env.INVOICE_SMTP_USER ?? "").trim();
   let text = error instanceof Error ? error.message : "Email could not be sent.";
-  if (pass) text = text.split(pass).join("[redacted]");
+  if (pass) {
+    const base64 = (value: string) => Buffer.from(value).toString("base64");
+    for (const secret of [pass, base64(pass), base64(`\0${user}\0${pass}`)]) {
+      text = text.split(secret).join("[redacted]");
+    }
+  }
   return text.slice(0, 500);
 }
 
