@@ -56,8 +56,14 @@ export type StartResult =
   | { ok: false; reason: "budget"; message: string }
   | { ok: false; reason: "update-required"; message: string; release: unknown }
   | ClientFailure;
+export type StoppedEntry = {
+  id: string;
+  projectName: string;
+  durationMs: number;
+  note: string | null;
+};
 export type StopResult =
-  | { ok: true; warnings: string[] }
+  | { ok: true; warnings: string[]; entry?: StoppedEntry }
   | { ok: false; reason: "too-short"; message: string }
   | { ok: false; reason: "not-running"; message: string }
   | ClientFailure;
@@ -329,14 +335,27 @@ export async function heartbeatTimer(
   return { ok: true, running: true };
 }
 
+function isStoppedEntry(value: unknown): value is StoppedEntry {
+  if (!value || typeof value !== "object") return false;
+  const record = value as Record<string, unknown>;
+  return (
+    typeof record.id === "string" &&
+    typeof record.projectName === "string" &&
+    typeof record.durationMs === "number" &&
+    (record.note === null || typeof record.note === "string")
+  );
+}
+
+/** With `entryId`, only that timer is stopped and repeating the call returns the same entry. */
 export async function stopTimer(
   config: ConnectionConfig,
   fetchImpl: FetchLike = fetch,
+  entryId = "",
 ): Promise<StopResult> {
   const result = await requestJson(
     config,
     "/api/timer/stop",
-    { method: "POST", body: "{}" },
+    { method: "POST", body: JSON.stringify(entryId ? { entryId } : {}) },
     fetchImpl,
   );
   if (!result.ok && result.reason === "http" && errorCode(result.body) === "TOO_SHORT") {
@@ -346,13 +365,30 @@ export async function stopTimer(
     return { ok: false, reason: "not-running", message: result.message };
   }
   if (!result.ok) return clientFailure(result);
-  const warnings =
-    result.body &&
-    typeof result.body === "object" &&
-    Array.isArray((result.body as { warnings?: unknown }).warnings)
-      ? (result.body as { warnings: unknown[] }).warnings.filter((item): item is string => typeof item === "string")
-      : [];
-  return { ok: true, warnings };
+  const body = (result.body ?? {}) as { warnings?: unknown; entry?: unknown };
+  const warnings = Array.isArray(body.warnings)
+    ? body.warnings.filter((item): item is string => typeof item === "string")
+    : [];
+  return { ok: true, warnings, ...(isStoppedEntry(body.entry) ? { entry: body.entry } : {}) };
+}
+
+export async function saveTimerNote(
+  config: ConnectionConfig,
+  input: { entryId: string; note: string; baseNote: string },
+  fetchImpl: FetchLike = fetch,
+): Promise<{ ok: true; entry: StoppedEntry } | ClientFailure> {
+  const result = await requestJson(
+    config,
+    "/api/timer/note",
+    { method: "POST", body: JSON.stringify(input) },
+    fetchImpl,
+  );
+  if (!result.ok) return clientFailure(result);
+  const entry = (result.body as { entry?: unknown } | null)?.entry;
+  if (!isStoppedEntry(entry)) {
+    return { ok: false, reason: "invalid-response", message: popupCopy.unexpectedBody };
+  }
+  return { ok: true, entry };
 }
 
 export function testConnection(config: ConnectionConfig, fetchImpl: FetchLike = fetch) {

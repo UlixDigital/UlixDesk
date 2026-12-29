@@ -2,6 +2,7 @@ import { fetchTimer, heartbeatTimer } from "./api";
 import { decideBadge } from "./badge";
 import { ensureAccess } from "./credentials";
 import { popupCopy } from "./copy";
+import { NOTE_DRAFT_KEY, STOPPED_TIMERS_KEY } from "./drafts";
 import { loadBakedServerUrl } from "./default-server";
 import { readSettings } from "./storage";
 import { hostPermissionPattern, isConfigured, normalizeServerUrl } from "./server-url";
@@ -18,6 +19,8 @@ export const HEARTBEAT_PERIOD_MINUTES = 0.5;
 export const VERSION_ALARM_NAME = "ulixdesk-version-check";
 export const VERSION_PERIOD_MINUTES = 30;
 export const TIMER_LIVE_KEY = "ulixdeskTimerLive";
+/** Bookkeeping that changes often, such as on every keystroke, and needs no badge sync. */
+const QUIET_KEYS = new Set([TIMER_LIVE_KEY, UPDATE_STATUS_KEY, NOTE_DRAFT_KEY, STOPPED_TIMERS_KEY]);
 const BADGE_COLOR = "#1151b4";
 
 async function rememberTimer(running: boolean) {
@@ -167,6 +170,6 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
   const keys = Object.keys(changes);
-  if (keys.every((key) => key === TIMER_LIVE_KEY || key === UPDATE_STATUS_KEY)) return;
+  if (keys.every((key) => QUIET_KEYS.has(key))) return;
   void syncBadge();
 });

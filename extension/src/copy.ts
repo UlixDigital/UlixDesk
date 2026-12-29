@@ -69,6 +69,18 @@ export const popupCopy = {
   reloadHint: "Replace the extension folder, then click Reload on chrome://extensions.",
   runningTimerSafe: "Your running timer is safe. Stop it to save your time.",
   timerSaved: "Timer stopped. Your time was saved.",
+  stoppingStatus: "Saving your time…",
+  savedTimeLabel: "Saved time",
+  stoppedNoteLabel: "Notes",
+  stoppedNotePlaceholder: "What did you work on?",
+  saveAndExit: "Save and exit",
+  saving: "Saving…",
+  discardNote: "Discard note",
+  savedToTimesheet: "Saved to your timesheet",
+  stopUnreachable:
+    "Couldn't reach UlixDesk, so the stop isn't confirmed. Your time is safe. Choose Stop again.",
+  noteSaveFailed:
+    "Couldn't save your note. Your time is saved and your note is still here. Try again.",
 } as const;
 
 export const optionsCopy = {

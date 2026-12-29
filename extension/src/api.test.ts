@@ -10,6 +10,7 @@ import {
   fetchTodos,
   requestExtensionSignIn,
   heartbeatTimer,
+  saveTimerNote,
   startTimer,
   stopTimer,
   type FetchLike,
@@ -121,6 +122,22 @@ describe("extension API client", () => {
       timer,
       warnings: ["This budget has used 83.3% (alert at 80%)."],
     });
+  });
+
+  it("names the timer it stops and reads back the saved entry", async () => {
+    const entry = { id: "entry-1", projectName: "Website", durationMs: 3_600_000, note: null };
+    const sent: Array<[string, unknown]> = [];
+    const respond = async (url: string, init?: RequestInit) => {
+      sent.push([url, JSON.parse(String(init?.body))]);
+      return jsonResponse({ entry, warnings: [] });
+    };
+    expect(await stopTimer(config, respond, "entry-1")).toEqual({ ok: true, warnings: [], entry });
+    const note = { entryId: "entry-1", note: "Done", baseNote: "" };
+    expect(await saveTimerNote(config, note, respond)).toEqual({ ok: true, entry });
+    expect(sent).toEqual([
+      ["http://127.0.0.1:3000/api/timer/stop", { entryId: "entry-1" }],
+      ["http://127.0.0.1:3000/api/timer/note", note],
+    ]);
   });
 
   it("reads a timer and a stopped entry", async () => {

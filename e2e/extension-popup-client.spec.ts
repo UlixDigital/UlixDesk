@@ -21,6 +21,8 @@ type PopupFixture = {
   /** How long ago the server says the latest release shipped. */
   releasedAgoMs?: number;
   cachedOnly?: boolean;
+  /** Holds each stop request until the test calls `__popup.releaseStop()`. */
+  holdStop?: boolean;
 };
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -79,7 +81,7 @@ async function openPopup(page: Page, origin: string, fixture: PopupFixture) {
     lastProjectId: fixture.lastProjectId,
   };
   await page.addInitScript(
-    ({ stored, timer, installed, release, cachedOnly }) => {
+    ({ stored, timer, installed, release, cachedOnly, holdStop }) => {
       if (cachedOnly && release) {
         Object.assign(stored, {
           ulixdeskRelease: {
@@ -90,7 +92,11 @@ async function openPopup(page: Page, origin: string, fixture: PopupFixture) {
           },
         });
       }
-      let running = timer;
+      // Stands in for chrome.storage.local, so it outlives a closed popup.
+      Object.assign(stored, JSON.parse(window.localStorage.getItem("chrome-stub") ?? "{}"));
+      let running = window.localStorage.getItem("stopped") ? null : timer;
+      const control = { stops: 0, offline: false, releaseStop: () => undefined as void };
+      Object.assign(globalThis, { __popup: control });
       const chromeStub = {
         runtime: {
           lastError: undefined,
@@ -111,6 +117,7 @@ async function openPopup(page: Page, origin: string, fixture: PopupFixture) {
             get: async () => stored,
             set: async (patch: Record<string, string>) => {
               Object.assign(stored, patch);
+              window.localStorage.setItem("chrome-stub", JSON.stringify(stored));
             },
           },
         },
@@ -125,7 +132,7 @@ async function openPopup(page: Page, origin: string, fixture: PopupFixture) {
           client: { id: "wsi", name: "WSI Web Enhancers" },
         },
       ];
-      globalThis.fetch = async (input: RequestInfo | URL) => {
+      globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input);
         const json = (body: unknown) =>
           new Response(JSON.stringify(body), {
@@ -135,8 +142,22 @@ async function openPopup(page: Page, origin: string, fixture: PopupFixture) {
         if (url.endsWith("/api/projects")) return json({ projects });
         if (url.endsWith("/api/timer")) return json({ timer: running });
         if (url.endsWith("/api/timer/stop")) {
+          control.stops += 1;
+          if (control.offline) throw new TypeError("offline");
+          if (holdStop) await new Promise<void>((resolve) => (control.releaseStop = resolve));
           running = null;
-          return json({ warnings: [] });
+          window.localStorage.setItem("stopped", "1");
+          if (!holdStop) return json({ warnings: [] });
+          const entry = { id: "timer-1", projectName: "Website", durationMs: 5_400_000, note: null };
+          return json({ entry, warnings: [] });
+        }
+        if (url.endsWith("/api/timer/note")) {
+          if (control.offline) throw new TypeError("offline");
+          const sent = JSON.parse(String(init?.body));
+          window.localStorage.setItem("saved-note", sent.note);
+          return json({
+            entry: { id: sent.entryId, projectName: "Website", durationMs: 5_400_000, note: sent.note },
+          });
         }
         if (url.includes("/api/extension/session")) {
           return json({ user: { name: stored.userName, email: stored.userEmail } });
@@ -155,6 +176,7 @@ async function openPopup(page: Page, origin: string, fixture: PopupFixture) {
       installed: fixture.installed ?? "0.1.0",
       release,
       cachedOnly: fixture.cachedOnly ?? false,
+      holdStop: fixture.holdStop ?? false,
     },
   );
   await page.setViewportSize({ width: 400, height: 720 });
@@ -289,5 +311,62 @@ test.describe("extension popup", () => {
 
     await page.goto(`${origin}/options.html`);
     await expect(page.locator("#version")).toHaveText("v0.2.0");
+  });
+
+  test("shows Stopping, then keeps the note until Save and exit succeeds", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await openPopup(page, origin, { lastProjectId: "website", timer: runningTimer, holdStop: true });
+
+    await page.getByRole("button", { name: "Stop", exact: true }).click();
+    const stopping = page.getByRole("button", { name: "Stopping…" });
+    await expect(stopping).toBeDisabled();
+    await expect(page.getByText("Saving your time…")).toBeVisible();
+    const frozen = await page.locator("[data-elapsed]").textContent();
+    await stopping.dispatchEvent("click");
+    await page.waitForTimeout(1_200);
+    await expect(page.locator("[data-elapsed]")).toHaveText(frozen ?? "");
+    expect(await page.evaluate("__popup.stops")).toBe(1);
+    await page.evaluate("__popup.releaseStop()");
+
+    const panel = page.getByRole("form", { name: "Stopped timer" });
+    await expect(panel.getByRole("status")).toHaveText("Timer stopped. Your time was saved.");
+    await expect(panel.getByText("01:30:00")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Start", exact: true })).toHaveCount(0);
+    await panel.getByLabel("Notes").fill("Fixed the header");
+
+    await page.evaluate("__popup.offline = true");
+    await panel.getByRole("button", { name: "Save and exit" }).click();
+    await expect(panel.getByRole("alert")).toContainText("Couldn't save your note.");
+    await expect(panel.getByLabel("Notes")).toHaveValue("Fixed the header");
+    await expect(panel.getByText("01:30:00")).toBeVisible();
+
+    // Closing and reopening the popup keeps the draft.
+    await page.reload();
+    await expect(panel.getByLabel("Notes")).toHaveValue("Fixed the header");
+    await panel.getByRole("button", { name: "Save and exit" }).click();
+    await expect(page.getByText("Saved to your timesheet: 01:30:00 on Website.")).toBeVisible();
+    await expect(panel).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Start", exact: true })).toBeEnabled();
+    expect(await page.evaluate(() => window.localStorage.getItem("saved-note"))).toBe("Fixed the header");
+    expect(errors).toEqual([]);
+  });
+
+  test("keeps the running timer on screen when Stop cannot reach the server", async ({ page }) => {
+    await openPopup(page, origin, { lastProjectId: "website", timer: runningTimer });
+    await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
+    await page.evaluate("__popup.offline = true");
+    await page.getByRole("button", { name: "Stop", exact: true }).click();
+    await expect(page.getByRole("alert")).toContainText("the stop isn't confirmed");
+    await expect(page.getByRole("heading", { name: "Website" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Start", exact: true })).toHaveCount(0);
+  });
+
+  test("keeps a note typed before Start when the popup closes", async ({ page }) => {
+    await openPopup(page, origin, { lastProjectId: "website", timer: null });
+    await page.getByRole("textbox", { name: /Note/ }).fill("Draft before start");
+    await page.reload();
+    await expect(page.getByRole("textbox", { name: /Note/ })).toHaveValue("Draft before start");
   });
 });
