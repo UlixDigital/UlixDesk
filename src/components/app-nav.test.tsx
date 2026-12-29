@@ -42,7 +42,8 @@ describe("primary nav order", () => {
       "Quotations",
       "Reports",
       "Clients",
-      "Projects",
+      "Project Registry",
+      "Client Onboarding",
       "Timesheets",
       "Team",
       "Settings",
@@ -72,6 +73,8 @@ describe("primary nav order", () => {
     expect(labels(container)).not.toContain("Invoices");
     expect(labels(container)).not.toContain("Quotations");
     expect(labels(container)).toContain("Reports");
+    expect(labels(container)).toContain("Project Registry");
+    expect(labels(container)).not.toContain("Client Onboarding");
     expect(groupLabels(container)).toEqual(["Billing", "Admin"]);
     root.unmount();
     container.remove();
