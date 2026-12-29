@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { resetPublicInvoiceRateLimits } from "@/lib/rate-limit";
+import { resetPublicInvoiceRateLimits, resetTestEmailSlots } from "@/lib/rate-limit";
 import { clearRequestTestState } from "@/lib/test-hooks";
 import { setInvoiceMailTransportForTests } from "@/lib/invoice-mail";
 import { setStripeCheckoutForTests } from "@/lib/stripe";
@@ -21,6 +21,7 @@ export async function deleteTimeChangesForTests(db: {
 export async function resetTestDatabase() {
   clearRequestTestState();
   resetPublicInvoiceRateLimits();
+  resetTestEmailSlots();
   setInvoiceMailTransportForTests(null);
   setStripeCheckoutForTests(null);
   await deleteTimeChangesForTests(prisma);
