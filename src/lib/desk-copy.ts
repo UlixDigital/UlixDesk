@@ -62,6 +62,11 @@ export const deskCopy = {
   sendCustomerComment: "Send customer comment",
   internalNotePlaceholder: "Internal note",
   customerCommentPlaceholder: "Customer comment",
+  commentSendFailed: "Could not send the reply.",
+  commentUnsentOnOtherTab: {
+    internal: (error: string) => `Internal note not sent: ${error} Your text is still under Internal Notes.`,
+    public: (error: string) => `Customer comment not sent: ${error} Your text is still under Customer Comments.`,
+  },
   saveChanges: "Save changes",
   browse: "Browse",
   dropHint: "Drop files or screenshots here, or browse.",
