@@ -152,7 +152,9 @@ for (const theme of themes) {
         ["Lagoon Support", false],
         ["Lagoon Website", true],
       ]);
-      await expect(summary.getByRole("link", { name })).toHaveAttribute("href", `/clients/${client.id}/edit`);
+      await expect(summary.getByText(name, { exact: true })).toBeVisible();
+      await expect(summary.locator(`a[href="/clients/${client.id}/edit"]`)).toHaveCount(0);
+      await expect(summary.getByRole("link", { name })).toHaveCount(0);
       for (const project of client.projects) {
         await expect(summary.getByRole("link", { name: `Board for ${project.name}` })).toHaveAttribute(
           "href",
@@ -282,6 +284,7 @@ for (const theme of themes) {
       const summary = page.getByRole("region", { name: "Onboarding summary" });
       await expect(summary).toContainText("Existing client");
       await expect(summary.getByRole("listitem")).toContainText("Kandy Rebrand");
+      await expect(summary.getByRole("link", { name })).toHaveAttribute("href", `/clients/${client.id}/edit`);
       await expect(summary.getByRole("link", { name: "Board for Kandy Rebrand" })).toBeVisible();
       await expect(summary.getByRole("link", { name: "Settings for Kandy Rebrand" })).toBeVisible();
       expect(await prisma.project.count({ where: { clientId: client.id, name: "Kandy Rebrand" } })).toBe(1);

@@ -29,6 +29,7 @@ export default async function OnboardingPage() {
       defaultCurrency={currency}
       timeZone={timeZone}
       today={todayInTimeZone(timeZone)}
+      canManageClients={can(user, "manageClients")}
     />
   );
 }

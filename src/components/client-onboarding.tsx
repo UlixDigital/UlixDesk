@@ -33,6 +33,7 @@ type Props = {
   defaultCurrency: string;
   timeZone: string;
   today: string;
+  canManageClients: boolean;
 };
 
 const cardClass =
@@ -49,6 +50,7 @@ function OnboardingRound({
   defaultCurrency,
   timeZone,
   today,
+  canManageClients,
   onRestart,
 }: Props & { onRestart: () => void }) {
   const [state, formAction, isPending] = useActionState<OnboardingState, FormData>(saveOnboardingAction, {
@@ -96,7 +98,7 @@ function OnboardingRound({
   }
 
   if (state.summary) {
-    return <Confirmation summary={state.summary} onRestart={onRestart} />;
+    return <Confirmation summary={state.summary} onRestart={onRestart} canManageClients={canManageClients} />;
   }
 
   return (
@@ -547,7 +549,15 @@ function SummaryItem({ label, children }: { label: string; children: ReactNode }
   );
 }
 
-function Confirmation({ summary, onRestart }: { summary: OnboardingSummary; onRestart: () => void }) {
+function Confirmation({
+  summary,
+  onRestart,
+  canManageClients,
+}: {
+  summary: OnboardingSummary;
+  onRestart: () => void;
+  canManageClients: boolean;
+}) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const count = summary.projects.length;
 
@@ -568,12 +578,16 @@ function Confirmation({ summary, onRestart }: { summary: OnboardingSummary; onRe
         <div>
           <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Client</h2>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <Link
-              href={`/clients/${summary.client.id}/edit`}
-              className="break-words text-base font-semibold text-ink hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            >
-              {summary.client.name}
-            </Link>
+            {canManageClients ? (
+              <Link
+                href={`/clients/${summary.client.id}/edit`}
+                className="break-words text-base font-semibold text-ink hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              >
+                {summary.client.name}
+              </Link>
+            ) : (
+              <p className="break-words text-base font-semibold text-ink">{summary.client.name}</p>
+            )}
             <span className="rounded-full bg-primary-50 px-2.5 py-1 text-xs font-semibold text-accent ring-1 ring-primary-100">
               {summary.client.isNew ? "New client" : "Existing client"}
             </span>
