@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { wholeSecondSpan } from "@/lib/duration";
 import { invoiceCopy } from "@/lib/invoice-copy";
 import { isSliceConflict } from "@/lib/invoice-lock";
 import { secondsFromMs } from "@/lib/invoice-money";
@@ -189,7 +190,12 @@ async function restoreVoidSlices(
   for (const link of invoice.timeLinks) {
     const entry = link.timeEntry;
     if (entry.project.clientId !== invoice.clientId) return fail(invoiceCopy.reopenMoved);
-    if (!entry.endedAt || link.sliceStart < entry.startedAt || link.sliceEnd > entry.endedAt) {
+    // Billed windows start on the whole second at or before the stored start.
+    if (
+      !entry.endedAt ||
+      link.sliceStart < wholeSecondSpan(entry.startedAt, entry.endedAt).startedAt ||
+      link.sliceEnd > entry.endedAt
+    ) {
       return fail(invoiceCopy.reopenEdited);
     }
   }

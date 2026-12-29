@@ -346,7 +346,7 @@ describe("workspace-local day assignment", () => {
     });
     const late = entry({
       id: "late",
-      startedAt: new Date(at("2026-02-01", "00:00", colombo).getTime() - 1),
+      startedAt: new Date(at("2026-02-01", "00:00", colombo).getTime() - 1_000),
       endedAt: at("2026-02-01", "00:00", colombo),
     });
     const midnight = entry({

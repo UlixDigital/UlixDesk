@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { LocalDateTime } from "@/components/local-date-time";
 import { DeskRichTextView } from "@/components/desk/desk-rich-text";
 import { deskCopy } from "@/lib/desk-copy";
@@ -47,9 +47,11 @@ export function DeskCommentsThread({
 }) {
   const router = useRouter();
   const staff = audience === "staff";
-  const [body, setBody] = useState("");
-  const [error, setError] = useState("");
-  const [pending, setPending] = useState(false);
+  // Each tab keeps its own draft, so an internal note can never show up in the customer composer.
+  const [drafts, setDrafts] = useState<Record<ComposerTab, string>>({ internal: "", public: "" });
+  const [errors, setErrors] = useState<Record<ComposerTab, string>>({ internal: "", public: "" });
+  const [sending, setSending] = useState<Record<ComposerTab, boolean>>({ internal: false, public: false });
+  const inFlight = useRef<Record<ComposerTab, boolean>>({ internal: false, public: false });
   const [tab, setTab] = useState<ComposerTab>("internal");
   const [filter, setFilter] = useState<CommentFilter>("all");
 
@@ -59,25 +61,44 @@ export function DeskCommentsThread({
     return comments.filter((comment) => !isInternal(comment));
   }, [comments, filter, staff]);
 
+  const composerTab: ComposerTab = staff ? tab : "public";
+  const body = drafts[composerTab];
+  const pending = sending[composerTab];
+
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
-    setPending(true);
-    setError("");
+    // Everything below is bound to the tab that submitted, even if the user switches tabs meanwhile.
+    const from = composerTab;
+    const text = drafts[from];
+    if (inFlight.current[from]) return;
+    inFlight.current[from] = true;
+    setDrafts((current) => ({ ...current, [from]: "" }));
+    setSending((current) => ({ ...current, [from]: true }));
+    setErrors((current) => ({ ...current, [from]: "" }));
     const payload = staff
-      ? { body, visibility: tab === "internal" ? "INTERNAL" : publicVisibility }
-      : { body };
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const result = await response.json();
-    setPending(false);
-    if (!response.ok) {
-      setError(result.error ?? "Could not send the reply.");
+      ? { body: text, visibility: from === "internal" ? "INTERNAL" : publicVisibility }
+      : { body: text };
+    let failure: string | null = null;
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) {
+        const result = await response.json().catch(() => null);
+        failure = result?.error ?? deskCopy.commentSendFailed;
+      }
+    } catch {
+      failure = deskCopy.commentSendFailed;
+    }
+    inFlight.current[from] = false;
+    setSending((current) => ({ ...current, [from]: false }));
+    if (failure !== null) {
+      setDrafts((current) => ({ ...current, [from]: text }));
+      setErrors((current) => ({ ...current, [from]: failure }));
       return;
     }
-    setBody("");
     router.refresh();
   }
 
@@ -219,17 +240,25 @@ export function DeskCommentsThread({
             {composerInternal ? deskCopy.internalNoteHelper : customerHelper}
           </p>
         ) : null}
-        {error ? (
-          <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">
-            {error}
-          </p>
-        ) : null}
+        {(["internal", "public"] as const).map((from) =>
+          errors[from] ? (
+            <p key={from} role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">
+              {from === composerTab ? errors[from] : deskCopy.commentUnsentOnOtherTab[from](errors[from])}
+            </p>
+          ) : null,
+        )}
         <label className="block text-sm font-medium text-ink">
           {fieldLabel}
           <textarea
+            // A separate element per tab, so native undo cannot carry one tab's text into the other.
+            key={composerTab}
             className={`${ui.input} mt-1 min-h-24`}
             value={body}
-            onChange={(event) => setBody(event.target.value)}
+            onChange={(event) => {
+              const next = event.target.value;
+              setDrafts((current) => ({ ...current, [composerTab]: next }));
+            }}
+            disabled={pending}
             required
           />
         </label>

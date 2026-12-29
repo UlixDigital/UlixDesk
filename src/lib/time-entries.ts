@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { BudgetReachedError, budgetAlertForViewer, guardProjectBudget } from "@/lib/budgets";
 import { prisma } from "@/lib/db";
+import { wholeSecondsMs } from "@/lib/duration";
 import { InvoicedTimeError, isInvoicedTimeError, timeEntryIsLocked } from "@/lib/invoice-lock";
 import {
   changeContext,
@@ -130,7 +131,7 @@ function toTimesheetEntry(row: TimeEntryRecord): TimesheetEntry | null {
 
 export function durationMs(entry: { startedAt: Date; endedAt: Date | null }) {
   if (!entry.endedAt) return 0;
-  return Math.max(0, entry.endedAt.getTime() - entry.startedAt.getTime());
+  return wholeSecondsMs(entry.startedAt, entry.endedAt);
 }
 
 export async function listActiveProjectsForPicker(): Promise<PickerProject[]> {

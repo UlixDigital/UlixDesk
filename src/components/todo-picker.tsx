@@ -104,8 +104,7 @@ export function TodoPicker({
         {showPinned && pinned ? (
           <li>
             <PickerButton selected={todoId === pinned.id} onClick={() => onTodoId(pinned.id)}>
-              {pinned.title}
-              <span className="ml-2 text-xs text-slate-500">{pinned.label}</span>
+              {pinned.title} <span className="text-xs text-slate-500">({pinned.label})</span>
             </PickerButton>
           </li>
         ) : null}

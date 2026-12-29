@@ -23,6 +23,7 @@ import { prisma } from "@/lib/db";
 import { InvoicedTimeError } from "@/lib/invoice-lock";
 import { dateColumn } from "@/lib/invoice-form";
 import { invoiceCopy } from "@/lib/invoice-copy";
+import { reopenInvoice, voidInvoice } from "@/lib/invoice-status";
 import { allocateInvoiceNumber, createInvoice, deleteDraft, getInvoice, listInvoices, refreshDraftFromTime, saveDraft } from "@/lib/invoices";
 import { resetTestDatabase } from "@/lib/reset-test-db";
 import { createTestUser, signInAs } from "@/lib/test-actor";
@@ -760,6 +761,58 @@ describe("invoice qa", () => {
         },
       }),
     ).rejects.toThrow(/InvoiceTime_no_overlap|23P01|exclusion/i);
+  });
+
+  it("bills whole seconds and never re-bills the remainder of a millisecond window", async () => {
+    const { owner, member, client, project } = await workspace();
+    const startedAt = new Date(zonedDayStart("2026-10-06", "Asia/Colombo").getTime() + 3_600_417);
+    const endedAt = new Date(startedAt.getTime() + 5_800);
+    const entry = await prisma.timeEntry.create({
+      data: { projectId: project.id, userId: member.id, startedAt, endedAt, billable: true, source: "timer" },
+    });
+    const actor = { id: owner.id, role: owner.role };
+    const period = {
+      actor,
+      clientId: client.id,
+      periodStart: "2026-10-05",
+      periodEnd: "2026-10-11",
+      grouping: "period" as const,
+    };
+    const first = await createInvoice(period);
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    const invoice = await getInvoice(owner.role, first.id);
+    expect(invoice?.lines.map((line) => line.quantitySeconds)).toEqual([5]);
+
+    // The window an invoice reserved before time was counted in whole seconds.
+    await prisma.invoiceTime.updateMany({
+      where: { timeEntryId: entry.id },
+      data: { sliceStart: startedAt, sliceEnd: endedAt },
+    });
+    expect(await createInvoice(period)).toEqual({ ok: false, error: invoiceCopy.noEligible });
+  });
+
+  it("reopens a voided invoice for a timer run stored with milliseconds", async () => {
+    const { owner, member, client, project } = await workspace();
+    const startedAt = new Date(zonedDayStart("2026-10-06", "Asia/Colombo").getTime() + 3_600_417);
+    const endedAt = new Date(startedAt.getTime() + 90_300);
+    await prisma.timeEntry.create({
+      data: { projectId: project.id, userId: member.id, startedAt, endedAt, billable: true, source: "timer" },
+    });
+    const actor = { id: owner.id, role: owner.role };
+    const created = await createInvoice({
+      actor,
+      clientId: client.id,
+      periodStart: "2026-10-05",
+      periodEnd: "2026-10-11",
+      grouping: "period",
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    const invoice = await getInvoice(owner.role, created.id);
+    expect((await saveDraft({ actor, id: created.id, issue: true, draft: draftWrite(invoice!) })).ok).toBe(true);
+    expect((await voidInvoice({ actor, id: created.id, reason: "Wrong PO" })).ok).toBe(true);
+    expect(await reopenInvoice({ actor, id: created.id, reason: "Fix the PO" })).toMatchObject({ ok: true });
   });
 
   it("unlinks an entry that was edited out of a draft", async () => {

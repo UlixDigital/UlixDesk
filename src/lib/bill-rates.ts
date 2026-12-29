@@ -1,5 +1,6 @@
 import { DEFAULT_CURRENCY, isCurrencyCode, type CurrencyCode } from "@/lib/currencies";
 import { prisma } from "@/lib/db";
+import { wholeSecondsMs } from "@/lib/duration";
 import { parseRateInput, sumMoney, type MoneyTotal } from "@/lib/money";
 import { rateCodes, rateCopy, type RateCode } from "@/lib/rate-copy";
 import {
@@ -304,9 +305,7 @@ export async function summarizeBillableMoney(
   })), rates, timeZone);
   let unrated = false;
   const amounts = priced.map((entry) => {
-    const durationMs = entry.endedAt
-      ? Math.max(0, entry.endedAt.getTime() - entry.startedAt.getTime())
-      : 0;
+    const durationMs = entry.endedAt ? wholeSecondsMs(entry.startedAt, entry.endedAt) : 0;
     const slice = {
       projectBillable: entry.projectBillable,
       entryBillable: entry.entryBillable,

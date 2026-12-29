@@ -1,4 +1,5 @@
 import { countLabel } from "@/lib/client-display";
+import { wholeSecondSpan } from "@/lib/duration";
 import { sumMoney, type MoneyTotal } from "@/lib/money";
 import { portionAmount, portionIsUnrated, type ResolvedRate } from "@/lib/rates";
 import { LONG_OVERNIGHT_MS, longOvernightWarning, timeCopy } from "@/lib/time-copy";
@@ -139,8 +140,9 @@ export function portionMs(
   rangeStart: Date,
   rangeEnd: Date,
 ) {
-  const start = Math.max(startedAt.getTime(), rangeStart.getTime());
-  const end = Math.min(endedAt.getTime(), rangeEnd.getTime());
+  const span = wholeSecondSpan(startedAt, endedAt);
+  const start = Math.max(span.startedAt.getTime(), rangeStart.getTime());
+  const end = Math.min(span.endedAt.getTime(), rangeEnd.getTime());
   return Math.max(0, end - start);
 }
 
@@ -176,6 +178,10 @@ export function decimalHours(ms: number) {
   return `${whole}.${fraction}`;
 }
 
+/**
+ * `45m`, `2h`, `1h 05m`. Leftover seconds always show (`30m 5s`), so the
+ * duration on screen is the duration that was billed.
+ */
 export function formatTrackedDuration(ms: number) {
   if (!Number.isFinite(ms) || ms <= 0) return "0m";
   const totalSeconds = Math.floor(ms / 1000);
@@ -183,6 +189,8 @@ export function formatTrackedDuration(ms: number) {
   const totalMinutes = Math.floor(totalSeconds / 60);
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
+  const seconds = totalSeconds % 60;
+  if (seconds > 0) return `${hours > 0 ? `${hours}h ` : ""}${minutes}m ${seconds}s`;
   if (hours === 0) return `${minutes}m`;
   if (minutes === 0) return `${hours}h`;
   return `${hours}h ${String(minutes).padStart(2, "0")}m`;
@@ -275,12 +283,9 @@ export function buildDailyTimesheet(input: {
       rate: entry.rate,
     };
     if (portionIsUnrated(slice)) unrated = true;
-    const segmentStart = new Date(
-      Math.max(entry.startedAt.getTime(), dayStart.getTime()),
-    );
-    const segmentEnd = new Date(
-      Math.min(entry.endedAt.getTime(), dayEnd.getTime()),
-    );
+    const span = wholeSecondSpan(entry.startedAt, entry.endedAt);
+    const segmentStart = new Date(Math.max(span.startedAt.getTime(), dayStart.getTime()));
+    const segmentEnd = new Date(Math.min(span.endedAt.getTime(), dayEnd.getTime()));
     rows.push({
       id: entry.id,
       projectId: entry.projectId,
@@ -295,8 +300,8 @@ export function buildDailyTimesheet(input: {
       note: entry.note,
       todoTitle: entry.todoTitle ?? null,
       source: entry.source,
-      continuesFromPrevious: entry.startedAt < dayStart,
-      continuesToNext: entry.endedAt > dayEnd,
+      continuesFromPrevious: span.startedAt < dayStart,
+      continuesToNext: span.endedAt > dayEnd,
     });
   }
 
@@ -346,11 +351,12 @@ export function buildWeeklyTimesheet(input: {
       if (portionIsUnrated(slice)) unrated = true;
       return portionAmount(slice);
     });
+    const span = wholeSecondSpan(entry.startedAt, entry.endedAt);
     const continuesFromPrevious = dayMs.map(
-      (value, index) => value > 0 && entry.startedAt < ranges[index].start,
+      (value, index) => value > 0 && span.startedAt < ranges[index].start,
     );
     const continuesToNext = dayMs.map(
-      (value, index) => value > 0 && entry.endedAt > ranges[index].end,
+      (value, index) => value > 0 && span.endedAt > ranges[index].end,
     );
     const dayNoAmount = dayMs.map(
       (value, index) => value > 0 && dayAmounts[index] === null,
