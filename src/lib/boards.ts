@@ -1,6 +1,10 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { boardCopy } from "@/lib/board-copy";
+import { resolveDeskReporter } from "@/lib/desk";
+import { deskHtmlToText, isSafeHttpUrl, sanitizeDeskHtml } from "@/lib/desk-html";
+import { DESK_DETAILS_MAX, DESK_URL_MAX } from "@/lib/desk-validation";
+import { canTransitionDeskTicket } from "@/lib/desk-workflow";
 import {
   isBoardPriority,
   isBoardStatus,
@@ -11,8 +15,12 @@ import {
   type BoardStatus,
 } from "@/lib/board-workflow";
 import { can } from "@/lib/permissions";
-import { cleanTodoDescription, cleanTodoTitle, type TodoPerson } from "@/lib/todos";
-import { canEditTodo } from "@/lib/todos";
+import { taskCopy } from "@/lib/task-copy";
+import { isTaskSource, type TaskSource } from "@/lib/task-fields";
+import { isRealCalendarDate } from "@/lib/time-zone";
+import { todoCopy } from "@/lib/todo-copy";
+import { canEditTodo, cleanTodoDescription, cleanTodoTitle, type TodoPerson } from "@/lib/todos";
+import { validateEmail } from "@/lib/users-validation";
 
 export type BoardActor = { id: string; role: string };
 
@@ -188,6 +196,7 @@ export async function createBoardTask(input: {
   priority?: string | null;
   assigneeIds?: string[] | null;
   inBacklog?: boolean;
+  source?: TaskSource;
 }) {
   if (!canUseBoards(input.actor)) return { ok: false as const, error: boardCopy.notFound };
   const title = cleanTodoTitle(input.title);
@@ -215,6 +224,8 @@ export async function createBoardTask(input: {
       inBacklog: Boolean(input.inBacklog),
       priority,
       createdById: input.actor.id,
+      reporterId: input.actor.id,
+      source: input.source ?? "PROJECT_BOARD",
       assignees: { create: assignees.ids.map((userId) => ({ userId })) },
     },
     include: taskInclude,
@@ -223,59 +234,201 @@ export async function createBoardTask(input: {
 }
 
 async function loadTask(id: string) {
+  // An empty id from a server action would otherwise match any task.
+  if (!id) return null;
   return prisma.todo.findFirst({
     where: { id, archivedAt: null, project: { archivedAt: null } },
     include: taskInclude,
   });
 }
 
-export async function updateBoardTask(input: {
-  actor: BoardActor;
-  id: string;
+export type BoardTaskPatch = {
   title?: string;
   description?: string | null;
+  /** Rich text from the detail view. It replaces `description` with its plain text. */
+  detailsHtml?: string | null;
+  websiteUrl?: string | null;
   boardStatus?: string | null;
   priority?: string | null;
   assigneeIds?: string[] | null;
   inBacklog?: boolean;
-}) {
+  /** `YYYY-MM-DD`, or null to clear. */
+  dueDate?: string | null;
+  /** Setting any reporter field replaces the other two. */
+  reporterId?: string | null;
+  reporterEmail?: string | null;
+  customerId?: string | null;
+  source?: string | null;
+};
+
+function cleanDetails(html: string | null) {
+  if (html && html.length > DESK_DETAILS_MAX) return { ok: false as const, error: todoCopy.descriptionTooLong };
+  const sanitized = html ? sanitizeDeskHtml(html) : "";
+  const description = cleanTodoDescription(deskHtmlToText(sanitized));
+  if (!description.ok) return description;
+  return {
+    ok: true as const,
+    description: description.description,
+    detailsHtml: description.description ? sanitized : null,
+  };
+}
+
+function cleanWebsiteUrl(value: string | null) {
+  const url = value?.trim() ?? "";
+  if (!url) return { ok: true as const, websiteUrl: null };
+  if (url.length > DESK_URL_MAX || !isSafeHttpUrl(url)) return { ok: false as const, error: taskCopy.invalidWebsite };
+  return { ok: true as const, websiteUrl: url };
+}
+
+function cleanDueDate(value: string | null) {
+  const date = value?.trim() ?? "";
+  if (!date) return { ok: true as const, dueDate: null };
+  if (!isRealCalendarDate(date)) return { ok: false as const, error: taskCopy.invalidDueDate };
+  return { ok: true as const, dueDate: new Date(`${date}T00:00:00.000Z`) };
+}
+
+async function resolveReporter(patch: BoardTaskPatch, currentReporterId: string | null) {
+  const invalid = { ok: false as const, error: taskCopy.invalidReporter };
+  const none = { reporterId: null, reporterEmail: null, customerId: null };
+  const email = patch.reporterEmail?.trim() ?? "";
+  if (patch.customerId) {
+    const customer = await prisma.deskCustomer.findFirst({
+      where: { id: patch.customerId, active: true },
+      select: { id: true, email: true },
+    });
+    if (!customer) return invalid;
+    return { ok: true as const, data: { ...none, customerId: customer.id, reporterEmail: customer.email } };
+  }
+  if (email) {
+    const parsed = validateEmail(email);
+    if (!parsed.ok) return { ok: false as const, error: parsed.error };
+    const resolved = await resolveDeskReporter(null, parsed.email);
+    if (!resolved.ok) return invalid;
+    return {
+      ok: true as const,
+      data: { ...none, customerId: resolved.customerId, reporterEmail: resolved.reporterEmail },
+    };
+  }
+  if (patch.reporterId) {
+    const user = await prisma.user.findUnique({
+      where: { id: patch.reporterId },
+      select: { id: true, deactivatedAt: true },
+    });
+    if (!user || (user.deactivatedAt && user.id !== currentReporterId)) return invalid;
+    return { ok: true as const, data: { ...none, reporterId: user.id } };
+  }
+  return { ok: true as const, data: none };
+}
+
+/** Writes only the fields that were sent, so a concurrent change to another field is kept. */
+export async function updateBoardTask(
+  input: BoardTaskPatch & {
+    actor: BoardActor;
+    id: string;
+    /** The detail view may clear every assignee. Other callers fall back to the actor. */
+    allowUnassigned?: boolean;
+  },
+) {
   if (!canUseBoards(input.actor)) return { ok: false as const, error: boardCopy.notFound };
   const existing = await loadTask(input.id);
   if (!existing) return { ok: false as const, error: boardCopy.taskNotFound };
-  const title = input.title == null ? { ok: true as const, title: existing.title } : cleanTodoTitle(input.title);
-  if (!title.ok) return title;
-  const description =
-    input.description === undefined
-      ? { ok: true as const, description: existing.description }
-      : cleanTodoDescription(input.description);
-  if (!description.ok) return description;
-  const boardStatus = input.boardStatus == null ? asBoardStatus(existing.boardStatus) : input.boardStatus.trim();
-  if (!isBoardStatus(boardStatus)) return { ok: false as const, error: boardCopy.invalidStatus };
-  const priority = input.priority == null ? asBoardPriority(existing.priority) : input.priority.trim();
-  if (!isBoardPriority(priority)) return { ok: false as const, error: boardCopy.invalidPriority };
-  const keepAssignees = input.assigneeIds == null;
-  const assignees = keepAssignees
-    ? { ok: true as const, ids: existing.assignees.map((assignee) => assignee.userId) }
-    : await resolveBoardAssignees(input.actor, input.assigneeIds ?? null);
-  if (!assignees.ok) return assignees;
-  const inBacklog = input.inBacklog ?? existing.inBacklog;
+  const data: Prisma.TodoUncheckedUpdateInput = {};
+
+  if (input.title != null) {
+    const title = cleanTodoTitle(input.title);
+    if (!title.ok) return title;
+    data.title = title.title;
+  }
+  if (input.detailsHtml !== undefined) {
+    const details = cleanDetails(input.detailsHtml);
+    if (!details.ok) return details;
+    data.description = details.description;
+    data.detailsHtml = details.detailsHtml;
+  } else if (input.description !== undefined) {
+    const description = cleanTodoDescription(input.description);
+    if (!description.ok) return description;
+    data.description = description.description;
+    // The rich copy no longer matches once the plain text changes.
+    if (description.description !== existing.description) data.detailsHtml = null;
+  }
+  if (input.websiteUrl !== undefined) {
+    const website = cleanWebsiteUrl(input.websiteUrl);
+    if (!website.ok) return website;
+    data.websiteUrl = website.websiteUrl;
+  }
+  if (input.boardStatus != null) {
+    const boardStatus = input.boardStatus.trim();
+    if (!isBoardStatus(boardStatus)) return { ok: false as const, error: boardCopy.invalidStatus };
+    data.boardStatus = boardStatus;
+    data.status = legacyStatusForBoardStatus(boardStatus);
+  }
+  if (input.priority != null) {
+    const priority = input.priority.trim();
+    if (!isBoardPriority(priority)) return { ok: false as const, error: boardCopy.invalidPriority };
+    data.priority = priority;
+  }
+  if (input.inBacklog !== undefined) data.inBacklog = input.inBacklog;
+  if (input.dueDate !== undefined) {
+    const due = cleanDueDate(input.dueDate);
+    if (!due.ok) return due;
+    data.dueDate = due.dueDate;
+  }
+  if (input.reporterId !== undefined || input.reporterEmail !== undefined || input.customerId !== undefined) {
+    const reporter = await resolveReporter(input, existing.reporterId);
+    if (!reporter.ok) return reporter;
+    Object.assign(data, reporter.data);
+  }
+  if (input.source !== undefined) {
+    if (input.source !== null && !isTaskSource(input.source)) {
+      return { ok: false as const, error: taskCopy.invalidSource };
+    }
+    data.source = input.source;
+  }
+
+  let assigneeIds: string[] | null = null;
+  if (input.assigneeIds != null) {
+    const current = new Set(existing.assignees.map((assignee) => assignee.userId));
+    const requested = [...new Set(input.assigneeIds.map((id) => id.trim()).filter(Boolean))];
+    // People already on the task may stay even if their account was since deactivated.
+    const added = requested.filter((id) => !current.has(id));
+    if (added.length) {
+      const checked = await resolveBoardAssignees(input.actor, added);
+      if (!checked.ok) return checked;
+    }
+    assigneeIds = requested.length || input.allowUnassigned ? requested : [input.actor.id];
+  }
+
   const row = await prisma.$transaction(async (tx) => {
-    if (!keepAssignees) await tx.todoAssignee.deleteMany({ where: { todoId: existing.id } });
+    if (assigneeIds) await tx.todoAssignee.deleteMany({ where: { todoId: existing.id } });
     return tx.todo.update({
       where: { id: existing.id },
       data: {
-        title: title.title,
-        description: description.description,
-        boardStatus,
-        status: legacyStatusForBoardStatus(boardStatus),
-        priority,
-        inBacklog,
-        ...(keepAssignees ? {} : { assignees: { create: assignees.ids.map((userId) => ({ userId })) } }),
+        ...data,
+        updatedAt: new Date(),
+        ...(assigneeIds ? { assignees: { create: assigneeIds.map((userId) => ({ userId })) } } : {}),
       },
       include: taskInclude,
     });
   });
   return { ok: true as const, task: toTask(row) };
+}
+
+/** A workflow button: the Support Queue transition rules, applied only if nobody moved the task first. */
+export async function transitionBoardTask(input: { actor: BoardActor; id: string; to: string }) {
+  if (!canUseBoards(input.actor)) return { ok: false as const, error: boardCopy.notFound };
+  const existing = await loadTask(input.id);
+  if (!existing) return { ok: false as const, error: boardCopy.taskNotFound };
+  const from = asBoardStatus(existing.boardStatus);
+  if (!isBoardStatus(input.to)) return { ok: false as const, error: boardCopy.invalidStatus };
+  if (!canTransitionDeskTicket(from, input.to)) return { ok: false as const, error: taskCopy.transitionNotAllowed };
+  const moved = await prisma.todo.updateMany({
+    where: { id: existing.id, boardStatus: existing.boardStatus },
+    data: { boardStatus: input.to, status: legacyStatusForBoardStatus(input.to) },
+  });
+  if (moved.count !== 1) return { ok: false as const, error: taskCopy.statusChanged };
+  const task = await loadTask(existing.id);
+  if (!task) return { ok: false as const, error: boardCopy.taskNotFound };
+  return { ok: true as const, task: toTask(task) };
 }
 
 export async function moveBoardTaskToBoard(actor: BoardActor, id: string) {

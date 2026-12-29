@@ -15,7 +15,9 @@ import {
   type DeskTicketStatus,
 } from "@/lib/desk-workflow";
 import type { MyDeskItem } from "@/lib/my-desk";
+import { markTaskOpened } from "@/components/boards/task-return";
 import { myDeskCopy } from "@/lib/my-desk-copy";
+import { taskDetailHref } from "@/lib/task-fields";
 import { formatTrackedDuration } from "@/lib/timesheet";
 import { ui } from "@/lib/ui";
 
@@ -33,6 +35,11 @@ function itemKey(item: MyDeskItem) {
 
 function itemHref(item: MyDeskItem) {
   return item.kind === "task" ? `/boards/${item.projectId}` : `/desk/${item.id}`;
+}
+
+/** The title opens the item itself. A task opens its detail view over the board. */
+function detailHref(item: MyDeskItem) {
+  return item.kind === "task" ? taskDetailHref(item.projectId, item.id) : itemHref(item);
 }
 
 function searchText(item: MyDeskItem) {
@@ -232,7 +239,11 @@ function MyDeskRow({
   return (
     <tr data-testid={`my-desk-row-${itemKey(item)}`} className="border-b border-slate-200 last:border-0">
       <td className="min-w-52 px-3 py-3">
-        <Link href={href} className="font-medium break-words text-ink hover:text-accent">
+        <Link
+          href={detailHref(item)}
+          onClick={item.kind === "task" ? markTaskOpened : undefined}
+          className="font-medium break-words text-ink hover:text-accent"
+        >
           {item.title}
         </Link>
         <div className="mt-1 flex flex-wrap items-center gap-1.5">

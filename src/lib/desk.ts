@@ -158,7 +158,7 @@ async function findActiveDeskCustomerByEmail(reporterEmail: string) {
   });
 }
 
-async function resolveDeskReporter(customerId: string | null, reporterEmail: string) {
+export async function resolveDeskReporter(customerId: string | null, reporterEmail: string) {
   if (customerId) {
     const customer = await prisma.deskCustomer.findFirst({
       where: { id: customerId, active: true },

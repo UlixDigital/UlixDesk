@@ -65,7 +65,10 @@ export default async function DeskTicketPage({ params }: { params: Promise<{ id:
               </a>
             </section>
           ) : null}
-          <DeskAttachmentsSection ticketId={ticket.id} attachments={ticket.attachments} />
+          <DeskAttachmentsSection
+            basePath={`/api/desk/tickets/${ticket.id}/attachments`}
+            attachments={ticket.attachments}
+          />
           <DeskCommentsThread
             ticketId={ticket.id}
             comments={ticket.comments.map(serializeDeskComment)}

@@ -9,7 +9,9 @@ import {
   createBoardTask,
   moveBoardTaskToBacklog,
   moveBoardTaskToBoard,
+  transitionBoardTask,
   updateBoardTask,
+  type BoardTaskPatch,
 } from "@/lib/boards";
 import { TODO_DESCRIPTION_MAX } from "@/lib/todo-copy";
 
@@ -22,6 +24,7 @@ export type BoardActionState = {
 
 function refreshBoards(projectId?: string) {
   revalidatePath("/boards");
+  revalidatePath("/my-desk");
   if (projectId) revalidatePath(`/boards/${projectId}`);
 }
 
@@ -47,6 +50,7 @@ export async function createBoardTaskAction(input: {
   priority?: string | null;
   assigneeIds?: string[] | null;
   inBacklog?: boolean;
+  fromPlanner?: boolean;
 }): Promise<BoardActionState> {
   const gate = await actor();
   if (!gate.ok) return { error: gate.error, notice: null };
@@ -59,6 +63,7 @@ export async function createBoardTaskAction(input: {
     priority: input.priority,
     assigneeIds: input.assigneeIds,
     inBacklog: input.inBacklog,
+    source: input.fromPlanner ? "PLANNER" : "PROJECT_BOARD",
   });
   if (!created.ok) return { error: created.error, notice: null };
   refreshBoards(created.task.projectId);
@@ -113,4 +118,42 @@ export async function archiveBoardTaskAction(id: string): Promise<BoardActionSta
   if (!archived.ok) return { error: archived.error, notice: null };
   refreshBoards(archived.task.projectId);
   return { error: null, notice: null, projectId: archived.task.projectId, taskId: archived.task.id };
+}
+
+/** Saves one or more fields from the task detail view. `source` is set on create, not edited here. */
+export async function updateTaskDetailAction(
+  id: string,
+  patch: Omit<BoardTaskPatch, "boardStatus" | "description" | "source"> & { boardStatus?: string },
+): Promise<BoardActionState> {
+  const gate = await actor();
+  if (!gate.ok) return { error: gate.error, notice: null };
+  const updated = await updateBoardTask({
+    actor: gate.user,
+    id,
+    title: patch.title,
+    detailsHtml: patch.detailsHtml,
+    websiteUrl: patch.websiteUrl,
+    boardStatus: patch.boardStatus,
+    priority: patch.priority,
+    assigneeIds: patch.assigneeIds,
+    inBacklog: patch.inBacklog,
+    dueDate: patch.dueDate,
+    reporterId: patch.reporterId,
+    reporterEmail: patch.reporterEmail,
+    customerId: patch.customerId,
+    allowUnassigned: true,
+  });
+  if (!updated.ok) return { error: updated.error, notice: null };
+  refreshBoards(updated.task.projectId);
+  return { error: null, notice: null, projectId: updated.task.projectId, taskId: updated.task.id };
+}
+
+export async function transitionTaskAction(id: string, to: string): Promise<BoardActionState> {
+  const gate = await actor();
+  if (!gate.ok) return { error: gate.error, notice: null };
+  const moved = await transitionBoardTask({ actor: gate.user, id, to });
+  // Also on failure: someone else may have moved the task.
+  refreshBoards(moved.ok ? moved.task.projectId : undefined);
+  if (!moved.ok) return { error: moved.error, notice: null };
+  return { error: null, notice: null, projectId: moved.task.projectId, taskId: moved.task.id };
 }

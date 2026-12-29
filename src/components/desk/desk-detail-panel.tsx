@@ -15,6 +15,7 @@ import {
   type DeskTicketUrgency,
   type DeskTransition,
 } from "@/lib/desk-workflow";
+import { taskCopy } from "@/lib/task-copy";
 import { ui } from "@/lib/ui";
 
 type Person = { id: string; name: string; email: string };
@@ -24,6 +25,9 @@ type Attachment = {
   fileName: string;
   mimeType: string;
   sizeBytes: number;
+  /** Extra line under the size, such as who uploaded it. */
+  meta?: string;
+  canDelete?: boolean;
 };
 
 async function patchTicket(ticketId: string, body: Record<string, unknown>) {
@@ -50,27 +54,17 @@ function workflowButtonClass({ to, emphasis }: DeskTransition) {
   return `${workflowPrimaryBase} bg-primary-700 hover:bg-accent dark:hover:bg-primary-600`;
 }
 
-export function DeskWorkflowButtons({
-  ticketId,
+export function WorkflowActionBar({
   transitions,
+  error,
+  pending,
+  onMove,
 }: {
-  ticketId: string;
   transitions: readonly DeskTransition[];
+  error: string;
+  pending: boolean;
+  onMove: (to: DeskTicketStatus) => void;
 }) {
-  const router = useRouter();
-  const [error, setError] = useState("");
-  const [pending, setPending] = useState(false);
-
-  async function move(to: DeskTicketStatus) {
-    setPending(true);
-    setError("");
-    const result = await patchTicket(ticketId, { status: to });
-    setPending(false);
-    if (!result.ok) setError(result.error ?? "Could not update the ticket.");
-    // Refresh on failure too: someone else may have moved the ticket.
-    router.refresh();
-  }
-
   const groups = [
     { label: deskCopy.primaryActions, items: transitions.filter((item) => item.emphasis === "primary") },
     { label: deskCopy.secondaryActions, items: transitions.filter((item) => item.emphasis === "secondary") },
@@ -100,7 +94,7 @@ export function DeskWorkflowButtons({
                   data-emphasis={transition.emphasis}
                   className={workflowButtonClass(transition)}
                   disabled={pending}
-                  onClick={() => move(transition.to)}
+                  onClick={() => onMove(transition.to)}
                 >
                   {transition.label}
                 </button>
@@ -113,11 +107,36 @@ export function DeskWorkflowButtons({
   );
 }
 
-export function DeskAttachmentsSection({
+export function DeskWorkflowButtons({
   ticketId,
-  attachments,
+  transitions,
 }: {
   ticketId: string;
+  transitions: readonly DeskTransition[];
+}) {
+  const router = useRouter();
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+
+  async function move(to: DeskTicketStatus) {
+    setPending(true);
+    setError("");
+    const result = await patchTicket(ticketId, { status: to });
+    setPending(false);
+    if (!result.ok) setError(result.error ?? "Could not update the ticket.");
+    // Refresh on failure too: someone else may have moved the ticket.
+    router.refresh();
+  }
+
+  return <WorkflowActionBar transitions={transitions} error={error} pending={pending} onMove={move} />;
+}
+
+export function DeskAttachmentsSection({
+  basePath,
+  attachments,
+}: {
+  /** Upload URL. Each file is read or deleted at `${basePath}/${id}`. */
+  basePath: string;
   attachments: Attachment[];
 }) {
   const router = useRouter();
@@ -131,7 +150,7 @@ export function DeskAttachmentsSection({
     setError("");
     const form = new FormData();
     for (const file of files) form.append("attachment", file);
-    const response = await fetch(`/api/desk/tickets/${ticketId}/attachments`, {
+    const response = await fetch(basePath, {
       method: "POST",
       body: form,
     });
@@ -142,6 +161,17 @@ export function DeskAttachmentsSection({
       return;
     }
     setFiles([]);
+    router.refresh();
+  }
+
+  async function remove(file: Attachment) {
+    if (!window.confirm(taskCopy.confirmDeleteAttachment(file.fileName))) return;
+    setPending(true);
+    setError("");
+    const response = await fetch(`${basePath}/${file.id}`, { method: "DELETE" });
+    const payload = await response.json();
+    setPending(false);
+    if (!response.ok) setError(payload.error ?? "Could not delete the attachment.");
     router.refresh();
   }
 
@@ -156,7 +186,7 @@ export function DeskAttachmentsSection({
       {attachments.length ? (
         <ul className="mt-3 grid gap-3 sm:grid-cols-2">
           {attachments.map((file) => {
-            const href = `/api/desk/tickets/${ticketId}/attachments/${file.id}`;
+            const href = `${basePath}/${file.id}`;
             const image = DESK_SAFE_IMAGE_MIMES.has(file.mimeType);
             return (
               <li key={file.id} className="rounded-lg border border-slate-200 bg-page p-3">
@@ -165,10 +195,22 @@ export function DeskAttachmentsSection({
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={href} alt={file.fileName} className="mb-2 max-h-40 rounded-md object-contain" />
                 ) : null}
-                <a href={href} className="text-sm font-medium text-accent hover:underline">
+                <a href={href} className="text-sm font-medium break-all text-accent hover:underline">
                   {file.fileName}
                 </a>
                 <p className="text-xs text-slate-500">{Math.max(1, Math.round(file.sizeBytes / 1024))} KB</p>
+                {file.meta ? <p className="text-xs text-slate-500">{file.meta}</p> : null}
+                {file.canDelete ? (
+                  <button
+                    type="button"
+                    className="mt-2 text-xs font-medium text-rose-700 hover:underline disabled:opacity-60"
+                    aria-label={`${taskCopy.deleteAttachment} ${file.fileName}`}
+                    disabled={pending}
+                    onClick={() => remove(file)}
+                  >
+                    {taskCopy.deleteAttachment}
+                  </button>
+                ) : null}
               </li>
             );
           })}

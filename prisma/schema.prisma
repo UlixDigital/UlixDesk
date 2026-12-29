@@ -40,6 +40,9 @@ model User {
   quotationEmailsSent QuotationEmail[]
   todosCreated      Todo[]           @relation("TodoAuthor")
   todoAssignments   TodoAssignee[]
+  todosReported     Todo[]           @relation("TodoReporter")
+  todoComments      TodoComment[]    @relation("TodoCommentAuthor")
+  todoAttachments   TodoAttachment[] @relation("TodoAttachmentUploader")
   plannerBoardsCreated PlannerBoard[] @relation("PlannerBoardAuthor")
   plannerBoardMembers  PlannerBoardMember[]
   plannerBoardViews    PlannerBoardView[]
@@ -255,6 +258,19 @@ model Todo {
   inBacklog   Boolean        @default(false)
   /// LOW, MEDIUM, HIGH, or URGENT.
   priority    String         @default("MEDIUM")
+  /// Sanitized rich text for the detail view. `description` holds its plain text.
+  detailsHtml String?
+  websiteUrl  String?
+  /// Calendar date stored at 00:00 UTC, the same as DeskTicket.dueDate.
+  dueDate     DateTime?
+  /// Reporter is one of: a teammate, a Support Queue customer, or a typed email.
+  reporterId    String?
+  reporter      User?         @relation("TodoReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  reporterEmail String?
+  customerId    String?
+  customer      DeskCustomer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  /// Where the task was raised, one of TASK_SOURCES. Null on older tasks.
+  source        String?
   archivedAt  DateTime?
   createdById String
   createdBy   User           @relation("TodoAuthor", fields: [createdById], references: [id], onDelete: Restrict)
@@ -262,6 +278,8 @@ model Todo {
   updatedAt   DateTime       @updatedAt
   assignees   TodoAssignee[]
   timeEntries TimeEntry[]
+  comments    TodoComment[]
+  attachments TodoAttachment[]
 
   @@index([projectId])
   @@index([createdById])
@@ -270,6 +288,47 @@ model Todo {
   @@index([boardStatus])
   @@index([inBacklog])
   @@index([priority])
+  @@index([dueDate])
+  @@index([reporterId])
+  @@index([customerId])
+}
+
+/// INTERNAL is a team note. CUSTOMER is customer-facing wording kept on the
+/// task. Neither is emailed, and tasks are never shown on the customer portal.
+enum TodoCommentVisibility {
+  INTERNAL
+  CUSTOMER
+}
+
+model TodoComment {
+  id         String                @id @default(cuid())
+  todoId     String
+  todo       Todo                  @relation(fields: [todoId], references: [id], onDelete: Cascade)
+  authorId   String?
+  author     User?                 @relation("TodoCommentAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  body       String
+  visibility TodoCommentVisibility @default(INTERNAL)
+  createdAt  DateTime              @default(now())
+
+  @@index([todoId, createdAt])
+  @@index([authorId])
+}
+
+/// File stored in Postgres, the same way as DeskTicketAttachment.
+model TodoAttachment {
+  id           String   @id @default(cuid())
+  todoId       String
+  todo         Todo     @relation(fields: [todoId], references: [id], onDelete: Cascade)
+  uploadedById String?
+  uploadedBy   User?    @relation("TodoAttachmentUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+  fileName     String
+  mimeType     String
+  sizeBytes    Int
+  content      Bytes
+  createdAt    DateTime @default(now())
+
+  @@index([todoId])
+  @@index([uploadedById])
 }
 
 /// A person assigned to a to-do. The creator is assigned unless an owner or
@@ -991,6 +1050,7 @@ model DeskCustomer {
   sessions     DeskCustomerSession[]
   tickets      DeskTicket[]
   comments     DeskTicketComment[]
+  todos        Todo[]
 
   @@index([invitedById])
   @@index([active])

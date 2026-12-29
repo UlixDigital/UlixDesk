@@ -55,6 +55,7 @@ export async function POST(request: Request) {
     title: record.title,
     description: null,
     assigneeIds: null,
+    source: "API",
   });
   if (!created.ok) {
     const status = created.error === todoCopy.projectMissing ? 404 : 400;

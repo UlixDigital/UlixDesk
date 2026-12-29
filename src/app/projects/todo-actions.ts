@@ -36,6 +36,7 @@ export async function createPickerTodoAction(
     title,
     description: null,
     assigneeIds: null,
+    source: "TIME_TRACKER",
   });
   if (!created.ok) return created;
   revalidateTodos(created.todo.projectId);

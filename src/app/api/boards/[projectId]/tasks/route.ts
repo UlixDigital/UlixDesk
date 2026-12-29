@@ -25,6 +25,7 @@ export async function POST(request: Request, context: { params: Promise<{ projec
     priority: typeof parsed.body.priority === "string" ? parsed.body.priority : null,
     assigneeIds: stringIds(parsed.body.assigneeIds),
     inBacklog: parsed.body.inBacklog === true,
+    source: "API",
   });
   if (!created.ok) {
     const missing = created.error === boardCopy.notFound;
