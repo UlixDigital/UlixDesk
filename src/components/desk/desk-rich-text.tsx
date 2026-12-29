@@ -20,9 +20,11 @@ const tools = [
 export function DeskRichTextEditor({
   value,
   onChange,
+  label = deskCopy.detailsLabel,
 }: {
   value: string;
   onChange: (html: string) => void;
+  label?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
 
@@ -75,7 +77,7 @@ export function DeskRichTextEditor({
       <div
         ref={ref}
         role="textbox"
-        aria-label={deskCopy.detailsLabel}
+        aria-label={label}
         aria-multiline="true"
         contentEditable
         className="min-h-20 px-3 py-2 text-sm text-ink outline-none"
@@ -86,9 +88,15 @@ export function DeskRichTextEditor({
   );
 }
 
-export function DeskRichTextView({ html }: { html: string | null }) {
+export function DeskRichTextView({
+  html,
+  emptyText = deskCopy.noDetails,
+}: {
+  html: string | null;
+  emptyText?: string;
+}) {
   const safe = sanitizeDeskHtml(html);
-  if (!safe) return <p className="text-sm text-slate-500">{deskCopy.noDetails}</p>;
+  if (!safe) return <p className="text-sm text-slate-500">{emptyText}</p>;
   return (
     <div
       className="desk-rich-text text-sm text-ink [&_a]:text-accent [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-slate-300 [&_blockquote]:pl-3 [&_code]:rounded [&_code]:bg-slate-100 [&_code]:px-1 [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:text-base [&_h3]:font-semibold [&_ol]:list-decimal [&_ol]:pl-5 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-slate-100 [&_pre]:p-3 [&_ul]:list-disc [&_ul]:pl-5"

@@ -1,13 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import {
-  archiveBoardTaskAction,
-  createBoardTaskAction,
-  moveBoardTaskAction,
-  updateBoardTaskAction,
-} from "@/app/boards/actions";
+import { createBoardTaskAction, moveBoardTaskAction, updateBoardTaskAction } from "@/app/boards/actions";
 import { assigneeInitials, BoardPriorityBadge, BoardStatusBadge } from "@/components/boards/board-badges";
 import { boardCopy } from "@/lib/board-copy";
 import {
@@ -24,6 +20,8 @@ import {
 } from "@/lib/board-workflow";
 import { cn } from "@/lib/cn";
 
+import { markTaskOpened } from "@/components/boards/task-return";
+import { taskDetailHref } from "@/lib/task-fields";
 import { formatTrackedDuration } from "@/lib/timesheet";
 import { ui } from "@/lib/ui";
 
@@ -82,8 +80,14 @@ export function ProjectBoardWorkspace({
   const [priorityFilter, setPriorityFilter] = useState("");
   const [showExtra, setShowExtra] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [editing, setEditing] = useState<BoardTaskView | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+
+  function openTask(task: BoardTaskView) {
+    markTaskOpened();
+    const href = taskDetailHref(project.id, task.id);
+    router.push(view === "list" ? href : `${href}&view=${view}`, { scroll: false });
+  }
 
   const visible = useMemo(() => {
     return sortBoardListTasks(
@@ -181,7 +185,7 @@ export function ProjectBoardWorkspace({
       {view === "list" ? (
         <ListView
           tasks={boardTasks}
-          onOpen={setEditing}
+          onOpen={openTask}
           onStatus={async (task, boardStatus) => {
             await run(() => updateBoardTaskAction({ id: task.id, boardStatus }));
           }}
@@ -192,7 +196,7 @@ export function ProjectBoardWorkspace({
           tasks={boardTasks}
           showExtra={showExtra}
           onToggleExtra={() => setShowExtra((value) => !value)}
-          onOpen={setEditing}
+          onOpen={openTask}
           onStatus={async (task, boardStatus) => {
             await run(() => updateBoardTaskAction({ id: task.id, boardStatus }));
           }}
@@ -201,7 +205,7 @@ export function ProjectBoardWorkspace({
       {view === "backlog" ? (
         <BacklogView
           tasks={backlogTasks}
-          onOpen={setEditing}
+          onOpen={openTask}
           onMove={async (task) => {
             await run(() => moveBoardTaskAction(task.id, "board"));
           }}
@@ -209,8 +213,7 @@ export function ProjectBoardWorkspace({
       ) : null}
 
       {creating ? (
-        <TaskModal
-          title={boardCopy.createTitle}
+        <CreateTaskModal
           people={people}
           draft={emptyDraft(view === "backlog", userId)}
           onClose={() => setCreating(false)}
@@ -227,45 +230,6 @@ export function ProjectBoardWorkspace({
               }),
             );
             if (ok) setCreating(false);
-          }}
-        />
-      ) : null}
-
-      {editing ? (
-        <TaskModal
-          title={editing.title}
-          people={people}
-          draft={{
-            title: editing.title,
-            description: editing.description ?? "",
-            boardStatus: editing.boardStatus,
-            priority: editing.priority,
-            assigneeIds: editing.assignees.map((person) => person.id),
-            inBacklog: editing.inBacklog,
-          }}
-          task={editing}
-          onClose={() => setEditing(null)}
-          onSave={async (draft) => {
-            const ok = await run(() =>
-              updateBoardTaskAction({
-                id: editing.id,
-                title: draft.title,
-                description: draft.description,
-                boardStatus: draft.boardStatus,
-                priority: draft.priority,
-                assigneeIds: draft.assigneeIds,
-                inBacklog: draft.inBacklog,
-              }),
-            );
-            if (ok) setEditing(null);
-          }}
-          onMove={async (destination) => {
-            const ok = await run(() => moveBoardTaskAction(editing.id, destination));
-            if (ok) setEditing(null);
-          }}
-          onArchive={async () => {
-            const ok = await run(() => archiveBoardTaskAction(editing.id));
-            if (ok) setEditing(null);
           }}
         />
       ) : null}
@@ -519,24 +483,16 @@ function AssigneeStack({ people }: { people: Array<{ id: string; name: string }>
   );
 }
 
-function TaskModal({
-  title,
+function CreateTaskModal({
   people,
   draft: initial,
-  task,
   onClose,
   onSave,
-  onMove,
-  onArchive,
 }: {
-  title: string;
   people: Array<{ id: string; name: string }>;
   draft: Draft;
-  task?: BoardTaskView;
   onClose: () => void;
   onSave: (draft: Draft) => Promise<void>;
-  onMove?: (destination: "board" | "backlog") => Promise<void>;
-  onArchive?: () => Promise<void>;
 }) {
   const [draft, setDraft] = useState(initial);
   return (
@@ -549,7 +505,7 @@ function TaskModal({
         }}
       >
         <div className="flex items-start justify-between gap-3">
-          <h2 className="text-lg font-semibold text-ink">{title}</h2>
+          <h2 className="text-lg font-semibold text-ink">{boardCopy.createTitle}</h2>
           <button type="button" className="text-sm text-slate-500" onClick={onClose}>
             {boardCopy.close}
           </button>
@@ -629,23 +585,7 @@ function TaskModal({
           />
           {boardCopy.destinationBacklog}
         </label>
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap gap-2">
-            {task && onMove ? (
-              <button
-                type="button"
-                className={ui.secondaryButton}
-                onClick={() => void onMove(task.inBacklog ? "board" : "backlog")}
-              >
-                {task.inBacklog ? boardCopy.moveToBoard : boardCopy.sendToBacklog}
-              </button>
-            ) : null}
-            {task && onArchive ? (
-              <button type="button" className={ui.quietDangerButton} onClick={() => void onArchive()}>
-                Archive
-              </button>
-            ) : null}
-          </div>
+        <div className="mt-5 flex justify-end">
           <button type="submit" className={ui.primaryButton}>
             {boardCopy.saveTask}
           </button>

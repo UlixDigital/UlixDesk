@@ -11,10 +11,13 @@ import { ui } from "@/lib/ui";
 export type DeskCommentView = {
   id: string;
   authorType: "STAFF" | "CUSTOMER";
-  visibility?: "INTERNAL" | "PUBLIC";
+  /** Project tasks store CUSTOMER where tickets store PUBLIC. */
+  visibility?: "INTERNAL" | "PUBLIC" | "CUSTOMER";
   authorName: string;
   body: string;
   createdAt: string;
+  /** A preformatted time. Without it, the browser's local time is shown. */
+  createdAtLabel?: string;
 };
 
 type CommentFilter = "all" | "public" | "internal";
@@ -29,11 +32,18 @@ export function DeskCommentsThread({
   comments,
   endpoint,
   audience = "staff",
+  publicVisibility = "PUBLIC",
+  customerHelper = deskCopy.customerCommentHelper,
+  customerSubmitLabel = deskCopy.sendCustomerComment,
 }: {
-  ticketId: string;
+  ticketId?: string;
   comments: DeskCommentView[];
   endpoint: string;
   audience?: "staff" | "portal";
+  /** Value posted for the Customer Comments tab. */
+  publicVisibility?: "PUBLIC" | "CUSTOMER";
+  customerHelper?: string;
+  customerSubmitLabel?: string;
 }) {
   const router = useRouter();
   const staff = audience === "staff";
@@ -54,7 +64,7 @@ export function DeskCommentsThread({
     setPending(true);
     setError("");
     const payload = staff
-      ? { body, visibility: tab === "internal" ? "INTERNAL" : "PUBLIC" }
+      ? { body, visibility: tab === "internal" ? "INTERNAL" : publicVisibility }
       : { body };
     const response = await fetch(endpoint, {
       method: "POST",
@@ -80,7 +90,7 @@ export function DeskCommentsThread({
   const submitLabel = staff
     ? composerInternal
       ? deskCopy.addInternalNote
-      : deskCopy.sendCustomerComment
+      : customerSubmitLabel
     : deskCopy.sendReply;
 
   return (
@@ -146,7 +156,11 @@ export function DeskCommentsThread({
                   )}
                   <span className="font-medium text-ink">{comment.authorName}</span>
                   <span className="text-slate-500">
-                    <LocalDateTime iso={comment.createdAt} />
+                    {comment.createdAtLabel ? (
+                      <time dateTime={comment.createdAt}>{comment.createdAtLabel}</time>
+                    ) : (
+                      <LocalDateTime iso={comment.createdAt} />
+                    )}
                   </span>
                 </div>
                 <div className="mt-2">
@@ -202,7 +216,7 @@ export function DeskCommentsThread({
       >
         {staff ? (
           <p className="text-xs text-slate-600">
-            {composerInternal ? deskCopy.internalNoteHelper : deskCopy.customerCommentHelper}
+            {composerInternal ? deskCopy.internalNoteHelper : customerHelper}
           </p>
         ) : null}
         {error ? (
@@ -223,7 +237,7 @@ export function DeskCommentsThread({
           {submitLabel}
         </button>
       </form>
-      <span className="sr-only">{ticketId}</span>
+      {ticketId ? <span className="sr-only">{ticketId}</span> : null}
     </section>
   );
 }
