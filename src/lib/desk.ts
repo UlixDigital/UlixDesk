@@ -241,9 +241,13 @@ export async function createDeskTicket(actor: DeskActor, input: DeskFieldInput) 
 export async function updateDeskTicket(
   idOrKey: string,
   input: DeskFieldInput & { status?: unknown },
+  /** Limits the write to a ticket still assigned to this person. */
+  guard?: { assigneeId: string },
 ) {
   const existing = await findDeskTicket(idOrKey);
-  if (!existing) return { ok: false as const, error: "Ticket not found.", status: 404 as const };
+  if (!existing || (guard && existing.assigneeId !== guard.assigneeId)) {
+    return { ok: false as const, error: "Ticket not found.", status: 404 as const };
+  }
 
   const parsed = validateDeskPatch(input);
   if (!parsed.ok) return { ok: false as const, error: parsed.error, status: 400 as const };
@@ -283,12 +287,12 @@ export async function updateDeskTicket(
     const ticket = await prisma.deskTicket.update({
       // The transition was checked against `existing.status`, so only write if it still holds.
       // Otherwise Completed and Changes Required sent together would both succeed.
-      where: { id: existing.id, ...(data.status ? { status: existing.status } : {}) },
+      where: { id: existing.id, ...(data.status ? { status: existing.status } : {}), ...guard },
       data,
     });
     return { ok: true as const, ticket };
   } catch (error) {
-    if (data.status && error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+    if ((data.status || guard) && error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
       return {
         ok: false as const,
         error: "This ticket's status just changed. Refresh and try again.",

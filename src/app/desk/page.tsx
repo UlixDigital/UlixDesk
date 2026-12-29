@@ -10,7 +10,7 @@ import { deskTicketCounts, listDeskAssignees, listDeskTickets } from "@/lib/desk
 import { ui } from "@/lib/ui";
 
 export const metadata: Metadata = {
-  title: "Desk",
+  title: deskCopy.title,
 };
 
 export default async function DeskPage({

@@ -71,7 +71,8 @@ export function canUseBoards(actor: BoardActor | null | undefined) {
   return can(actor, "useBoards");
 }
 
-function trackedMs(entries: Array<{ startedAt: Date; endedAt: Date | null }>) {
+/** A running entry counts once it is stopped. */
+export function completedTrackedMs(entries: Array<{ startedAt: Date; endedAt: Date | null }>) {
   return entries.reduce((sum, entry) => {
     if (!entry.endedAt) return sum;
     return sum + Math.max(0, entry.endedAt.getTime() - entry.startedAt.getTime());
@@ -101,7 +102,7 @@ function toTask(row: TaskRow): BoardTask {
     assignees: [...row.assignees]
       .sort((a, b) => a.user.name.localeCompare(b.user.name, "en", { sensitivity: "base" }))
       .map((assignee) => ({ id: assignee.user.id, name: assignee.user.name })),
-    trackedMs: trackedMs(row.timeEntries),
+    trackedMs: completedTrackedMs(row.timeEntries),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -144,7 +145,7 @@ export async function listBoardDirectory(query = ""): Promise<BoardDirectoryProj
         openCount: active.filter((todo) => !isTerminalBoardStatus(asBoardStatus(todo.boardStatus))).length,
         completedCount: active.filter((todo) => asBoardStatus(todo.boardStatus) === "COMPLETED").length,
         backlogCount: project.todos.filter((todo) => todo.inBacklog).length,
-        trackedMs: trackedMs(project.timeEntries),
+        trackedMs: completedTrackedMs(project.timeEntries),
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }) || a.id.localeCompare(b.id));

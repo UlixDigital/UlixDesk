@@ -205,6 +205,18 @@ export function DeskIcon(props: IconProps) {
   );
 }
 
+export function MyDeskIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M9 5.25H6.75a1.5 1.5 0 0 0-1.5 1.5v12a1.5 1.5 0 0 0 1.5 1.5h10.5a1.5 1.5 0 0 0 1.5-1.5v-12a1.5 1.5 0 0 0-1.5-1.5H15M9 5.25a1.5 1.5 0 0 1 1.5-1.5h3a1.5 1.5 0 0 1 1.5 1.5 1.5 1.5 0 0 1-1.5 1.5h-3A1.5 1.5 0 0 1 9 5.25Zm0 8.25 2.25 2.25L15 11.25"
+      />
+    </svg>
+  );
+}
+
 export function PaperclipIcon(props: IconProps) {
   return (
     <svg {...base(props)}>

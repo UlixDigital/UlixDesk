@@ -1,8 +1,8 @@
-/** User-facing copy for the Desk ticket module. */
+/** User-facing copy for the Support Queue ticket module. */
 
 export const deskCopy = {
-  navLabel: "Desk",
-  title: "Desk",
+  navLabel: "Support Queue",
+  title: "Support Queue",
   intro: "Internal support tickets for the Ulix team.",
   newTicket: "New ticket",
   createTitle: "New ticket",
@@ -33,7 +33,7 @@ export const deskCopy = {
   emptyBody: "Create a ticket to start tracking support work.",
   noMatchesTitle: "No tickets match these filters",
   noMatchesBody: "Try a different search, or clear the filters.",
-  backToDesk: "Desk",
+  backToDesk: "Support Queue",
   detailsHeading: "What are the details of your request?",
   attachmentsHeading: "Attachments",
   addAttachments: "Add attachments",
