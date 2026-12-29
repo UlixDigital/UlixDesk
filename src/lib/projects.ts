@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import type { ProjectStatus } from "@/lib/project-display";
+import { paginateItems, type ProjectStatus } from "@/lib/project-display";
 import type { NormalizedProject } from "@/lib/project-validation";
 import { prisma } from "@/lib/db";
 
@@ -103,6 +103,17 @@ export async function listProjects(
 ) {
   const lists = await loadProjectLists(query, clientId);
   return lists[status];
+}
+
+/** One page of the registry. Search, status, and the client filter stay in the query. */
+export async function listProjectsPage(
+  status: ProjectStatus,
+  query: string,
+  clientId: string,
+  page: number,
+) {
+  const lists = await loadProjectLists(query, clientId);
+  return paginateItems(lists[status], page);
 }
 
 /** Unfiltered directory totals. Search and the client filter must not change these. */

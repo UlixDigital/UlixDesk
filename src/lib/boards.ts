@@ -48,6 +48,8 @@ export type BoardTask = {
   createdById: string;
   assignees: TodoPerson[];
   trackedMs: number;
+  /** `YYYY-MM-DD`, or null when the task has no due date. */
+  dueDate: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -112,6 +114,7 @@ function toTask(row: TaskRow): BoardTask {
       .sort((a, b) => a.user.name.localeCompare(b.user.name, "en", { sensitivity: "base" }))
       .map((assignee) => ({ id: assignee.user.id, name: assignee.user.name })),
     trackedMs: completedTrackedMs(row.timeEntries),
+    dueDate: row.dueDate?.toISOString().slice(0, 10) ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -197,6 +200,7 @@ export async function createBoardTask(input: {
   priority?: string | null;
   assigneeIds?: string[] | null;
   inBacklog?: boolean;
+  dueDate?: string | null;
   source?: TaskSource;
 }) {
   if (!canUseBoards(input.actor)) return { ok: false as const, error: boardCopy.notFound };
@@ -215,6 +219,8 @@ export async function createBoardTask(input: {
   if (!isBoardPriority(priority)) return { ok: false as const, error: boardCopy.invalidPriority };
   const assignees = await resolveBoardAssignees(input.actor, input.assigneeIds ?? null);
   if (!assignees.ok) return assignees;
+  const due = cleanDueDate(input.dueDate ?? null);
+  if (!due.ok) return due;
   const row = await prisma.todo.create({
     data: {
       projectId: project.id,
@@ -224,6 +230,7 @@ export async function createBoardTask(input: {
       boardStatus,
       inBacklog: Boolean(input.inBacklog),
       priority,
+      dueDate: due.dueDate,
       createdById: input.actor.id,
       reporterId: input.actor.id,
       source: input.source ?? "PROJECT_BOARD",

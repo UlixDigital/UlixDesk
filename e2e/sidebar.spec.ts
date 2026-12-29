@@ -15,6 +15,10 @@ test("desktop sidebar collapses flush, persists, and expands again", async ({ br
     const page = await context.newPage();
     await page.goto("/dashboard");
     await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sign out" })).toBeInViewport();
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await expect(page.getByRole("button", { name: "Sign out" })).toBeInViewport();
+    await page.setViewportSize({ width: 1280, height: 800 });
 
     const aside = page.locator("aside.app-sidebar");
     await expect(aside).toBeVisible();

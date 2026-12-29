@@ -22,6 +22,7 @@ import { cn } from "@/lib/cn";
 
 import { markTaskOpened } from "@/components/boards/task-return";
 import { taskDetailHref } from "@/lib/task-fields";
+import { formatCivilDate } from "@/lib/time-zone";
 import { formatTrackedDuration } from "@/lib/timesheet";
 import { ui } from "@/lib/ui";
 
@@ -38,6 +39,7 @@ export type BoardTaskView = {
   createdById: string;
   assignees: Array<{ id: string; name: string }>;
   trackedMs: number;
+  dueDate: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -51,6 +53,7 @@ type Draft = {
   priority: BoardPriority;
   assigneeIds: string[];
   inBacklog: boolean;
+  dueDate: string;
 };
 
 const emptyDraft = (inBacklog: boolean, userId: string): Draft => ({
@@ -60,6 +63,7 @@ const emptyDraft = (inBacklog: boolean, userId: string): Draft => ({
   priority: "MEDIUM",
   assigneeIds: [userId],
   inBacklog,
+  dueDate: "",
 });
 
 export function ProjectBoardWorkspace({
@@ -227,6 +231,7 @@ export function ProjectBoardWorkspace({
                 priority: draft.priority,
                 assigneeIds: draft.assigneeIds,
                 inBacklog: draft.inBacklog,
+                dueDate: draft.dueDate || null,
               }),
             );
             if (ok) setCreating(false);
@@ -309,6 +314,11 @@ function ListView({
                   </button>
                   {task.description ? (
                     <p className="mt-0.5 line-clamp-1 text-xs text-slate-500">{task.description}</p>
+                  ) : null}
+                  {task.dueDate ? (
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {boardCopy.dueDateLabel} {formatDueDate(task.dueDate)}
+                    </p>
                   ) : null}
                 </td>
                 <td className="px-4 py-2">
@@ -410,6 +420,11 @@ function KanbanView({
                       <BoardPriorityBadge priority={task.priority} />
                       <AssigneeStack people={task.assignees} />
                       <span className="text-xs text-slate-500">{formatTrackedDuration(task.trackedMs)}</span>
+                      {task.dueDate ? (
+                        <span className="text-xs text-slate-500">
+                          {boardCopy.dueDateLabel} {formatDueDate(task.dueDate)}
+                        </span>
+                      ) : null}
                     </div>
                     <select
                       aria-label={`${boardCopy.statusLabel} ${task.title}`}
@@ -464,6 +479,10 @@ function BacklogView({
       ))}
     </ul>
   );
+}
+
+function formatDueDate(date: string) {
+  return formatCivilDate(date, { month: "short", day: "numeric", year: "numeric" });
 }
 
 function AssigneeStack({ people }: { people: Array<{ id: string; name: string }> }) {
@@ -526,6 +545,18 @@ function CreateTaskModal({
             value={draft.description}
             onChange={(event) => setDraft({ ...draft, description: event.target.value })}
           />
+        </label>
+        <label className="mt-3 block text-sm font-medium text-ink">
+          {boardCopy.dueDateLabel}
+          <span className="ml-2 text-xs font-normal text-slate-500">{boardCopy.dueDateOptional}</span>
+          <input
+            className={`${ui.input} mt-1`}
+            type="date"
+            value={draft.dueDate}
+            onChange={(event) => setDraft({ ...draft, dueDate: event.target.value })}
+            aria-label={boardCopy.dueDateLabel}
+          />
+          <span className="mt-1 block text-xs font-normal text-slate-500">{boardCopy.dueDateHint}</span>
         </label>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <label className="block text-sm font-medium text-ink">

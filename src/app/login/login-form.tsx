@@ -59,8 +59,20 @@ export function LoginForm({ next, notice }: { next: string; notice: string | nul
 function SubmitButton() {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" className={`${ui.primaryButton} w-full`} disabled={pending}>
-      {pending ? authCopy.signingIn : authCopy.signIn}
-    </button>
+    <>
+      {pending ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-page"
+          role="status"
+          aria-live="polite"
+          data-testid="login-signing-in"
+        >
+          <p className="text-sm font-medium text-ink">{authCopy.signingIn}</p>
+        </div>
+      ) : null}
+      <button type="submit" className={`${ui.primaryButton} w-full`} disabled={pending}>
+        {pending ? authCopy.signingIn : authCopy.signIn}
+      </button>
+    </>
   );
 }

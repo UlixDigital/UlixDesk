@@ -20,15 +20,20 @@ import { ui } from "@/lib/ui";
 export function DashboardView({ initial }: { initial: DashboardPayload }) {
   const [data, setData] = useState(initial);
   const [updatedLabel, setUpdatedLabel] = useState<string>(dashboardCopy.lastUpdatedJustNow);
+  const [loadedAt, setLoadedAt] = useState(() => Date.now());
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const tick = () => setUpdatedLabel(formatLastUpdated(Date.now() - Date.parse(data.generatedAt)));
-    tick();
+    setLoadedAt(Date.now());
+    setUpdatedLabel(dashboardCopy.lastUpdatedJustNow);
+  }, [data.generatedAt]);
+
+  useEffect(() => {
+    const tick = () => setUpdatedLabel(formatLastUpdated(Date.now() - loadedAt));
     const id = window.setInterval(tick, 1000);
     return () => window.clearInterval(id);
-  }, [data.generatedAt]);
+  }, [loadedAt]);
 
   async function refresh() {
     setRefreshing(true);
@@ -126,9 +131,7 @@ export function DashboardView({ initial }: { initial: DashboardPayload }) {
                     <th className="px-3 py-3 font-medium">{dashboardCopy.todoColumn}</th>
                     <th className="px-3 py-3 font-medium">{dashboardCopy.today}</th>
                     <th className="px-3 py-3 font-medium">{dashboardCopy.thisWeek}</th>
-                    <th className="px-4 py-3 font-medium sm:px-5">
-                      <span className="sr-only">{dashboardCopy.weekChart}</span>
-                    </th>
+                    <th className="px-4 py-3 font-medium sm:px-5">{dashboardCopy.weekChart}</th>
                   </tr>
                 </thead>
                 <tbody>

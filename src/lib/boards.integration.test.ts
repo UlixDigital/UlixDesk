@@ -126,4 +126,39 @@ describe("project board tasks", () => {
     expect(updated.task.priority).toBe("HIGH");
     expect(updated.task.assignees.map((person) => person.id).sort()).toEqual([member.id, other.id].sort());
   });
+
+  it("saves an optional due date when a board task is created", async () => {
+    const owner = await createTestUser("owner", "board-due@ulix.test");
+    const project = await createProject({ name: "Due dates", description: null, clientId: null, billable: true });
+    const created = await createBoardTask({
+      actor: owner,
+      projectId: project.id,
+      title: "Ship the brief",
+      dueDate: "2027-01-15",
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    expect(created.task.dueDate).toBe("2027-01-15");
+    expect((await prisma.todo.findUniqueOrThrow({ where: { id: created.task.id } })).dueDate?.toISOString()).toBe(
+      "2027-01-15T00:00:00.000Z",
+    );
+
+    const blank = await createBoardTask({
+      actor: owner,
+      projectId: project.id,
+      title: "No due date",
+      dueDate: "",
+    });
+    expect(blank.ok).toBe(true);
+    if (!blank.ok) return;
+    expect(blank.task.dueDate).toBeNull();
+
+    const invalid = await createBoardTask({
+      actor: owner,
+      projectId: project.id,
+      title: "Bad date",
+      dueDate: "2027-02-31",
+    });
+    expect(invalid.ok).toBe(false);
+  });
 });

@@ -34,7 +34,7 @@ export default async function ProjectTodosPage({ params }: TodosPageProps) {
   ]);
 
   return (
-    <div>
+    <div className="mx-auto w-full max-w-2xl">
       <ProjectTabs projectId={project.id} current="todos" />
       <p className="text-sm text-slate-500">
         <Link href="/projects" className="hover:text-accent">

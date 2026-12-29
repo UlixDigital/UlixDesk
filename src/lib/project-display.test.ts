@@ -4,11 +4,15 @@ import {
   clientProjectsEmptyCopy,
   emptyProjectStateKind,
   matchingProjectsLabel,
+  paginateItems,
+  parseProjectPage,
   parseProjectStatus,
   projectCountLabel,
   projectEmptyCopy,
+  projectPageLabel,
   projectsClearHref,
   projectsHref,
+  PROJECT_PAGE_SIZE,
 } from "@/lib/project-display";
 
 describe("project count labels", () => {
@@ -182,5 +186,37 @@ describe("project links", () => {
     expect(projectsClearHref("active", "site", "client-1", "Clear filters")).toBe(
       "/projects",
     );
+    expect(projectsHref("active", "site", "client-1", 2)).toBe(
+      "/projects?q=site&client=client-1&page=2",
+    );
+    expect(projectsHref("archived", "site", "", 3)).toBe(
+      "/projects?status=archived&q=site&page=3",
+    );
+  });
+});
+
+describe("project registry pagination", () => {
+  it("reads a positive page number and falls back to the first page", () => {
+    expect(parseProjectPage(undefined)).toBe(1);
+    expect(parseProjectPage("")).toBe(1);
+    expect(parseProjectPage("0")).toBe(1);
+    expect(parseProjectPage("-2")).toBe(1);
+    expect(parseProjectPage("nope")).toBe(1);
+    expect(parseProjectPage("3")).toBe(3);
+  });
+
+  it("returns 25 projects per page and clamps past the last page", () => {
+    const items = Array.from({ length: 26 }, (_, index) => `p${index + 1}`);
+    expect(PROJECT_PAGE_SIZE).toBe(25);
+    expect(paginateItems(items, 1)).toMatchObject({
+      items: items.slice(0, 25),
+      total: 26,
+      page: 1,
+      pageCount: 2,
+      pageSize: 25,
+    });
+    expect(paginateItems(items, 2).items).toEqual(["p26"]);
+    expect(paginateItems(items, 9)).toMatchObject({ page: 2, items: ["p26"] });
+    expect(projectPageLabel(2, 2)).toBe("Page 2 of 2");
   });
 });

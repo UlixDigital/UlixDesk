@@ -16,6 +16,7 @@ export function BillRateForm({
   clientId,
   projectId,
   members,
+  submitLabel,
 }: {
   action: SaveAction;
   today: string;
@@ -24,6 +25,7 @@ export function BillRateForm({
   clientId?: string;
   projectId?: string;
   members?: Array<{ id: string; name: string }>;
+  submitLabel?: string;
 }) {
   const [state, formAction, pending] = useActionState(action, {
     error: null,
@@ -132,7 +134,7 @@ export function BillRateForm({
         </div>
       </div>
       <button type="submit" className={ui.primaryButton} disabled={pending}>
-        {pending ? rateCopy.savingRate : rateCopy.saveRate}
+        {pending ? rateCopy.savingRate : (submitLabel ?? rateCopy.saveRate)}
       </button>
     </form>
   );

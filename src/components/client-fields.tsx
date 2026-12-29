@@ -13,10 +13,13 @@ export function ClientFields({
   values,
   errors,
   autoFocusName = false,
+  newClient = false,
 }: {
   values: ClientFormValues;
   errors: ClientFieldErrors;
   autoFocusName?: boolean;
+  /** New-client forms skip the "rates already saved" helper. */
+  newClient?: boolean;
 }) {
   const serverKey = JSON.stringify(values);
   const [name, setName] = useSyncedState(values.name, serverKey);
@@ -53,7 +56,7 @@ export function ClientFields({
         label={rateCopy.currencyLabel}
         required
         error={errors.currency}
-        hint={`${rateCopy.currencyHint} ${rateCopy.currencyKeepHint}`}
+        hint={newClient ? rateCopy.currencyNewHint : `${rateCopy.currencyHint} ${rateCopy.currencyKeepHint}`}
       >
         <select
           id="client-currency"

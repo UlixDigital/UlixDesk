@@ -69,7 +69,15 @@ for (const theme of themes) {
       await expect(nav.locator('a[href="/boards"]')).toHaveText("Projects");
       await openOnboarding(page, theme);
       await expect(page.getByRole("radio", { name: "Create new client" })).toBeChecked();
+      await expect(page.getByText("Client details", { exact: true }).first()).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Projects", exact: true })).toBeVisible();
+      await expect(page.getByText("Step 1 of 2")).toHaveCount(0);
+      await expect(page.getByText("Step 2 of 2")).toHaveCount(0);
       await expect(page.locator("#client-currency")).toHaveValue("USD");
+      await expect(page.locator("#client-currency-hint")).toHaveText(
+        "Hourly bill rates for this client will use this currency.",
+      );
+      await expect(page.locator("#client-currency-hint")).not.toContainText("already saved");
 
       const first = page.getByRole("group", { name: "Project 1" });
       const second = page.getByRole("group", { name: "Project 2" });
@@ -118,7 +126,11 @@ for (const theme of themes) {
       const summary = page.getByRole("region", { name: "Onboarding summary" });
       await expect(summary).toContainText(name);
       await expect(summary).toContainText("New client");
-      await expect(summary.getByRole("listitem")).toHaveText(["Lagoon WebsiteBillable", "Lagoon SupportNon-billable"]);
+      await expect(summary.getByRole("listitem")).toHaveCount(2);
+      await expect(summary.getByRole("listitem").nth(0)).toContainText("Lagoon Website");
+      await expect(summary.getByRole("listitem").nth(0)).toContainText("Billable");
+      await expect(summary.getByRole("listitem").nth(1)).toContainText("Lagoon Support");
+      await expect(summary.getByRole("listitem").nth(1)).toContainText("Non-billable");
       await expect(summary.getByRole("link", { name: "Clients" })).toHaveAttribute("href", "/clients");
       await expect(summary.getByRole("link", { name: "Project Registry" })).toHaveAttribute("href", "/projects");
       await expect(page.locator("#timer-project")).toContainText("Lagoon Website");
@@ -140,6 +152,19 @@ for (const theme of themes) {
         ["Lagoon Support", false],
         ["Lagoon Website", true],
       ]);
+      await expect(summary.getByText(name, { exact: true })).toBeVisible();
+      await expect(summary.locator(`a[href="/clients/${client.id}/edit"]`)).toHaveCount(0);
+      await expect(summary.getByRole("link", { name })).toHaveCount(0);
+      for (const project of client.projects) {
+        await expect(summary.getByRole("link", { name: `Board for ${project.name}` })).toHaveAttribute(
+          "href",
+          `/boards/${project.id}`,
+        );
+        await expect(summary.getByRole("link", { name: `Settings for ${project.name}` })).toHaveAttribute(
+          "href",
+          `/projects/${project.id}/edit`,
+        );
+      }
 
       await summary.getByRole("link", { name: "Project Registry" }).click();
       await expect(page.getByRole("link", { name: "Edit Lagoon Website" })).toBeVisible();
@@ -211,7 +236,9 @@ for (const theme of themes) {
       await expect(page.locator("#budget-amount")).toHaveValue("25000.50");
       await expect(page.locator("#budget-basis")).toHaveValue("cost");
       await expect(page.locator("#budget-recurrence")).toHaveValue("monthly");
-      await expect(page.getByText("LKR 80.25")).toBeVisible();
+      await expect(page.getByText("Current rate")).toBeVisible();
+      await expect(page.getByText("LKR 80.25 from Apr 2, 2026").first()).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Add a new rate override" })).toBeVisible();
       expect(errors).toEqual([]);
     } finally {
       await context.close();
@@ -256,7 +283,10 @@ for (const theme of themes) {
       await page.getByRole("button", { name: "Complete onboarding" }).click();
       const summary = page.getByRole("region", { name: "Onboarding summary" });
       await expect(summary).toContainText("Existing client");
-      await expect(summary.getByRole("listitem")).toHaveText(["Kandy RebrandBillable"]);
+      await expect(summary.getByRole("listitem")).toContainText("Kandy Rebrand");
+      await expect(summary.getByRole("link", { name })).toHaveAttribute("href", `/clients/${client.id}/edit`);
+      await expect(summary.getByRole("link", { name: "Board for Kandy Rebrand" })).toBeVisible();
+      await expect(summary.getByRole("link", { name: "Settings for Kandy Rebrand" })).toBeVisible();
       expect(await prisma.project.count({ where: { clientId: client.id, name: "Kandy Rebrand" } })).toBe(1);
       expect(await prisma.client.count({ where: { name } })).toBe(1);
 

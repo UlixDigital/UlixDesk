@@ -111,8 +111,14 @@ test("project boards work in dark and light mode", async ({ browser }) => {
       const modal = page.getByTestId("board-task-modal");
       await modal.getByLabel("Title").fill("New QA pass");
       await modal.getByLabel("Status").selectOption("HUMAN_QA");
+      await expect(modal.getByLabel("Due date")).toBeVisible();
+      await modal.getByLabel("Due date").fill("2027-01-15");
       await modal.getByRole("button", { name: "Save task" }).click();
       await expect(page.getByRole("button", { name: "New QA pass" })).toBeVisible();
+      await expect(page.locator("tr", { hasText: "New QA pass" })).toContainText("Due date");
+      await expect(page.locator("tr", { hasText: "New QA pass" })).toContainText("Jan 15, 2027");
+      const saved = await prisma.todo.findFirstOrThrow({ where: { projectId: project.id, title: "New QA pass" } });
+      expect(saved.dueDate?.toISOString().slice(0, 10)).toBe("2027-01-15");
       await page.locator("tr", { hasText: "New QA pass" }).getByLabel("Status").selectOption("COMPLETED");
       // Completed rows sit at the bottom, newest first, so it lands just above the older one.
       await expect(rows.nth(-2)).toContainText("New QA pass");
