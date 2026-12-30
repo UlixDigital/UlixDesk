@@ -17,7 +17,7 @@ import {
   PlannerIcon,
   UsersIcon,
 } from "@/components/icons";
-import { buildAppNav, type AppNavLink } from "@/lib/app-nav";
+import { buildAppNav, currentAppNavHref, flattenAppNav, type AppNavLink } from "@/lib/app-nav";
 import { cn } from "@/lib/cn";
 
 const icons: Record<string, ComponentType<SVGProps<SVGSVGElement>>> = {
@@ -26,6 +26,7 @@ const icons: Record<string, ComponentType<SVGProps<SVGSVGElement>>> = {
   "/boards": FolderIcon,
   "/planner": PlannerIcon,
   "/desk": DeskIcon,
+  "/desk/reports": ChartIcon,
   "/clients": BuildingIcon,
   "/projects": FolderIcon,
   "/onboarding": OnboardingIcon,
@@ -39,14 +40,14 @@ const icons: Record<string, ComponentType<SVGProps<SVGSVGElement>>> = {
 
 function NavLink({
   item,
-  pathname,
+  currentHref,
   onNavigate,
 }: {
   item: AppNavLink;
-  pathname: string;
+  currentHref: string | null;
   onNavigate?: () => void;
 }) {
-  const current = pathname === item.href || pathname.startsWith(`${item.href}/`);
+  const current = item.href === currentHref;
   const Icon = icons[item.href] ?? DocumentIcon;
   return (
     <Link
@@ -112,10 +113,12 @@ export function AppNav({
     }))
     .filter((group) => group.items.length > 0);
 
+  const currentHref = currentAppNavHref(flattenAppNav(model), pathname);
+
   return (
     <nav aria-label="Primary" className="flex flex-col gap-1 px-3 pb-4">
       {top.map((item) => (
-        <NavLink key={item.href} item={item} pathname={pathname} onNavigate={onNavigate} />
+        <NavLink key={item.href} item={item} currentHref={currentHref} onNavigate={onNavigate} />
       ))}
       {groups.map((group) => (
         <div key={group.id} className="mt-3" role="group" aria-label={group.label}>
@@ -124,14 +127,14 @@ export function AppNav({
           </p>
           <div className="flex flex-col gap-1">
             {group.items.map((item) => (
-              <NavLink key={item.href} item={item} pathname={pathname} onNavigate={onNavigate} />
+              <NavLink key={item.href} item={item} currentHref={currentHref} onNavigate={onNavigate} />
             ))}
           </div>
         </div>
       ))}
       <div className="mt-3 flex flex-col gap-1">
         {model.bottom.map((item) => (
-          <NavLink key={item.href} item={item} pathname={pathname} onNavigate={onNavigate} />
+          <NavLink key={item.href} item={item} currentHref={currentHref} onNavigate={onNavigate} />
         ))}
       </div>
     </nav>
