@@ -71,10 +71,11 @@ test("personal Desk and Support Queue work in dark and light mode", async ({ bro
         await page.goto("/dashboard");
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
         const labels = (await nav.locator("a").allTextContents()).map((label) => label.trim());
-        expect(labels.slice(0, 6)).toEqual(["Overview", "My Desk", "Projects", "Planner", "Support Queue", "Timesheets"]);
+        expect(labels.slice(0, 6)).toEqual(["Overview", "My Desk", "Projects", "Planner", "Timesheets", "Queue"]);
         await expect(nav.getByRole("group", { name: "DESK" })).toBeVisible();
+        await expect(nav.getByRole("group", { name: "ULIX SUPPORT" })).toBeVisible();
         await expect(nav.getByRole("link", { name: "My Desk", exact: true })).toHaveAttribute("href", "/my-desk");
-        await expect(nav.getByRole("link", { name: "Support Queue" })).toHaveAttribute("href", "/desk");
+        await expect(nav.getByRole("link", { name: "Queue", exact: true })).toHaveAttribute("href", "/desk");
 
         await nav.getByRole("link", { name: "My Desk", exact: true }).click();
         await expect(page.getByRole("heading", { name: "Desk", exact: true })).toBeVisible();
@@ -133,7 +134,7 @@ test("personal Desk and Support Queue work in dark and light mode", async ({ bro
         await page.goto(`/boards/${release.projectId}`);
         await expect(page.getByTestId(`board-task-${release.id}`).getByRole("combobox")).toHaveValue("COMPLETED");
 
-        await nav.getByRole("link", { name: "Support Queue" }).click();
+        await nav.getByRole("link", { name: "Queue", exact: true }).click();
         await expect(page.getByRole("heading", { name: "Support Queue", exact: true })).toBeVisible();
         await expect(page.locator("tr", { hasText: checkout.summary })).toContainText("Completed");
         await page.getByRole("link", { name: checkout.summary }).click();

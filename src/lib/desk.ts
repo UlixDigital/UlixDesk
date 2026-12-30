@@ -238,6 +238,22 @@ export async function createDeskTicket(actor: DeskActor, input: DeskFieldInput) 
   return { ok: true as const, ticket };
 }
 
+/**
+ * SLA columns that move with a status change. A reopened ticket is no longer
+ * resolved, so its resolution time is measured again from the next completion.
+ */
+function deskResolutionChange(
+  from: DeskTicketStatus,
+  to: DeskTicketStatus,
+  now: Date,
+): Prisma.DeskTicketUpdateInput {
+  if (to === "COMPLETED") return { resolvedAt: now };
+  if (from === "COMPLETED" && to !== "CANCELLED") {
+    return { resolvedAt: null, reopenedCount: { increment: 1 }, reopenedAt: now };
+  }
+  return {};
+}
+
 export async function updateDeskTicket(
   idOrKey: string,
   input: DeskFieldInput & { status?: unknown },
@@ -280,6 +296,7 @@ export async function updateDeskTicket(
         return { ok: false as const, error: "That status change is not allowed.", status: 400 as const };
       }
       data.status = input.status as PrismaDeskTicketStatus;
+      Object.assign(data, deskResolutionChange(existing.status, input.status, new Date()));
     }
   }
 

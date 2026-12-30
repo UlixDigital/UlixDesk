@@ -8,7 +8,7 @@ const PNG_1X1 = Buffer.from(
   "base64",
 );
 
-test("sidebar groups DESK, FINANCIALS, and ADMIN and shows Support Queue for every role", async ({ browser }) => {
+test("sidebar groups DESK, ULIX SUPPORT, FINANCIALS, and ADMIN and shows Queue for every role", async ({ browser }) => {
   const prisma = new PrismaClient();
   const manager = await prisma.user.create({
     data: { email: "desk-manager@ulix.test", name: "Desk Manager", role: "manager", passwordHash: "unused" },
@@ -25,9 +25,11 @@ test("sidebar groups DESK, FINANCIALS, and ADMIN and shows Support Queue for eve
     const ownerPage = await ownerContext.newPage();
     await ownerPage.goto("/dashboard");
     const ownerNav = ownerPage.getByRole("navigation", { name: "Primary" });
-    await expect(ownerNav.getByRole("link", { name: "Support Queue" })).toBeVisible();
+    await expect(ownerNav.getByRole("link", { name: "Queue", exact: true })).toBeVisible();
     await expect(ownerNav.getByRole("link", { name: "My Desk", exact: true })).toBeVisible();
     await expect(ownerNav.getByRole("group", { name: "DESK" })).toBeVisible();
+    await expect(ownerNav.getByRole("group", { name: "DESK" }).getByRole("link", { name: "Queue" })).toHaveCount(0);
+    await expect(ownerNav.getByRole("group", { name: "ULIX SUPPORT" }).getByRole("link")).toHaveText(["Queue", "Insights"]);
     await expect(ownerNav.getByRole("group", { name: "FINANCIALS" })).toBeVisible();
     await expect(ownerNav.getByRole("group", { name: "ADMIN" })).toBeVisible();
     await expect(ownerNav.getByRole("link", { name: "Invoices" })).toBeVisible();
@@ -37,8 +39,9 @@ test("sidebar groups DESK, FINANCIALS, and ADMIN and shows Support Queue for eve
     const managerPage = await managerContext.newPage();
     await managerPage.goto("/dashboard");
     const managerNav = managerPage.getByRole("navigation", { name: "Primary" });
-    await expect(managerNav.getByRole("link", { name: "Support Queue" })).toBeVisible();
+    await expect(managerNav.getByRole("link", { name: "Queue", exact: true })).toBeVisible();
     await expect(managerNav.getByRole("group", { name: "DESK" })).toBeVisible();
+    await expect(managerNav.getByRole("group", { name: "ULIX SUPPORT" }).getByRole("link")).toHaveText(["Queue", "Insights"]);
     await expect(managerNav.getByRole("group", { name: "FINANCIALS" })).toHaveCount(0);
     await expect(managerNav.getByRole("group", { name: "ADMIN" })).toBeVisible();
     await expect(managerNav.getByRole("link", { name: "Reports" })).toBeVisible();
@@ -49,13 +52,14 @@ test("sidebar groups DESK, FINANCIALS, and ADMIN and shows Support Queue for eve
     const memberPage = await memberContext.newPage();
     await memberPage.goto("/clients");
     const memberNav = memberPage.getByRole("navigation", { name: "Primary" });
-    await expect(memberNav.getByRole("link", { name: "Support Queue" })).toBeVisible();
+    await expect(memberNav.getByRole("link", { name: "Queue", exact: true })).toBeVisible();
     await expect(memberNav.getByRole("group", { name: "DESK" })).toBeVisible();
+    await expect(memberNav.getByRole("group", { name: "ULIX SUPPORT" }).getByRole("link")).toHaveText(["Queue"]);
     await expect(memberNav.getByRole("group", { name: "FINANCIALS" })).toHaveCount(0);
     await expect(memberNav.getByRole("group", { name: "ADMIN" })).toBeVisible();
     await expect(memberNav.getByRole("link", { name: "Invoices" })).toHaveCount(0);
     await expect(memberNav.getByRole("link", { name: "Quotations" })).toHaveCount(0);
-    await memberNav.getByRole("link", { name: "Support Queue" }).click();
+    await memberNav.getByRole("link", { name: "Queue", exact: true }).click();
     await expect(memberPage.getByRole("heading", { name: "Support Queue", exact: true })).toBeVisible();
   } finally {
     await ownerContext.close();

@@ -104,19 +104,29 @@ export async function addStaffDeskComment(
   if (!parsed.ok) return { ok: false as const, error: parsed.error, status: 400 as const };
   const vis = parseStaffCommentVisibility(visibility);
   if (!vis.ok) return { ok: false as const, error: vis.error, status: 400 as const };
-  const comment = await prisma.deskTicketComment.create({
-    data: {
-      ticketId: ticket.id,
-      authorType: "STAFF",
-      staffUserId,
-      body: parsed.body,
-      visibility: vis.visibility,
-    },
-    include: commentInclude,
-  });
-  await prisma.deskTicket.update({
-    where: { id: ticket.id },
-    data: { updatedAt: new Date() },
+  const comment = await prisma.$transaction(async (tx) => {
+    const created = await tx.deskTicketComment.create({
+      data: {
+        ticketId: ticket.id,
+        authorType: "STAFF",
+        staffUserId,
+        body: parsed.body,
+        visibility: vis.visibility,
+      },
+      include: commentInclude,
+    });
+    await tx.deskTicket.update({
+      where: { id: ticket.id },
+      data: { updatedAt: new Date() },
+    });
+    if (created.visibility === "PUBLIC") {
+      // Filtered in the write, so two replies sent together keep the first one's time.
+      await tx.deskTicket.updateMany({
+        where: { id: ticket.id, firstRespondedAt: null },
+        data: { firstRespondedAt: created.createdAt },
+      });
+    }
+    return created;
   });
   if (comment.visibility === "PUBLIC") {
     await afterResponse(() => notifyCustomerOfStaffComment(comment.id));
