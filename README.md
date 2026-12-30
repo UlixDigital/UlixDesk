@@ -386,6 +386,17 @@ A click on Add client, Add project, Add time, or the header timer before hydrati
 - Managers can create a client here. The Clients create, edit, and archive pages are still limited to owners and admins.
 - The sidebar label for `/projects` is **Project Registry**.
 
+## Support Reporting
+
+- The sidebar's **ULIX SUPPORT** group holds **Queue** (`/desk`, every role) and **Insights** (`/desk/reports`, owners, admins, and managers). Members get a 403 on the report and its CSV export.
+- It reads Support Queue tickets only. Project to-dos and Planner cards are never counted.
+- Targets: first response under 4 hours and resolution under 24 hours, measured in clock hours from creation.
+- The first response is the first staff comment the customer can see. Internal notes do not count.
+- Resolution is the move to Completed. Reopening clears it and adds one to the reopen count.
+- Reopen rate is tickets reopened in the range over tickets resolved or reopened in it.
+- Ticket Age and Pending Agent Reply show the open backlog now, whatever the date range. Days and weeks follow the workspace time zone.
+- The migration fills first response from existing comments. There is no status history, so tickets completed before it use their last update as the resolved time, and earlier reopens are not counted.
+
 ## To-dos
 
 - Each project has a To-dos tab: add, edit, assign, mark done, reopen, archive, and delete when the to-do has no time. The timer, manual entries, and entry edits can set one. Done and archived to-dos stay on old entries and leave the picker.

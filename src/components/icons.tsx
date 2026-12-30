@@ -241,3 +241,62 @@ export function HistoryIcon(props: IconProps) {
     </svg>
   );
 }
+
+export function TicketIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M4.5 6.75h15a.75.75 0 0 1 .75.75v2.25a2.25 2.25 0 0 0 0 4.5v2.25a.75.75 0 0 1-.75.75h-15a.75.75 0 0 1-.75-.75v-2.25a2.25 2.25 0 0 0 0-4.5V7.5a.75.75 0 0 1 .75-.75ZM14.25 7v2M14.25 11v2M14.25 15v2"
+      />
+    </svg>
+  );
+}
+
+export function StopwatchIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="12" cy="13.25" r="6.75" />
+      <path strokeLinecap="round" d="M12 10v3.5M10 3.75h4M12 3.75v2.75M18 7.25l1.25-1.25" />
+    </svg>
+  );
+}
+
+export function CheckCircleIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="12" cy="12" r="8.25" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="m8.5 12.25 2.4 2.4 4.6-4.9" />
+    </svg>
+  );
+}
+
+export function ReopenIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M19 9.25A7.5 7.5 0 0 0 5.6 8M5 14.75A7.5 7.5 0 0 0 18.4 16M19 4.75v4.5h-4.5M5 19.25v-4.5h4.5"
+      />
+    </svg>
+  );
+}
+
+export function DownloadIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.75v10M8 11l4 4 4-4M5 19.25h14" />
+    </svg>
+  );
+}
+
+export function CalendarIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <rect x="4.25" y="5.5" width="15.5" height="14.25" rx="1.75" />
+      <path strokeLinecap="round" d="M4.25 10h15.5M8.5 3.75v3.5M15.5 3.75v3.5" />
+    </svg>
+  );
+}
