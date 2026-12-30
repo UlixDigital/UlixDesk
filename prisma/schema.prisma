@@ -1012,6 +1012,12 @@ model DeskTicket {
   customer      DeskCustomer?      @relation(fields: [customerId], references: [id], onDelete: SetNull)
   createdAt     DateTime           @default(now())
   updatedAt     DateTime           @updatedAt
+  /// First PUBLIC staff comment. Internal notes never count.
+  firstRespondedAt DateTime?
+  /// Set on the move to COMPLETED and cleared again when the ticket is reopened.
+  resolvedAt    DateTime?
+  reopenedCount Int                @default(0)
+  reopenedAt    DateTime?
   attachments   DeskTicketAttachment[]
   comments      DeskTicketComment[]
 
@@ -1020,6 +1026,9 @@ model DeskTicket {
   @@index([assigneeId])
   @@index([createdAt])
   @@index([customerId])
+  @@index([firstRespondedAt])
+  @@index([resolvedAt])
+  @@index([reopenedAt])
 }
 
 /// File stored on the ticket row. Bytes live in Postgres so standalone
